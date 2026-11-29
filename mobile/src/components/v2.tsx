@@ -3,7 +3,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useEffect, useRef, type PropsWithChildren, type ReactNode } from "react";
-import { Animated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Animated, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusSinkron } from "./status-sinkron";
 import Svg, { Circle } from "react-native-svg";
@@ -59,6 +59,8 @@ const styles = StyleSheet.create({
   kartuDaftar: { backgroundColor: W.putih, borderRadius: 18, paddingHorizontal: 12 },
   baris: { minHeight: 62, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 },
   barisGaris: { borderBottomWidth: 1, borderBottomColor: "#EDF2EF" },
+  chip: { height: 34, minWidth: 48, paddingHorizontal: 14, borderRadius: 17, borderWidth: 1, borderColor: "#D5E1DC", backgroundColor: W.putih, alignItems: "center", justifyContent: "center" },
+  chipAktif: { backgroundColor: W.teks, borderColor: W.teks },
   kerangka: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: W.putih, borderRadius: 18, padding: 14 },
   kerangkaBulat: { width: 38, height: 38, borderRadius: 19, backgroundColor: "#E3EBE7" },
   kerangkaGaris: { height: 10, borderRadius: 5, backgroundColor: "#E3EBE7" },
@@ -161,4 +163,28 @@ export function Kerangka({ baris = 3 }: { baris?: number }) {
 export function LatarStatus() {
   const { top } = useSafeAreaInsets();
   return <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: top, backgroundColor: W.utama, zIndex: 10 }} />;
+}
+
+/** Deretan chip pilihan (aktif gelap, lainnya bergaris), dapat digeser ke samping. */
+export function Chip<K extends string>({ pilihan, nilai, onUbah }: { pilihan: { kunci: K; label: string; labelAkses?: string }[]; nilai: K; onUbah: (k: K) => void }) {
+  return <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }}
+    contentContainerStyle={{ paddingHorizontal: 16, gap: 6 }}>
+    {pilihan.map(p => {
+      const aktif = p.kunci === nilai;
+      return <Pressable key={p.kunci} accessibilityRole="button" accessibilityState={{ selected: aktif }} accessibilityLabel={p.labelAkses ?? p.label}
+        hitSlop={{ top: 7, bottom: 7 }} onPress={() => { if (!aktif) { getar(); onUbah(p.kunci); } }}
+        style={[styles.chip, aktif ? styles.chipAktif : null]}>
+        <T ringkas tebal={aktif} berat={aktif ? 700 : 600} ukuran={12} style={{ color: aktif ? W.putih : W.teks }}>{p.label}</T>
+      </Pressable>;
+    })}
+  </ScrollView>;
+}
+
+/** Kotak kecil berwarna berisi dua baris (tanggal atau jam pelajaran). */
+export function KotakWaktu({ atas, bawah, latar, warna, besarDulu }: { atas: string; bawah: string; latar: string; warna: string; besarDulu?: boolean }) {
+  const kecil = <T berat={700} ukuran={10} style={{ color: warna }}>{besarDulu ? bawah : atas}</T>;
+  const besar = <T ringkas berat={800} ukuran={16} style={{ color: warna, lineHeight: 19 }}>{besarDulu ? atas : bawah}</T>;
+  return <View importantForAccessibility="no-hide-descendants" style={{ width: besarDulu ? 44 : 48, height: 48, borderRadius: besarDulu ? 12 : 14, backgroundColor: latar, alignItems: "center", justifyContent: "center" }}>
+    {besarDulu ? <>{besar}{kecil}</> : <>{kecil}{besar}</>}
+  </View>;
 }

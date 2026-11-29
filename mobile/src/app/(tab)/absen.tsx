@@ -49,7 +49,7 @@ export default function AbsenSaya() {
   const bukaForm = !tercatat && bukti !== tanggal && (!lokal || !!lokal.galat) && (!!lokal?.galat || data?.data.tanggal === tanggal);
   const kepala = <View>
     <T ukuran={13} style={{ color: "#BFE0D3" }}>{formatTanggal(tanggal)} · {jamDiZona(zona, new Date())}</T>
-    <Text accessibilityRole="header" style={[g.judul, huruf(700)]}>Absen pagi</Text>
+    <Text accessibilityRole="header" maxFontSizeMultiplier={1.2} style={[g.judul, huruf(800)]}>Absen pagi</Text>
   </View>;
 
   if (bukaForm) return <FormAbsen key={lokal?.id ?? tanggal} lokal={lokal} tanggal={tanggal}
@@ -201,7 +201,7 @@ function FormAbsen({ tanggal, onSelesai, lokal, kepala, memuat }: { kepala: Reac
             <Pressable key={s} accessibilityRole="radio" accessibilityState={{ checked: status === s }}
               accessibilityLabel={LABEL_STATUS_GURU[s]} onPress={() => { if (s !== status) { setPercobaan(0); setStatus(s); } }}
               style={[g.opsi, status === s && g.terpilih]}>
-              <T ringkas tebal ukuran={14} style={{ color: status === s ? W.utama : "#CFE8DD" }}>{s === "DINAS" ? "Dinas" : LABEL_STATUS_GURU[s]}</T>
+              <T ringkas berat={status === s ? 700 : 600} ukuran={13} style={{ color: status === s ? W.utama : "#CFE8DD" }}>{s === "DINAS" ? "Dinas" : LABEL_STATUS_GURU[s]}</T>
             </Pressable>
           ))}
         </View>
@@ -213,7 +213,7 @@ function FormAbsen({ tanggal, onSelesai, lokal, kepala, memuat }: { kepala: Reac
             {madrasah.lat != null && madrasah.lng != null && <AreaAbsen nama={madrasah.nama} lokasi={lokasi} lat={madrasah.lat} lng={madrasah.lng} jarak={jarak} radius={madrasah.radiusMeter} />}
             <View style={g.baris}>
               <View style={{ flex: 1, gap: 3 }}>
-                <T tebal ukuran={16}>{mencari ? "Mencari lokasi…" : jarak != null ? diLuar ? "Di luar area madrasah" : "Di area madrasah" : lokasi ? "Lokasi ditemukan" : "Lokasi GPS"}</T>
+                <T berat={700} ukuran={15}>{mencari ? "Mencari lokasi…" : jarak != null ? diLuar ? "Di luar area madrasah" : "Di area madrasah" : lokasi ? "Lokasi ditemukan" : "Lokasi GPS"}</T>
                 <T redup ukuran={13}>{jarak != null ? `${jarakTeks(jarak)} dari titik` :
                   lokasi ? "Titik madrasah belum diatur" : petunjukIzin ?? "Periksa posisi terhadap area madrasah"}</T>
               </View>
@@ -229,7 +229,7 @@ function FormAbsen({ tanggal, onSelesai, lokal, kepala, memuat }: { kepala: Reac
               {foto ? <Image source={{ uri: foto }} style={{ width: "100%", height: "100%", borderRadius: 44 }} /> : <Ionicons name="camera-outline" color={W.kuning} size={34} />}
               <View style={g.tambah}><Ionicons name={foto ? "refresh" : "add"} size={18} color="#3D2600" /></View>
             </Pressable>
-            <View style={{ flex: 1, gap: 4 }}><T tebal ukuran={16}>Foto selfie</T><T redup ukuran={13}>{foto ? "Ketuk untuk mengambil ulang foto." : "Ketuk lingkaran untuk membuka kamera depan."}</T></View>
+            <View style={{ flex: 1, gap: 4 }}><T berat={700} ukuran={15}>Foto selfie</T><T redup ukuran={12}>{foto ? "Ketuk untuk mengambil ulang foto." : "Ketuk lingkaran untuk membuka kamera depan."}</T></View>
           </Kartu>
         </> : <Kartu style={g.kartu}>
           <Masukan label="Keterangan *" value={keterangan} onChangeText={setKeterangan} multiline
@@ -271,14 +271,14 @@ function AreaAbsen({ nama, lokasi, lat, lng, jarak, radius }: { nama: string; lo
 }
 
 const g = StyleSheet.create({
-  hero: { marginHorizontal: -16, marginTop: -16, padding: 16, gap: 16 },
-  judul: { fontSize: 22, color: W.putih },
+  hero: { marginHorizontal: -16, marginTop: -16, padding: 16, paddingTop: 22, gap: 16 },
+  judul: { fontSize: 22, color: W.putih, letterSpacing: -0.3 },
   baris: { flexDirection: "row", alignItems: "center", gap: 10 },
   rincian: { backgroundColor: W.latar, width: "100%", borderRadius: 18, padding: 16, gap: 12 },
   sukses: { flexGrow: 1, paddingHorizontal: 24, alignItems: "center", justifyContent: "center", gap: 14, paddingVertical: 28 },
   teksTengah: { textAlign: "center" },
-  segmen: { backgroundColor: "#0B4A37", padding: 4, borderRadius: 14, flexDirection: "row", gap: 6, flexWrap: "wrap" },
-  opsi: { flexGrow: 1, flexBasis: 58, minWidth: 48, minHeight: 48, padding: 4, borderRadius: 14, backgroundColor: "transparent", alignItems: "center", justifyContent: "center" },
+  segmen: { backgroundColor: "#0B4A37", padding: 4, borderRadius: 14, flexDirection: "row", gap: 4, flexWrap: "wrap" },
+  opsi: { flexGrow: 1, flexBasis: 58, minWidth: 48, minHeight: 44, padding: 4, borderRadius: 11, backgroundColor: "transparent", alignItems: "center", justifyContent: "center" },
   terpilih: { backgroundColor: W.putih },
   kartu: { gap: 10 },
   peta: { height: 144, overflow: "hidden", backgroundColor: W.utamaLatar, borderRadius: 16, alignItems: "center", justifyContent: "center" },

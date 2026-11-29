@@ -1,12 +1,16 @@
-import { Avatar, Hero } from "@/components/v2";
+import { Avatar, Chip, Hero } from "@/components/v2";
 import { router } from "expo-router";
 import { useState } from "react";
-import { ScrollView, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useMuat } from "@/lib/muat";
+import { inisialNama, namaPanggilan } from "@/lib/nama";
 import { useSaya } from "@/lib/sesi";
 import { LABEL_STATUS_SISWA, type ResponsWali } from "@/lib/tipe";
 import { formatTanggal, tanggalDiZona } from "@/lib/waktu";
-import { Baris, Daftar, Judul, Kartu, Lencana, Memuat, NavTanggal, Pesan, T, Tombol, W } from "@/components/ui";
+import { Baris, Daftar, Judul, Kartu, Memuat, NavTanggal, Pesan, T, Tombol, W } from "@/components/ui";
+
+const WARNA: Record<string, [string, string]> = { S: [W.biru, "#EEF2FF"], I: [W.kuning, "#FFF6E5"], A: [W.merah, W.merahMuda] };
+const HARI = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
 export default function KelasSaya() {
   const { pengguna: u, zona } = useSaya();
@@ -25,11 +29,11 @@ export default function KelasSaya() {
     });
     return jamAbsen.length ? [{ ...siswa, jamAbsen }] : [];
   }) ?? [];
-  const grafik = data?.jadwal.flatMap(j => {
-    const r = j.pertemuan?.rekap;
-    const total = r ? r.H + r.S + r.I + r.A : 0;
-    return r && total ? [{ id: j.id, jam: j.jamMulai, persen: Math.round(100 * r.H / total) }] : [];
-  }) ?? [];
+  const persenHari = data?.sepekan?.find(h => h.tanggal === tanggal)?.persen ?? null;
+  const info = data && (persenHari != null || absen.length)
+    ? [persenHari != null ? persenHari + "% hadir" : "", absen.length + " tidak hadir"].filter(Boolean).join(" · ")
+    : undefined;
+
   return (
     <Daftar data={jam ? data?.siswa ?? [] : []} refreshing={memuat} onRefresh={muat}
       renderItem={({ item }) => {
@@ -40,68 +44,74 @@ export default function KelasSaya() {
         </View>;
       }}
       ListFooterComponent={<T redup ukuran={12}>Rekap bulanan (Excel) bisa diunduh dari versi web, menu Kelas Saya.</T>}>
-      <Hero style={{ marginHorizontal: -16, marginTop: -16 }}>
-        <T ukuran={12} style={{ color: W.putih }}>Wali kelas</T>
-        <Baris style={{ marginTop: 4, paddingRight: 8 }}><T ringkas tebal ukuran={24} style={{ color: W.putih, flex: 1 }}>Kelas {data?.kelas.nama ?? u.kelasWali.find(k => k.id === kelasId)?.nama}</T>
-          {data && <T tebal style={{ backgroundColor: "#1B7258", color: W.putih, padding: 8, borderRadius: 10 }}>{data.siswa.length} siswa</T>}
-        </Baris>
-        {grafik.length === 1 && <T ukuran={13} style={{ color: W.putih }}>{grafik[0].persen}% hadir · 1 dari {data?.jadwal.length} jam terisi</T>}
-        {grafik.length >= 2 && <>
-          <T ukuran={12} style={{ color: W.putih }}>Kehadiran per jam pelajaran</T>
-          <ScrollView horizontal contentContainerStyle={{ alignItems: "flex-end", gap: 6 }}>
-            {grafik.map(g => <View key={g.id} accessible accessibilityLabel={`Jam ${g.jam}, ${g.persen}% hadir`}
-              style={{ width: 52, alignItems: "center", gap: 3 }}>
-              <T ukuran={12} style={{ color: W.putih }}>{g.persen}%</T>
-              <View style={{ width: 16, height: Math.max(2, g.persen * .44), borderRadius: 6, backgroundColor: g.id === jam?.id ? W.emas : "#2E8A6C" }} />
-              <T ukuran={12} style={{ color: W.putih }}>Jam {g.jam}</T>
-            </View>)}
-          </ScrollView>
-        </>}
-        {(data?.sepekan?.filter(h => h.persen != null).length ?? 0) >= 2 && <>
-          <T ukuran={12} style={{ color: W.putih, marginTop: 6 }}>Kehadiran 6 hari sekolah terakhir</T>
-          <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 6 }}>
-            {data!.sepekan!.map(h => {
-              const label = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"][new Date(h.tanggal + "T00:00:00Z").getUTCDay()];
-              return <View key={h.tanggal} accessible accessibilityLabel={`${label}, ${h.persen == null ? "belum ada data" : h.persen + "% hadir"}`}
-                style={{ flex: 1, alignItems: "center", gap: 3 }}>
-                <T ukuran={11} style={{ color: W.putih }}>{h.persen == null ? "–" : h.persen}</T>
-                <View style={{ alignSelf: "stretch", height: h.persen == null ? 2 : Math.max(4, h.persen * .44), borderRadius: 6,
-                  backgroundColor: h.persen == null ? "#2E8A6C" : h.tanggal === tanggal ? W.emas : "#3FA07F" }} />
-                <T ukuran={11} style={{ color: "#CFE8DD" }}>{label}</T>
-              </View>;
-            })}
+      <Hero style={k.hero}>
+        <Baris style={{ justifyContent: "space-between" }}>
+          <View style={{ flex: 1 }}>
+            <T ukuran={12} style={{ color: "#BFE0D3" }}>Wali kelas</T>
+            <T ringkas berat={800} ukuran={22} style={{ color: W.putih, letterSpacing: -0.3 }}>Kelas {data?.kelas.nama ?? u.kelasWali.find(x => x.id === kelasId)?.nama}</T>
           </View>
-        </>}
+          {data && <T berat={700} ukuran={12} style={k.jumlah}>{data.siswa.length} siswa</T>}
+        </Baris>
+        {!!data?.sepekan?.length && <View style={k.grafik}>
+          {data.sepekan.map(h => {
+            const label = HARI[new Date(h.tanggal + "T00:00:00Z").getUTCDay()];
+            const pilih = h.tanggal === tanggal;
+            return <Pressable key={h.tanggal} accessibilityRole="button" accessibilityState={{ selected: pilih }}
+              accessibilityLabel={`${formatTanggal(h.tanggal)}, ${h.persen == null ? "belum ada data" : h.persen + "% hadir"}`}
+              onPress={() => setTanggal(h.tanggal)} style={{ flex: 1, alignItems: "center", gap: 4 }}>
+              <View style={{ alignSelf: "stretch", height: h.persen == null ? 4 : Math.max(6, h.persen * 0.44), borderRadius: 6,
+                backgroundColor: pilih ? W.emas : h.persen == null ? "#1F6E55" : "#2E8A6C" }} />
+              <T ringkas berat={pilih ? 700 : 400} ukuran={10} style={{ color: pilih ? W.putih : "#CFE8DD" }}>{label}</T>
+            </Pressable>;
+          })}
+        </View>}
       </Hero>
-      {u.kelasWali.length > 1 && (
-        <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
-          {u.kelasWali.map((k) => <Tombol key={k.id} terpilih={k.id === kelasId} jenis={k.id === kelasId ? "utama" : "garis"} judul={k.nama} onPress={() => setKelasId(k.id)} />)}
-        </View>
-      )}
-      <NavTanggal tanggal={tanggal} teks={formatTanggal(tanggal)} maks={hariIni} onUbah={setTanggal} />
+      <NavTanggal style={{ marginTop: -56 }} tanggal={tanggal} teks={formatTanggal(tanggal)} maks={hariIni} onUbah={setTanggal} info={info} infoWarna={W.kuning} />
+      {u.kelasWali.length > 1 && <Chip<string> nilai={kelasId} onUbah={setKelasId} pilihan={u.kelasWali.map(x => ({ kunci: x.id, label: "Kelas " + x.nama }))} />}
       {memuat && <Memuat />}
       {galat && <><Pesan jenis="galat" teks={galat} /><Tombol judul="Coba lagi" onPress={muat} /></>}
       {data && (
         <>
-          <Judul kecil>{tanggal === hariIni ? "Tidak hadir hari ini" : "Tidak hadir pada tanggal ini"}</Judul>
-          <Kartu>{absen.length ? absen.map(siswa => <Baris key={siswa.id} style={{ paddingVertical: 4 }}>
-            <Avatar nama={siswa.nama} status={siswa.jamAbsen[0].kode} size={36} />
-            <View style={{ flex: 1 }}><T tebal>{siswa.nama}</T><T redup ukuran={12}>{siswa.jamAbsen.map(j => LABEL_STATUS_SISWA[j.kode] + " · jam " + j.jam).join(", ")}</T></View>
-          </Baris>) : <T redup>Belum ada ketidakhadiran tercatat.</T>}</Kartu>
-          <Baris><Judul kecil>Catatan mengajar</Judul><T redup ukuran={12}>{data.jadwal.filter(j => j.pertemuan).length} dari {data.jadwal.length} terisi</T></Baris>
-          {data.jadwal.length === 0 && <Kartu><T redup>Tidak ada jadwal.</T></Kartu>}
-          {data.jadwal.map((j) => (
-            <Kartu key={j.id}>
-              <T redup ukuran={12}>Jam {j.jamMulai}–{j.jamSelesai} · {j.waktu}</T>
-              <T tebal>{j.mapel.nama}</T>
-              <T redup>{j.guru.nama}</T>
-              {j.pertemuan ? (
-                <T ukuran={13}>Diisi {j.pertemuan.namaGuru}{j.pertemuan.pengganti ? " (pengganti)" : ""} · Hadir {j.pertemuan.rekap.H} · Sakit {j.pertemuan.rekap.S} · Izin {j.pertemuan.rekap.I} · Alpa {j.pertemuan.rekap.A}</T>
-              ) : tanggal === hariIni ? (
-                <Tombol jenis="teks" judul={j.guru.id === u.id ? "Isi jadwal saya" : "Isi sebagai guru pengganti"} onPress={() => router.push({ pathname: "/isi/[jadwalId]", params: { jadwalId: j.id } })} />
-              ) : <Lencana teks="Tidak diisi" jenis="merah" />}
-            </Kartu>
-          ))}
+          <T berat={700} ukuran={15} style={{ marginTop: 4 }}>{tanggal === hariIni ? "Tidak hadir hari ini" : "Tidak hadir pada tanggal ini"}</T>
+          {absen.length ? absen.map(siswa => {
+            const kode = siswa.jamAbsen[0].kode;
+            const [warna, latar] = WARNA[kode] ?? [W.redup, W.latar];
+            const sama = siswa.jamAbsen.every(j => j.kode === kode);
+            const sub = sama
+              ? siswa.jamAbsen.length === data.jadwal.length ? "Semua jam" : "Jam " + siswa.jamAbsen.map(j => j.jam).join(", ")
+              : siswa.jamAbsen.map(j => LABEL_STATUS_SISWA[j.kode] + " jam " + j.jam).join(", ");
+            return <View key={siswa.id} accessible accessibilityLabel={`${siswa.nama}, ${sama ? LABEL_STATUS_SISWA[kode] + ", " : ""}${sub}`} style={k.barisSiswa}>
+              <View style={[k.inisial, { backgroundColor: warna }]}><T berat={800} ukuran={12} style={{ color: W.putih }}>{inisialNama(siswa.nama)}</T></View>
+              <View style={{ flex: 1 }}><T numberOfLines={1} berat={700}>{siswa.nama}</T><T numberOfLines={1} redup ukuran={12}>{sub}</T></View>
+              {sama && <T ringkas berat={700} ukuran={12} style={[k.pil, { color: warna, backgroundColor: latar }]}>{LABEL_STATUS_SISWA[kode]}</T>}
+            </View>;
+          }) : <Kartu><T redup>Belum ada ketidakhadiran tercatat.</T></Kartu>}
+
+          <Baris style={{ marginTop: 4, alignItems: "baseline" }}>
+            <T berat={700} ukuran={15} style={{ flex: 1 }}>Catatan mengajar</T>
+            <T redup ukuran={12}>{data.jadwal.filter(j => j.pertemuan).length} dari {data.jadwal.length} terisi</T>
+          </Baris>
+          {data.jadwal.length === 0 ? <Kartu><T redup>Tidak ada jadwal.</T></Kartu> : <View style={k.daftarCatatan}>
+            {data.jadwal.map((j, i) => {
+              const isi = !j.pertemuan && tanggal === hariIni;
+              const judul = `Jam ${j.jamMulai === j.jamSelesai ? j.jamMulai : j.jamMulai + "–" + j.jamSelesai} · ${j.mapel.nama}`;
+              const kanan = j.pertemuan ? namaPanggilan(j.pertemuan.namaGuru) + (j.pertemuan.pengganti ? " (pengganti)" : "")
+                : isi ? (j.guru.id === u.id ? "Isi jadwal saya" : "Isi sebagai wali") : "Tidak diisi";
+              const gaya = [k.barisCatatan, i < data.jadwal.length - 1 && k.garis];
+              const isiBaris = <>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: j.pertemuan ? W.hadir : W.emas }} />
+                <T numberOfLines={1} berat={600} ukuran={13} style={{ flex: 1 }}>{judul}</T>
+                <T numberOfLines={1} berat={j.pertemuan ? 400 : 700} ukuran={12} style={{ maxWidth: "45%", color: isi ? W.utama : j.pertemuan ? W.redup : W.merah }}>{kanan}</T>
+              </>;
+              const label = j.pertemuan
+                ? `${judul}, diisi ${j.pertemuan.namaGuru}. Hadir ${j.pertemuan.rekap.H}, sakit ${j.pertemuan.rekap.S}, izin ${j.pertemuan.rekap.I}, alpa ${j.pertemuan.rekap.A}`
+                : `${judul}, ${j.guru.nama}, ${kanan}`;
+              return isi
+                ? <Pressable key={j.id} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [...gaya, pressed && { opacity: 0.6 }]}
+                    onPress={() => router.push({ pathname: "/isi/[jadwalId]", params: { jadwalId: j.id } })}>{isiBaris}</Pressable>
+                : <View key={j.id} accessible accessibilityLabel={label} style={gaya}>{isiBaris}</View>;
+            })}
+          </View>}
 
           {jam && (
             <Kartu>
@@ -117,3 +127,15 @@ export default function KelasSaya() {
     </Daftar>
   );
 }
+
+const k = StyleSheet.create({
+  hero: { marginHorizontal: -16, marginTop: -16, paddingTop: 22, paddingBottom: 64, gap: 12 },
+  jumlah: { backgroundColor: "#1B7258", color: W.putih, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, overflow: "hidden" },
+  grafik: { flexDirection: "row", alignItems: "flex-end", gap: 8, height: 60 },
+  barisSiswa: { backgroundColor: W.putih, borderRadius: 16, padding: 12, flexDirection: "row", alignItems: "center", gap: 10 },
+  inisial: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  pil: { paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8, overflow: "hidden" },
+  daftarCatatan: { backgroundColor: W.putih, borderRadius: 16, paddingVertical: 4, paddingHorizontal: 12 },
+  barisCatatan: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10 },
+  garis: { borderBottomWidth: 1, borderBottomColor: "#EDF2EF" },
+});

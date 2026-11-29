@@ -4,6 +4,7 @@ import { PlusJakartaSans_400Regular as Jakarta400 } from "@expo-google-fonts/plu
 import { PlusJakartaSans_500Medium as Jakarta500 } from "@expo-google-fonts/plus-jakarta-sans/500Medium";
 import { PlusJakartaSans_600SemiBold as Jakarta600 } from "@expo-google-fonts/plus-jakarta-sans/600SemiBold";
 import { PlusJakartaSans_700Bold as Jakarta700 } from "@expo-google-fonts/plus-jakarta-sans/700Bold";
+import { PlusJakartaSans_800ExtraBold as Jakarta800 } from "@expo-google-fonts/plus-jakarta-sans/800ExtraBold";
 import { SplashScreen, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { PenyediaSesi, useSesi } from "@/lib/sesi";
@@ -22,7 +23,7 @@ export default function Akar() {
 
 function Navigasi() {
   const { memuat, token, saya } = useSesi();
-  const [fontSiap, galatFont] = useFonts({ Jakarta400, Jakarta500, Jakarta600, Jakarta700 });
+  const [fontSiap, galatFont] = useFonts({ Jakarta400, Jakarta500, Jakarta600, Jakarta700, Jakarta800 });
   const siap = !memuat && (fontSiap || !!galatFont);
   useEffect(() => { if (siap) SplashScreen.hide(); }, [siap]);
   if (!siap) return null;
