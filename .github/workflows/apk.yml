@@ -2,6 +2,8 @@
 # Jalankan manual: Actions -> "APK Android" -> Run workflow (pilih branch/tag),
 # atau dari terminal: gh workflow run apk.yml -f ref=main
 # Kunci diambil dari GitHub Secrets; APK hanya diunggah bila sidik jarinya cocok.
+# Centang "terbitkan" (hanya dari main) untuk sekaligus memperbarui halaman /unduh di VPS:
+#   gh workflow run apk.yml -f ref=main -f terbitkan=true
 name: APK Android
 
 on:
@@ -11,6 +13,10 @@ on:
         description: Branch, tag, atau commit yang dibuat APK-nya
         required: false
         default: main
+      terbitkan:
+        description: Terbitkan ke halaman /unduh untuk guru (hanya dari main)
+        type: boolean
+        default: false
   pull_request:
     paths:
       - .github/workflows/apk.yml
@@ -24,6 +30,8 @@ permissions:
 
 env:
   SIDIK_JARI: "56:97:95:D0:31:0E:9B:63:22:4A:97:54:90:85:6B:08:ED:69:D3:02:5E:93:77:AE:F8:64:4A:89:D2:46:AE:6B"
+  VPS_HOST: 43.173.50.15
+  ALAMAT_UNDUH: https://madrasah.43-173-50-15.sslip.io/unduh
 
 jobs:
   apk:
@@ -102,6 +110,41 @@ jobs:
           path: mobile/keluaran/
           retention-days: 30
 
+      # User rilis-apk di VPS hanya bisa menjalankan /usr/local/bin/terima-apk, yang
+      # menerima tar berisi madrasah.apk + versi.txt dan menulis ke /var/www/madrasah-unduh/rilis.
+      - name: Terbitkan ke /unduh
+        if: github.event_name == 'workflow_dispatch' && inputs.terbitkan
+        env:
+          KUNCI_VPS: ${{ secrets.VPS_RILIS_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          REF: ${{ inputs.ref }}
+          VERSI: ${{ steps.hasil.outputs.versi }}
+        run: |
+          if [ "$REF" != "main" ]; then
+            echo "::error::Penerbitan ke /unduh hanya dari main (ref sekarang: $REF)."
+            exit 1
+          fi
+          if [ -z "$KUNCI_VPS" ] || [ -z "$KNOWN_HOSTS" ]; then
+            echo "::error::Secret VPS_RILIS_KEY atau VPS_KNOWN_HOSTS belum diisi."
+            exit 1
+          fi
+          printf '%s\n' "$KUNCI_VPS" > "$RUNNER_TEMP/kunci-vps"
+          chmod 600 "$RUNNER_TEMP/kunci-vps"
+          printf '%s\n' "$KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
+          mkdir -p "$RUNNER_TEMP/terbit"
+          cp "keluaran/madrasah-$VERSI.apk" "$RUNNER_TEMP/terbit/madrasah.apk"
+          cp keluaran/versi.txt "$RUNNER_TEMP/terbit/versi.txt"
+          tar -C "$RUNNER_TEMP/terbit" -cf - madrasah.apk versi.txt | ssh -T \
+            -i "$RUNNER_TEMP/kunci-vps" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+            "rilis-apk@$VPS_HOST"
+          TERBIT=$(curl -fsS "$ALAMAT_UNDUH/versi.txt" | tr -d '\r\n ')
+          if [ "$TERBIT" != "$VERSI" ]; then
+            echo "::error::/unduh menampilkan versi '$TERBIT', bukan $VERSI."
+            exit 1
+          fi
+          echo "Terbit di $ALAMAT_UNDUH/ (versi $VERSI) pada $(date -u +%FT%TZ)." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Hapus kunci dari runner
         if: always()
-        run: rm -f "$RUNNER_TEMP/madrasah-rilis.keystore"
+        run: rm -f "$RUNNER_TEMP/madrasah-rilis.keystore" "$RUNNER_TEMP/kunci-vps"

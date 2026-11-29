@@ -51,6 +51,11 @@ APK hanya diunggah bila sidik jari tanda tangannya cocok dengan kunci madrasah.
    gh run download --name madrasah-<versi>
    ```
 3. Hasilnya `madrasah-<versi>.apk` dan `versi.txt` (artefak disimpan 30 hari).
+4. Untuk merilis ke guru, jalankan dari `main` dengan **terbitkan** dicentang
+   (`gh workflow run apk.yml -f ref=main -f terbitkan=true`). APK dan `versi.txt` langsung
+   menggantikan isi halaman `/unduh`; versi sebelumnya disimpan di VPS sebagai `rilis/sebelumnya.apk`.
+   Penerbitan memakai secret `VPS_RILIS_KEY` dan `VPS_KNOWN_HOSTS`: kunci itu hanya bisa
+   menjalankan `/usr/local/bin/terima-apk` di VPS (user `rilis-apk`).
 
 ## Build APK di komputer sendiri
 
