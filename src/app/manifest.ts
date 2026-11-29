@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Nizam",
-    short_name: "Nizam",
-    description: "Kehadiran dan jurnal mengajar madrasah",
+    name: "Asatidz Al-Ikhlas",
+    short_name: "Asatidz",
+    description: "Portal Tenaga Pengajar Pondok Pesantren Al-Ikhlas Lambuya",
     start_url: "/",
     display: "standalone",
     background_color: "#f8fafc",

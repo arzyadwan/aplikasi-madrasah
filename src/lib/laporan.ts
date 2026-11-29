@@ -8,7 +8,7 @@ const HIJAU = "FF18734F";
 async function bukuBaru(judul: string, dari: string, sampai: string) {
   const p = await db.pengaturan.findUnique({ where: { id: 1 } });
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Nizam";
+  wb.creator = "Asatidz Al-Ikhlas";
   wb.created = new Date();
   const kop = [p?.namaMadrasah ?? "Madrasah", judul, `Periode: ${formatTanggal(dari, false)} s.d. ${formatTanggal(sampai, false)}`];
   return { wb, kop };

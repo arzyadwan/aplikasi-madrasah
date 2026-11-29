@@ -105,7 +105,7 @@ export default function Akun() {
         <View style={[a2.ikon, { backgroundColor: W.merahMuda }]}><Ionicons name="log-out-outline" size={18} color={W.merah} /></View>
         <T berat={700} style={{ flex: 1, color: W.merah }}>Keluar</T>
       </Pressable>
-      <T ukuran={11} style={{ textAlign: "center", color: "#8A9A93", marginTop: 8 }}>Nizam versi {Constants.expoConfig?.version ?? "-"}</T>
+      <T ukuran={11} style={{ textAlign: "center", color: "#8A9A93", marginTop: 8 }}>Asatidz Al-Ikhlas versi {Constants.expoConfig?.version ?? "-"}</T>
     </Layar>
   );
 }
