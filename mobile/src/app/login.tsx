@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Hero } from "@/components/v2";
-import { Madrasah } from "@/components/ilustrasi";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { rapikanAlamat } from "@/lib/api";
 import { useSesi } from "@/lib/sesi";
@@ -39,7 +38,9 @@ export default function Login() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView style={{ backgroundColor: W.latar }} contentContainerStyle={{ flexGrow: 1, paddingBottom: 20 }} keyboardShouldPersistTaps="handled">
           <Hero style={{ alignItems: "center", paddingTop: 28, paddingBottom: 62, borderBottomLeftRadius: 40, borderBottomRightRadius: 40 }}>
-            <Madrasah width={190} height={150} />
+            <View style={{ width: 112, height: 112, borderRadius: 30, backgroundColor: W.putih, alignItems: "center", justifyContent: "center", marginBottom: 6 }}>
+              <Image source={require("../../assets/logo-madrasah.png")} style={{ width: 84, height: 84 }} resizeMode="contain" accessibilityLabel="Logo madrasah" />
+            </View>
             <T tebal ukuran={22} style={{ color: W.putih }}>Aplikasi Madrasah</T>
             <T style={{ color: "#DBF1E7" }}>Kehadiran &amp; catatan mengajar</T>
           </Hero>
