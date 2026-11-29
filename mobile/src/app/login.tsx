@@ -41,8 +41,8 @@ export default function Login() {
             <View style={{ width: 112, height: 112, borderRadius: 30, backgroundColor: W.putih, alignItems: "center", justifyContent: "center", marginBottom: 6 }}>
               <Image source={require("../../assets/logo-madrasah.png")} style={{ width: 84, height: 84 }} resizeMode="contain" accessibilityLabel="Logo madrasah" />
             </View>
-            <T tebal ukuran={22} style={{ color: W.putih }}>Aplikasi Madrasah</T>
-            <T style={{ color: "#DBF1E7" }}>Kehadiran &amp; catatan mengajar</T>
+            <T berat={800} ukuran={24} style={{ color: W.putih, letterSpacing: -0.3, textAlign: "center" }}>Asatidz Al-Ikhlas</T>
+            <T style={{ color: "#DBF1E7", textAlign: "center", maxWidth: 280 }}>Portal Tenaga Pengajar Pondok Pesantren Al-Ikhlas Lambuya</T>
           </Hero>
           <Kartu style={{ marginHorizontal: 16, marginTop: -36, borderRadius: 24, padding: 20, gap: 14 }}>
             <Judul kecil>Assalamu'alaikum</Judul>
