@@ -14,26 +14,27 @@ import { Baris, Judul, Kartu, Layar, Lencana, Memuat, Pesan, T, Tombol, W } from
 
 function Kepala({ tanggal, children, tumpang }: { tanggal: string; children?: ReactNode; tumpang?: boolean }) {
   const { pengguna } = useSaya();
-  return <Hero style={[s.kepala, tumpang && { paddingBottom: 80 }]}>
-    <Baris>
-      <Pressable accessibilityRole="button" accessibilityLabel="Buka akun" style={s.akun} onPress={() => router.navigate("/akun")}>
-        <T tebal ukuran={18} style={{ color: "#3D2600" }}>{namaPanggilan(pengguna.nama).charAt(0).toUpperCase()}</T>
+  return <Hero style={[s.kepala, tumpang && { paddingBottom: 92 }]}>
+    <View accessible={false} pointerEvents="none" style={s.bulatKecil} />
+    <Baris style={{ gap: 10 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Buka akun" hitSlop={4} style={s.akun} onPress={() => router.navigate("/akun")}>
+        <T berat={800} ukuran={15} style={{ color: "#3D2600" }}>{namaPanggilan(pengguna.nama).charAt(0).toUpperCase()}</T>
       </Pressable>
       <View style={{ flex: 1 }}>
-        <T ukuran={13} style={s.pucat}>Assalamu&apos;alaikum,</T>
-        <T tebal ukuran={18} style={s.putih}>{namaPanggilan(pengguna.nama)}</T>
+        <T ukuran={12} style={s.pucat}>Assalamu&apos;alaikum,</T>
+        <T ringkas berat={700} ukuran={17} style={s.putih}>{namaPanggilan(pengguna.nama)}</T>
       </View>
     </Baris>
     <View style={{ gap: 4 }}><T ukuran={13} style={s.pucat}>{tanggal}</T>{children}</View>
   </Hero>;
 }
 
-function Menu({ nama, info, ikon, warna, latar, buka }: {
-  nama: string; info: string; ikon: keyof typeof Ionicons.glyphMap; warna: string; latar: string; buka: () => void;
+function Menu({ nama, info, ikon, warna, latar, buka, infoWarna }: {
+  nama: string; info: string; ikon: keyof typeof Ionicons.glyphMap; warna: string; latar: string; buka: () => void; infoWarna?: string;
 }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={`${nama}, ${info}`} onPress={buka} style={s.menu}>
-    <View style={[s.ikon, { backgroundColor: latar }]}><Ionicons name={ikon} size={20} color={warna} /></View>
-    <View style={{ flex: 1 }}><T ringkas tebal ukuran={14}>{nama}</T><T numberOfLines={1} ellipsizeMode="tail" redup ukuran={13}>{info}</T></View>
+    <View style={[s.ikonMenu, { backgroundColor: latar }]}><Ionicons name={ikon} size={20} color={warna} /></View>
+    <View style={{ flex: 1 }}><T numberOfLines={nama.length > 12 ? 2 : 1} ringkas={nama.length <= 12} berat={700} ukuran={14}>{nama}</T><T numberOfLines={2} berat={infoWarna ? 600 : 400} ukuran={12} style={{ color: infoWarna ?? "#586A63" }}>{info}</T></View>
   </Pressable>;
 }
 
@@ -69,7 +70,7 @@ function BerandaPimpinan() {
     : a ? LABEL_STATUS_GURU[a.status] + " · " + jamDiZona(zona, a.waktuMasuk) : bukti === hari ? "Selesai" : "Belum absen";
   return <Layar segarkan={muat} memuat={memuat}>
     <Kepala tanggal={formatTanggal(hari)} tumpang>
-      <T tebal ukuran={22} style={s.putih}>Pantau madrasah hari ini.</T>
+      <T berat={800} ukuran={22} style={s.judul}>Pantau madrasah hari ini.</T>
     </Kepala>
     <Kartu style={[s.berikut, { gap: 12 }]}>
       <Baris>
@@ -119,30 +120,31 @@ function BerandaGuru() {
   const buka = (id: string) => router.push({ pathname: "/isi/[jadwalId]", params: { jadwalId: id } });
   return <Layar scrollRef={gulir} segarkan={muat} memuat={memuat}>
     <Kepala tanggal={data?.data.tanggalTeks ?? formatTanggal(hari)} tumpang={!!berikut}>
-      {!!data && <T tebal ukuran={22} style={s.putih}>{tanggal !== hari ? "Jadwal tersimpan" : belum.length ? `${belum.length} kelas lagi hari ini.` : "Jadwal mengajar hari ini."}</T>}
+      {!!data && <T berat={800} ukuran={22} style={s.judul}>{tanggal !== hari ? "Jadwal tersimpan" : belum.length ? `${belum.length} kelas lagi hari ini.\nSemangat mengajar!` : jadwal.length ? "Semua kelas hari ini\nsudah diisi." : "Hari ini tidak ada\njadwal mengajar."}</T>}
     </Kepala>
     {berikut && <Kartu style={s.berikut}>
       <Baris><View style={{ flex: 1, gap: 5 }}>
         <View style={s.waktu}><T tebal ukuran={12} style={{ color: W.kuning }}>{labelWaktu(mulai, akhir, sekarang, berikut.waktu)}</T></View>
-        <T tebal ukuran={18}>{berikut.mapel.nama}</T><T redup>Kelas {berikut.kelas.nama} · {berikut.waktu}</T>
-      </View><Guru width={92} height={80} /></Baris>
-      <Tombol judul="Isi absen & catatan" onPress={() => buka(berikut.id)} />
+        <T berat={800} ukuran={17} style={{ letterSpacing: -0.2 }}>{berikut.mapel.nama}</T><T ukuran={13} style={{ color: "#586A63" }}>Kelas {berikut.kelas.nama} · {berikut.waktu}</T>
+      </View><Guru width={104} height={88} /></Baris>
+      <Tombol judul="Isi absen & catatan" onPress={() => buka(berikut.id)} ikonAkhir={<Ionicons name="arrow-forward" size={18} color={W.putih} />} />
     </Kartu>}
     {offline && <Pesan jenis="antre" teks={data ? "Sedang offline. Menampilkan jadwal yang tersimpan di HP." : "Belum ada jadwal tersimpan di HP. Sambungkan internet untuk memuat jadwal."} />}
     {data && tanggal !== hari && <Pesan jenis="galat" teks={`Jadwal ini dari ${data.data.tanggalTeks}. Sambungkan internet lalu tarik layar ke bawah untuk memuat jadwal hari ini.`} />}
     {galat && <Pesan jenis="galat" teks={galat} />}
     {!data && (memuat ? <Memuat /> : <Tombol jenis="garis" judul="Muat ulang jadwal" onPress={muat} />)}
     {!!data && <>
-      <Baris style={s.progres}><View style={[s.ikon, { backgroundColor: W.emas }]}><Ionicons name="checkmark-done" size={22} color="#4A3200" /></View>
-        <View style={{ flex: 1, gap: 7 }}><T tebal>{selesai} dari {jadwal.length + 1} tugas selesai</T>
+      <Baris style={s.progres}><View style={[s.ikonBesar, { backgroundColor: W.emas }]}><Ionicons name="checkmark-done" size={22} color="#3D2600" /></View>
+        <View style={{ flex: 1, gap: 6 }}><T berat={700} style={{ color: "#4A3200" }}>{selesai} dari {jadwal.length + 1} tugas selesai</T>
           <View style={s.jalur}><View style={{ height: 6, backgroundColor: "#E3A428", width: `${100 * selesai / (jadwal.length + 1)}%` }} /></View>
         </View>
       </Baris>
       <Judul kecil>Menu</Judul>
       <View style={s.grid}>
-        <Menu nama="Absen pagi" info={pagi?.galat ? "Perlu diperbaiki" : pagi ? "Tersimpan di HP" : a ? LABEL_STATUS_GURU[a.status] + " · " + jamDiZona(zona, a.waktuMasuk) : pagiSelesai ? "Selesai" : "Belum absen"} ikon="location-outline" warna={W.utama} latar={W.utamaMuda} buka={() => router.navigate("/absen")} />
-        <Menu nama="Jadwal" info={`${jadwal.length} kelas`} ikon="calendar-outline" warna={W.biru} latar={W.biruMuda} buka={() => gulir.current?.scrollTo({ y: posisiJadwal.current, animated: true })} />
-        <Menu nama="Riwayat" info="Lihat pertemuan" ikon="document-text-outline" warna="#A4400E" latar="#FFE8DC" buka={() => router.navigate("/riwayat")} />
+        <Menu nama="Absen pagi" info={pagi?.galat ? "Perlu diperbaiki" : pagi ? "Tersimpan di HP" : a ? (a.status === "HADIR" ? "Sudah" : LABEL_STATUS_GURU[a.status]) + " · " + jamDiZona(zona, a.waktuMasuk) : pagiSelesai ? "Selesai" : "Belum absen"}
+          infoWarna={pagi?.galat ? W.merah : pagi ? W.kuning : pagiSelesai ? W.hadir : undefined} ikon="location-outline" warna={W.utama} latar={W.utamaMuda} buka={() => router.navigate("/absen")} />
+        <Menu nama="Jadwal" info={tanggal === hari ? `${jadwal.length} kelas hari ini` : `${jadwal.length} kelas`} ikon="calendar-outline" warna={W.biru} latar={W.biruMuda} buka={() => gulir.current?.scrollTo({ y: posisiJadwal.current, animated: true })} />
+        <Menu nama="Riwayat mengajar" info="Lihat pertemuan" ikon="document-text-outline" warna="#A4400E" latar="#FFE8DC" buka={() => router.navigate("/riwayat")} />
         {!!pengguna.kelasWali.length && <Menu nama={`Kelas ${pengguna.kelasWali.map(k => k.nama).join(", ")}`} info="Wali kelas" ikon="people-outline" warna="#6A44C2" latar="#EEE6FF" buka={() => router.navigate("/kelas")} />}
       </View>
       <View onLayout={e => { posisiJadwal.current = e.nativeEvent.layout.y; }}><Judul kecil>Jadwal {tanggal === hari ? "hari ini" : "tersimpan"}</Judul></View>
@@ -165,15 +167,17 @@ function BerandaGuru() {
 }
 
 const s = StyleSheet.create({
-  kepala: { marginHorizontal: -16, marginTop: -16, padding: 18, gap: 14 },
-  pucat: { color: "#CDE7DC" }, putih: { color: W.putih },
-  akun: { width: 48, minHeight: 48, borderWidth: 2, borderColor: W.putih, borderRadius: 24, backgroundColor: W.emas, alignItems: "center", justifyContent: "center" },
-  berikut: { marginTop: -72, borderRadius: 22, elevation: 5, shadowColor: "#0C3C2D", shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 5 } },
+  kepala: { marginHorizontal: -16, marginTop: -16, paddingTop: 22, paddingHorizontal: 16, gap: 16 },
+  bulatKecil: { position: "absolute", right: 60, top: 70, width: 70, height: 70, borderRadius: 35, backgroundColor: "#14694F" },
+  pucat: { color: "#BFE0D3" }, putih: { color: W.putih }, judul: { color: W.putih, lineHeight: 28, letterSpacing: -0.3 },
+  akun: { width: 42, height: 42, borderWidth: 2, borderColor: W.putih, borderRadius: 21, backgroundColor: W.emas, alignItems: "center", justifyContent: "center" },
+  berikut: { marginTop: -88, padding: 16, gap: 12, borderRadius: 22, elevation: 5, shadowColor: "#0C3C2D", shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 5 } },
   waktu: { alignSelf: "flex-start", paddingVertical: 4, paddingHorizontal: 9, backgroundColor: "#FFF1D2", borderRadius: 8 },
   progres: { backgroundColor: "#FFF4D6", padding: 14, borderRadius: 18 },
   jalur: { height: 6, borderRadius: 3, overflow: "hidden", backgroundColor: "#F5D99A" },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  menu: { width: "48%", height: 72, backgroundColor: W.putih, borderRadius: 18, paddingHorizontal: 8, flexDirection: "row", alignItems: "center", gap: 5 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  menu: { flexBasis: "40%", flexGrow: 1, minHeight: 64, backgroundColor: W.putih, borderRadius: 18, padding: 12, paddingLeft: 10, flexDirection: "row", alignItems: "center", gap: 9 },
+  ikonMenu: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   ikonBesar: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   ikon: { width: 30, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center" },
 });

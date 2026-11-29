@@ -1,4 +1,5 @@
 import { type ComponentProps, type PropsWithChildren, type ReactNode } from "react";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { isLoaded } from "expo-font";
 import { useSegments } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -14,7 +15,7 @@ export const W = {
   biru: "#2F55C9", biruMuda: "#E5EDFF", hadir: "#11714F", emas: "#F2B544", izinMuda: "#FFF4D6",
 };
 
-const keluarga = { 400: "Jakarta400", 500: "Jakarta500", 600: "Jakarta600", 700: "Jakarta700" };
+const keluarga = { 400: "Jakarta400", 500: "Jakarta500", 600: "Jakarta600", 700: "Jakarta700", 800: "Jakarta800" };
 export function huruf(bobot: keyof typeof keluarga): TextStyle {
   const nama = keluarga[bobot];
   return isLoaded(nama) ? { fontFamily: nama } : { fontWeight: bobot };
@@ -54,9 +55,9 @@ export function Judul({ children, kecil }: PropsWithChildren<{ kecil?: boolean }
   return <Text accessibilityRole="header" maxFontSizeMultiplier={1.2} style={[kecil ? s.judulKecil : s.judul, huruf(700)]}>{children}</Text>;
 }
 
-export function T({ children, redup, tebal, style, ukuran, ringkas, ...baris }: PropsWithChildren<Pick<ComponentProps<typeof Text>, "numberOfLines" | "ellipsizeMode"> & { ringkas?: boolean; redup?: boolean; tebal?: boolean; ukuran?: number; style?: StyleProp<TextStyle> }>) {
+export function T({ children, redup, tebal, berat, style, ukuran, ringkas, ...baris }: PropsWithChildren<Pick<ComponentProps<typeof Text>, "numberOfLines" | "ellipsizeMode"> & { ringkas?: boolean; redup?: boolean; tebal?: boolean; berat?: keyof typeof keluarga; ukuran?: number; style?: StyleProp<TextStyle> }>) {
   return (
-    <Text numberOfLines={ringkas ? 1 : undefined} adjustsFontSizeToFit={ringkas} minimumFontScale={0.8} {...baris} maxFontSizeMultiplier={ringkas || tebal || (ukuran && ukuran <= 13) ? 1.2 : 1.3} style={[{ flexShrink: 1, color: redup ? W.redup : W.teks, fontSize: ukuran ?? 14, ...huruf(tebal ? (ukuran && ukuran >= 16 ? 700 : 600) : 400) }, style]}>
+    <Text numberOfLines={ringkas ? 1 : undefined} adjustsFontSizeToFit={ringkas} minimumFontScale={0.8} {...baris} maxFontSizeMultiplier={ringkas || tebal || (ukuran && ukuran <= 13) ? 1.2 : 1.3} style={[{ flexShrink: 1, color: redup ? W.redup : W.teks, fontSize: ukuran ?? 14, ...huruf(berat ?? (tebal ? (ukuran && ukuran >= 16 ? 700 : 600) : 400)) }, style]}>
       {children}
     </Text>
   );
@@ -64,8 +65,8 @@ export function T({ children, redup, tebal, style, ukuran, ringkas, ...baris }: 
 
 type JenisTombol = "utama" | "garis" | "bahaya" | "teks";
 
-export function Tombol({ judul, onPress, jenis = "utama", memuat, nonaktif, terpilih, ikon, testID }: {
-  judul: string; onPress: () => void; jenis?: JenisTombol; memuat?: boolean; nonaktif?: boolean; terpilih?: boolean; ikon?: ReactNode; testID?: string;
+export function Tombol({ judul, onPress, jenis = "utama", memuat, nonaktif, terpilih, ikon, ikonAkhir, testID }: {
+  judul: string; onPress: () => void; jenis?: JenisTombol; memuat?: boolean; nonaktif?: boolean; terpilih?: boolean; ikon?: ReactNode; ikonAkhir?: ReactNode; testID?: string;
 }) {
   const mati = nonaktif || memuat;
   const gaya = jenis === "utama" ? s.tombolUtama : jenis === "garis" ? s.tombolGaris : jenis === "bahaya" ? s.tombolBahaya : s.tombolTeks;
@@ -74,7 +75,8 @@ export function Tombol({ judul, onPress, jenis = "utama", memuat, nonaktif, terp
     <Pressable hitSlop={2} testID={testID} accessibilityRole="button" accessibilityLabel={judul} accessibilityState={{ selected: terpilih, disabled: !!mati }} disabled={mati} onPress={onPress}
       style={({ pressed }) => [s.tombol, gaya, mati && { opacity: 0.5 }, pressed && { opacity: 0.8 }]}>
       {memuat ? <ActivityIndicator color={warnaTeks} /> : ikon}
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2} style={{ flexShrink: 1, color: warnaTeks, ...huruf(600), fontSize: 14 }}>{judul}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2} style={{ flexShrink: 1, color: warnaTeks, ...huruf(jenis === "utama" ? 700 : 600), fontSize: jenis === "utama" ? 15 : 14 }}>{judul}</Text>
+      {!memuat && ikonAkhir}
     </Pressable>
   );
 }
@@ -115,21 +117,22 @@ export function Baris({ children, style }: PropsWithChildren<{ style?: StyleProp
   return <View style={[{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }, style]}>{children}</View>;
 }
 
-export function NavTanggal({ tanggal, teks, maks, onUbah }: { tanggal: string; teks: string; maks: string; onUbah: (t: string) => void }) {
+export function NavTanggal({ tanggal, teks, maks, onUbah, info, infoWarna, style }: { tanggal: string; teks: string; maks: string; onUbah: (t: string) => void; info?: string; infoWarna?: string; style?: StyleProp<ViewStyle> }) {
   const geser = (n: number) => {
     const d = new Date(`${tanggal}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() + n);
     onUbah(d.toISOString().slice(0, 10));
   };
   return (
-    <Baris style={s.kartu}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Hari sebelumnya" onPress={() => geser(-1)} style={s.panah}><Text maxFontSizeMultiplier={1.2} style={s.panahTeks}>‹</Text></Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={teks + ", kembali ke hari ini"} onPress={() => onUbah(maks)} style={{ minHeight: 48, justifyContent: "center", flex: 1, alignItems: "center" }}>
-        <T ringkas tebal>{new Date(tanggal + "T00:00:00Z").toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</T>
-        {tanggal !== maks && <T redup ukuran={12}>Ketuk untuk kembali ke hari ini</T>}
+    <Baris style={[s.kartu, s.navTanggal, style]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Hari sebelumnya" onPress={() => geser(-1)} style={s.panah}><Ionicons name="chevron-back" size={20} color={W.utama} /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={teks + (info ? ", " + info : "") + (tanggal !== maks ? ", ketuk untuk kembali ke hari ini" : "")} onPress={() => onUbah(maks)} style={{ minHeight: 44, justifyContent: "center", flex: 1, alignItems: "center" }}>
+        <T ringkas tebal>{teks.replace(/ \d{4}$/, "")}</T>
+        {!!info && <T ringkas tebal ukuran={12} style={{ color: infoWarna ?? W.redup }}>{info}</T>}
+        {!info && tanggal !== maks && <T ringkas redup ukuran={12}>Ketuk untuk kembali ke hari ini</T>}
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Hari berikutnya" disabled={tanggal >= maks} onPress={() => geser(1)} style={[s.panah, tanggal >= maks && { opacity: 0.3 }]}>
-        <Text maxFontSizeMultiplier={1.2} style={s.panahTeks}>›</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Hari berikutnya" disabled={tanggal >= maks} onPress={() => geser(1)} style={s.panah}>
+        <Ionicons name="chevron-forward" size={20} color={tanggal >= maks ? "#A9BDB5" : W.utama} />
       </Pressable>
     </Baris>
   );
@@ -145,6 +148,6 @@ const s = StyleSheet.create({
   tombolBahaya: { backgroundColor: W.putih, borderWidth: 1, borderColor: W.merahMuda },
   tombolTeks: { backgroundColor: "transparent", paddingVertical: 6, paddingHorizontal: 0, justifyContent: "flex-start" },
   masukan: { minHeight: 48, borderWidth: 1, borderColor: W.garis, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: W.teks, backgroundColor: W.putih },
-  panah: { width: 48, minHeight: 48, alignItems: "center", justifyContent: "center" },
-  panahTeks: { fontSize: 28, color: W.utama, fontWeight: "700" },
+  navTanggal: { padding: 6, borderRadius: 20, elevation: 5, shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 5 } },
+  panah: { width: 44, height: 44, borderRadius: 14, backgroundColor: W.latar, alignItems: "center", justifyContent: "center" },
 });
