@@ -37,7 +37,22 @@ Aplikasi ini perlu server yang bisa diakses dari internet (lihat README di folde
 Gunakan alamat **https**. Alamat http masih bisa dipakai untuk uji coba di jaringan lokal, tetapi datanya
 tidak terenkripsi.
 
-## Build APK
+## Build APK lewat GitHub Actions (disarankan)
+
+Workflow `.github/workflows/apk.yml` membuat APK rilis memakai kunci dari GitHub Secrets
+(`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`).
+APK hanya diunggah bila sidik jari tanda tangannya cocok dengan kunci madrasah.
+
+1. Naikkan `version` dan `android.versionCode` di `app.json`.
+2. Buka **Actions → APK Android → Run workflow**, pilih branch atau tag, atau dari terminal:
+   ```bash
+   gh workflow run apk.yml -f ref=main
+   gh run watch
+   gh run download --name madrasah-<versi>
+   ```
+3. Hasilnya `madrasah-<versi>.apk` dan `versi.txt` (artefak disimpan 30 hari).
+
+## Build APK di komputer sendiri
 
 Butuh Node.js 22, **JDK 17** (dipakai plugin Gradle React Native; bisa berdampingan dengan JDK lain, daftarkan lewat `org.gradle.java.installations.paths` di `~/.gradle/gradle.properties`), dan Android SDK (`ANDROID_HOME`). Unduhan NDK dan paket SDK lain dilakukan otomatis oleh Gradle.
 
