@@ -30,11 +30,17 @@ export default async function LayoutAplikasi({ children }: LayoutProps<"/">) {
       <header className="sticky top-0 z-20 bg-utama-700 text-white shadow">
         <div className="mx-auto max-w-6xl px-4 pt-3">
           <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/logo-madrasah.png" alt="" width={28} height={28} className="h-7 w-7" />
+              </span>
+              <div className="min-w-0">
               <p className="truncate text-sm font-bold">{pengaturan?.namaMadrasah ?? "Aplikasi Madrasah"}</p>
               <p className="truncate text-xs text-utama-100">
                 {u.nama} · {NAMA_PERAN[u.peran]}
               </p>
+              </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <StatusSinkron />
