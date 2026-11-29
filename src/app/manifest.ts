@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Aplikasi Madrasah",
-    short_name: "Madrasah",
+    name: "Nizam",
+    short_name: "Nizam",
     description: "Kehadiran dan jurnal mengajar madrasah",
     start_url: "/",
     display: "standalone",

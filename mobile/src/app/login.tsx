@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Hero } from "@/components/v2";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -41,8 +41,9 @@ export default function Login() {
             <View style={{ width: 112, height: 112, borderRadius: 30, backgroundColor: W.putih, alignItems: "center", justifyContent: "center", marginBottom: 6 }}>
               <Image source={require("../../assets/logo-madrasah.png")} style={{ width: 84, height: 84 }} resizeMode="contain" accessibilityLabel="Logo madrasah" />
             </View>
-            <T tebal ukuran={22} style={{ color: W.putih }}>Aplikasi Madrasah</T>
-            <T style={{ color: "#DBF1E7" }}>Kehadiran &amp; catatan mengajar</T>
+            <Text importantForAccessibility="no" accessibilityElementsHidden style={{ color: "#BFE0D3", fontSize: 22, lineHeight: 32 }}>نظام</Text>
+            <T berat={800} ukuran={26} style={{ color: W.putih, letterSpacing: -0.3 }}>Nizam</T>
+            <T style={{ color: "#DBF1E7", textAlign: "center" }}>Tertib mengajar, MTs Al-Ikhlas Amberi</T>
           </Hero>
           <Kartu style={{ marginHorizontal: 16, marginTop: -36, borderRadius: 24, padding: 20, gap: 14 }}>
             <Judul kecil>Assalamu'alaikum</Judul>
