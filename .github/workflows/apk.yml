@@ -96,7 +96,7 @@ jobs:
           echo "SHA-256 sertifikat: \`$SHA\`" >> "$GITHUB_STEP_SUMMARY"
           echo "Ukuran: $(du -h "keluaran/madrasah-$VERSI.apk" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: madrasah-${{ steps.hasil.outputs.versi }}
           path: mobile/keluaran/
