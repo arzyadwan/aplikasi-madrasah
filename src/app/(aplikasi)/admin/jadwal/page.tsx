@@ -84,7 +84,7 @@ export default async function HalamanJadwal({ searchParams }: PageProps<"/admin/
                           <p className="font-medium">{j.mapel.nama}</p>
                           <p className="text-slate-600">{j.guru.nama}</p>
                         </div>
-                        <FormAksi aksi={hapusJadwal} tombol="Hapus" gayaTombol="text-xs text-red-700 underline"
+                        <FormAksi aksi={hapusJadwal} tombol="Hapus" gayaTombol="text-xs text-slate-500 underline hover:text-red-700 focus-visible:text-red-700"
                           konfirmasi={`Hapus ${j.mapel.nama} ${NAMA_HARI[h]} jam ${j.jamMulai}–${j.jamSelesai}?`} className="flex flex-col items-end gap-1">
                           <input type="hidden" name="id" value={j.id} />
                         </FormAksi>

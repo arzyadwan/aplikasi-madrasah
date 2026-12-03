@@ -148,7 +148,7 @@ function IsiForm({
                   {URUTAN.map((st) => (
                     <button key={st} type="button" disabled={!bisaUbah} role="radio" aria-checked={isian[s.id].status === st}
                       title={LABEL_STATUS_SISWA[st]} onClick={() => ubah(s.id, st)}
-                      className={`h-9 w-9 rounded-lg border text-sm font-bold transition ${
+                      className={`h-9 w-9 rounded-lg border text-sm font-semibold transition ${
                         isian[s.id].status === st ? WARNA[st] : "border-slate-300 bg-white text-slate-500"
                       }`}>
                       {st}

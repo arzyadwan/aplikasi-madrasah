@@ -11,12 +11,12 @@ export default async function HalamanLogin() {
   if (u) redirect(halamanAwal(u));
   const pengaturan = await db.pengaturan.findUnique({ where: { id: 1 } });
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gradient-to-b from-utama-50 to-slate-50 p-4">
+    <main className="flex min-h-screen items-center justify-center bg-[#F5F6F4] p-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo-madrasah.png" alt="Logo madrasah" width={64} height={64} className="mx-auto mb-3 h-16 w-16" />
-          <h1 className="text-xl font-bold text-slate-900">{pengaturan?.namaMadrasah ?? "Aplikasi Madrasah"}</h1>
+          <h1 className="text-xl font-semibold text-slate-900">{pengaturan?.namaMadrasah ?? "Aplikasi Madrasah"}</h1>
           <p className="text-sm text-slate-500">Kehadiran dan jurnal mengajar</p>
         </div>
         <div className="kartu p-6">

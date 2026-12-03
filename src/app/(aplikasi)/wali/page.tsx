@@ -97,7 +97,7 @@ export default async function HalamanWali({ searchParams }: PageProps<"/wali">) 
                   <td className="whitespace-nowrap">{s.nama}</td>
                   {jadwal.map((j) => {
                     const st = peta.get(`${s.id}|${j.id}`);
-                    return <td key={j.id} className="text-center"><span className={`rounded px-1.5 py-0.5 text-xs font-bold ${st ? WARNA[st] : "text-slate-300"}`}>{st ?? "·"}</span></td>;
+                    return <td key={j.id} className="text-center"><span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${st ? WARNA[st] : "text-slate-300"}`}>{st ?? "·"}</span></td>;
                   })}
                 </tr>
               ))}
