@@ -11,7 +11,7 @@ export default async function HalamanLogin() {
   if (u) redirect(halamanAwal(u));
   const pengaturan = await db.pengaturan.findUnique({ where: { id: 1 } });
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
+    <main className="flex min-h-screen items-center justify-center bg-[#F5F6F4] p-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
