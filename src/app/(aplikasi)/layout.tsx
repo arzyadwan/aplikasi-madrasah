@@ -36,7 +36,7 @@ export default async function LayoutAplikasi({ children }: LayoutProps<"/">) {
                 <img src="/logo-madrasah.png" alt="" width={28} height={28} className="h-7 w-7" />
               </span>
               <div className="min-w-0">
-              <p className="truncate text-sm font-bold">{pengaturan?.namaMadrasah ?? "Aplikasi Madrasah"}</p>
+              <p className="truncate text-sm font-semibold">{pengaturan?.namaMadrasah ?? "Aplikasi Madrasah"}</p>
               <p className="truncate text-xs text-utama-100">
                 {u.nama} · {NAMA_PERAN[u.peran]}
               </p>

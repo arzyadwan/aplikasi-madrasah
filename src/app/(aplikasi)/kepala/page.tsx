@@ -12,7 +12,7 @@ function Angka({ judul, nilai, sub, warna = "text-slate-900" }: { judul: string;
   return (
     <div className="kartu">
       <p className="text-sm text-slate-500">{judul}</p>
-      <p className={`text-2xl font-bold ${warna}`}>{nilai}</p>
+      <p className={`text-2xl font-semibold tabular-nums ${warna}`}>{nilai}</p>
       {sub && <p className="text-xs text-slate-500">{sub}</p>}
     </div>
   );

@@ -7,7 +7,7 @@
   --color-utama-600: #18734f;
   --color-utama-700: #135c40;
   --color-utama-900: #0b3626;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 html {
@@ -38,13 +38,13 @@ body {
     @apply mb-1 block text-sm font-medium text-slate-700;
   }
   .judul-halaman {
-    @apply text-xl font-bold text-slate-900 sm:text-2xl;
+    @apply text-xl font-semibold text-slate-900 sm:text-2xl;
   }
   .lencana {
     @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold;
   }
   .tabel {
-    @apply w-full text-left text-sm;
+    @apply w-full text-left text-sm tabular-nums;
   }
   .tabel th {
     @apply border-b border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-600;

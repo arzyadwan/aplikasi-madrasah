@@ -1,6 +1,10 @@
 import type { Metadata, Viewport } from "next";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { DaftarkanSW } from "@/components/daftarkan-sw";
+
+// Huruf yang sama dengan aplikasi HP; next/font menyimpannya di server sendiri saat build.
+const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-jakarta", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "Asatidz Al-Ikhlas", template: "%s · Asatidz Al-Ikhlas" },
@@ -21,7 +25,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="id" className="h-full">
+    <html lang="id" className={`h-full ${jakarta.variable}`}>
       <body className="min-h-full">
         {children}
         <DaftarkanSW />

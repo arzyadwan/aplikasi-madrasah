@@ -58,7 +58,7 @@ export default function AbsenSaya() {
   if (a && tercatat) return <ScrollView style={{ backgroundColor: W.putih }} contentContainerStyle={g.sukses}
     refreshControl={<RefreshControl refreshing={memuat} onRefresh={muat} colors={[W.utama]} />}>
     <View style={{ flexGrow: 1 }} /><Sukses width={200} height={172} />
-    <T tebal ukuran={22} style={g.teksTengah}>Absen tercatat!</T>
+    <T tebal ukuran={22} style={g.teksTengah}>Absen tercatat</T>
     <T redup style={g.teksTengah}>Terima kasih, {namaPanggilan(pengguna.nama)}.</T>
     <View style={g.rincian}>
       <BarisRincian label="Status" nilai={LABEL_STATUS_GURU[a.status]} />

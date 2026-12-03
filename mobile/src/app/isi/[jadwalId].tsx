@@ -207,8 +207,8 @@ function Form({ item, materiLalu, tanggal, offline, kunci, lokal, draf }: { kunc
         {keterangan ? <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[gaya.keterangan, huruf(600), { color: WARNA[status] }]}>{keterangan}</Text>
           : siswa.nis ? <Text maxFontSizeMultiplier={1.2} style={[gaya.keterangan, huruf(400), { color: "#8A9A93" }]}>NIS {siswa.nis}</Text> : null}
       </View>
-      <View style={[gaya.pil, { backgroundColor: PIL[status][0] }]}>
-        <Text maxFontSizeMultiplier={1.2} style={[huruf(700), { fontSize: 12, color: PIL[status][1] }]}>{label}</Text>
+      <View style={[gaya.pil, { backgroundColor: hadir ? "transparent" : PIL[status][0] }]}>
+        <Text maxFontSizeMultiplier={1.2} style={[huruf(hadir ? 600 : 700), { fontSize: 12, color: hadir ? "#586A63" : PIL[status][1] }]}>{label}</Text>
       </View>
     </Pressable>;
   }
