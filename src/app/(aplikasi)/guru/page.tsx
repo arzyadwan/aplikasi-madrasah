@@ -1,5 +1,5 @@
+import { KepalaHalaman, KartuPerhatian, Panel, TautanTombol } from "@/components/ui";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { wajibLogin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dataHariIni } from "@/lib/data-guru";
@@ -22,32 +22,24 @@ export default async function HalamanHariIni() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="judul-halaman">Assalamu&apos;alaikum, {u.nama.split(" ")[0]}</h1>
-        <p className="text-sm text-slate-500">{data.tanggalTeks}</p>
-      </div>
+      <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: "Jadwal saya" }]} judul="Jadwal saya" keterangan={`Assalamu’alaikum, ${u.nama.split(" ")[0]} · ${data.tanggalTeks}`} />
 
-      <div className={`kartu flex items-center justify-between gap-3 ${absen ? "" : "border-amber-300 bg-amber-50"}`}>
-        <div>
-          <p className="text-sm font-semibold">Absen Saya</p>
+      <KartuPerhatian judul="Absen saya" nada={absen ? "hijau" : "kuning"} aksi={!absen && <TautanTombol href="/guru/absen">Absen sekarang</TautanTombol>}>
           <p className="text-sm text-slate-600">
             {absen
               ? `${LABEL_STATUS_GURU[absen.status]} · tercatat ${new Intl.DateTimeFormat("id-ID", { timeZone: ZONA, hour: "2-digit", minute: "2-digit" }).format(absen.waktuMasuk)}`
               : "Anda belum absen hari ini."}
           </p>
-        </div>
-        {!absen && <Link href="/guru/absen" className="tombol shrink-0">Absen sekarang</Link>}
-      </div>
+      </KartuPerhatian>
 
       <DaftarHariIni data={data} zona={ZONA} />
 
-      <div className="kartu">
-        <p className="text-sm font-semibold">Menggantikan guru lain?</p>
+      <Panel judul="Menggantikan guru lain?">
         <p className="mb-3 text-sm text-slate-600">
           Bila ada guru berhalangan, Anda bisa mengisi absen dan jurnal kelasnya sebagai guru pengganti.
         </p>
-        <Link href="/guru/pengganti" className="tombol-garis">Lihat jadwal hari ini</Link>
-      </div>
+        <TautanTombol href="/guru/pengganti" varian="garis">Lihat jadwal hari ini</TautanTombol>
+      </Panel>
     </div>
   );
 }

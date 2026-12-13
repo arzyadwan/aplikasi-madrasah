@@ -1,23 +1,20 @@
+import { ChipFilter, DeretChip, KepalaHalaman, KosongTenang, Lencana, NamaAvatar, Panel, PemilihTanggal, Tabel, TautanTombol, TeksNada } from "@/components/ui";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { wajibLogin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { semuaJadwalTanggal } from "@/lib/data-guru";
 import { akhirBulan, awalBulan, formatTanggal, keDbDate, tanggalLokal, validTanggal } from "@/lib/waktu";
-import { PilihTanggal } from "@/components/pilih-tanggal";
 
 export const metadata: Metadata = { title: "Kelas Saya" };
 
-const WARNA: Record<string, string> = {
-  H: "text-utama-700", S: "bg-sky-100 text-sky-800", I: "bg-amber-100 text-amber-800", A: "bg-red-100 text-red-700",
-};
+const NADA = { H: "hijau", S: "biru", I: "kuning", A: "merah" } as const;
 
 export default async function HalamanWali({ searchParams }: PageProps<"/wali">) {
   const u = await wajibLogin();
   const sp = await searchParams;
   if (u.kelasWali.length === 0) {
-    return <p className="kartu text-sm text-slate-500">Anda belum ditetapkan sebagai wali kelas.</p>;
+    return <div className="space-y-4"><KepalaHalaman jejak={[{ label: "Hari ini" }, { label: "Kelas saya" }]} judul="Kelas saya" keterangan="Belum ada kelas yang ditugaskan." /><Panel judul="Penugasan wali kelas"><KosongTenang>Anda belum ditetapkan sebagai wali kelas.</KosongTenang></Panel></div>;
   }
   const kelas = u.kelasWali.find((k) => k.id === sp.kelas) ?? u.kelasWali[0];
   const hariIni = tanggalLokal();
@@ -36,34 +33,55 @@ export default async function HalamanWali({ searchParams }: PageProps<"/wali">) 
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="judul-halaman">Kelas {kelas.nama}</h1>
-          <p className="text-sm text-slate-500">{formatTanggal(tanggal)} · {siswa.length} siswa</p>
-        </div>
+      <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: `Kelas ${kelas.nama}` }]} judul={`Kelas ${kelas.nama}`} keterangan={`${formatTanggal(tanggal)} · ${siswa.length} siswa`} aksi={
         <div className="flex flex-wrap items-center gap-2">
           {u.kelasWali.length > 1 && (
-            <div className="flex gap-1">
+            <DeretChip>
               {u.kelasWali.map((k) => (
-                <Link key={k.id} href={`/wali?kelas=${k.id}&tanggal=${tanggal}`}
-                  className={k.id === kelas.id ? "tombol px-3 py-2" : "tombol-garis px-3 py-2"}>{k.nama}</Link>
+                <ChipFilter aktif={k.id === kelas.id} key={k.id} href={`/wali?kelas=${k.id}&tanggal=${tanggal}`}>{k.nama}</ChipFilter>
               ))}
-            </div>
+            </DeretChip>
           )}
-          <Suspense><PilihTanggal nilai={tanggal} maks={hariIni} /></Suspense>
+          <Suspense><PemilihTanggal nilai={tanggal} maks={hariIni} hariIni={hariIni} /></Suspense>
         </div>
-      </div>
+      } />
 
-      <section className="kartu overflow-x-auto p-0">
-        <h2 className="px-4 pt-4 pb-2 font-semibold">Jadwal dan jurnal</h2>
-        <table className="tabel">
+      <Panel judul="Jadwal dan jurnal" jumlah={jadwal.length} tanpaPadding>
+        <div className="divide-y divide-slate-100 md:hidden">
+          {jadwal.map((j) => (
+            <article key={j.id} className="min-w-0 space-y-3 p-4">
+              <div className="flex min-w-0 items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <strong className="block break-words text-sm text-slate-900">{j.mapel.nama}</strong>
+                  <span className="text-xs text-slate-500">{j.jamMulai}–{j.jamSelesai} · {j.waktu}</span>
+                </div>
+                {j.pertemuan ? <Lencana nada="hijau">Diisi</Lencana> : tanggal === hariIni ? <Lencana>Belum diisi</Lencana> : <Lencana nada="merah">Tidak diisi</Lencana>}
+              </div>
+              <div className="min-w-0 text-xs text-slate-500">
+                <NamaAvatar nama={j.guru.nama} />
+              </div>
+              <div className="text-sm">
+                {j.pertemuan ? (
+                  <span className="text-xs">
+                    Diisi {j.pertemuan.namaGuru}{j.pertemuan.pengganti ? " (pengganti)" : ""} · H {j.pertemuan.rekap.H} · S {j.pertemuan.rekap.S} · I {j.pertemuan.rekap.I} · A {j.pertemuan.rekap.A}
+                  </span>
+                ) : tanggal === hariIni ? (
+                  <TautanTombol href={`/guru/isi?jadwal=${j.id}`} varian="teks">Belum diisi · isi sebagai wali kelas</TautanTombol>
+                ) : <Lencana nada="merah">Tidak diisi</Lencana>}
+              </div>
+            </article>
+          ))}
+          {jadwal.length === 0 && <KosongTenang>Tidak ada jadwal.</KosongTenang>}
+        </div>
+        <div className="hidden md:block">
+          <Tabel>
           <thead><tr><th>Jam</th><th>Mapel</th><th>Guru</th><th>Status</th></tr></thead>
           <tbody>
             {jadwal.map((j) => (
               <tr key={j.id}>
                 <td className="whitespace-nowrap">{j.jamMulai}–{j.jamSelesai}<span className="block text-xs text-slate-500">{j.waktu}</span></td>
                 <td>{j.mapel.nama}</td>
-                <td>{j.guru.nama}</td>
+                <td><NamaAvatar nama={j.guru.nama} /></td>
                 <td>
                   {j.pertemuan ? (
                     <span className="text-xs">
@@ -71,20 +89,40 @@ export default async function HalamanWali({ searchParams }: PageProps<"/wali">) 
                       H {j.pertemuan.rekap.H} · S {j.pertemuan.rekap.S} · I {j.pertemuan.rekap.I} · A {j.pertemuan.rekap.A}
                     </span>
                   ) : tanggal === hariIni ? (
-                    <Link href={`/guru/isi?jadwal=${j.id}`} className="text-sm font-semibold text-utama-700">Belum diisi · isi sebagai wali kelas</Link>
-                  ) : <span className="lencana bg-red-100 text-red-700">Tidak diisi</span>}
+                    <TautanTombol href={`/guru/isi?jadwal=${j.id}`} varian="teks">Belum diisi · isi sebagai wali kelas</TautanTombol>
+                  ) : <Lencana nada="merah">Tidak diisi</Lencana>}
                 </td>
               </tr>
             ))}
-            {jadwal.length === 0 && <tr><td colSpan={4} className="text-slate-500">Tidak ada jadwal.</td></tr>}
+            {jadwal.length === 0 && <tr><td colSpan={4}><KosongTenang>Tidak ada jadwal.</KosongTenang></td></tr>}
           </tbody>
-        </table>
-      </section>
+          </Tabel>
+        </div>
+      </Panel>
 
       {jadwal.length > 0 && (
-        <section className="kartu overflow-x-auto p-0">
-          <h2 className="px-4 pt-4 pb-2 font-semibold">Kehadiran per jam pelajaran</h2>
-          <table className="tabel">
+        <Panel judul="Kehadiran per jam pelajaran" jumlah={siswa.length} tanpaPadding>
+          <div className="divide-y divide-slate-100 md:hidden">
+            {siswa.length === 0 && <KosongTenang>Belum ada siswa di kelas ini.</KosongTenang>}
+            {siswa.map((s) => (
+              <article key={s.id} className="min-w-0 space-y-3 p-4">
+                <NamaAvatar nama={s.nama} keterangan={s.nis} />
+                <div className="flex min-w-0 flex-wrap gap-2">
+                  {jadwal.map((j) => {
+                    const st = peta.get(`${s.id}|${j.id}`);
+                    return (
+                      <span key={j.id} className="inline-flex min-w-0 items-center gap-1 text-xs text-slate-500">
+                        <span className="truncate">Jam {j.jamMulai}</span>
+                        {st ? <TeksNada nada={NADA[st]}>{st}</TeksNada> : "—"}
+                      </span>
+                    );
+                  })}
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="hidden md:block">
+            <Tabel>
             <thead>
               <tr>
                 <th>Siswa</th>
@@ -92,27 +130,25 @@ export default async function HalamanWali({ searchParams }: PageProps<"/wali">) 
               </tr>
             </thead>
             <tbody>
+              {siswa.length === 0 && <tr><td colSpan={jadwal.length + 1}><KosongTenang>Belum ada siswa di kelas ini.</KosongTenang></td></tr>}
               {siswa.map((s) => (
                 <tr key={s.id}>
-                  <td className="whitespace-nowrap">{s.nama}</td>
+                  <td><NamaAvatar nama={s.nama} /></td>
                   {jadwal.map((j) => {
                     const st = peta.get(`${s.id}|${j.id}`);
-                    return <td key={j.id} className="text-center"><span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${st ? WARNA[st] : "text-slate-300"}`}>{st ?? "·"}</span></td>;
+                    return <td key={j.id} className="text-center">{st ? <TeksNada nada={NADA[st]}>{st}</TeksNada> : "·"}</td>;
                   })}
                 </tr>
               ))}
             </tbody>
-          </table>
-        </section>
+            </Tabel>
+          </div>
+        </Panel>
       )}
 
-      <div className="kartu flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="font-semibold">Rekap bulanan kelas {kelas.nama}</p>
-          <p className="text-sm text-slate-500">File Excel: jumlah hadir, sakit, izin, dan alpa setiap siswa.</p>
-        </div>
-        <a href={tautanRekap} className="tombol-garis">Unduh Excel</a>
-      </div>
+      <Panel judul={`Rekap bulanan kelas ${kelas.nama}`} aksi={<TautanTombol href={tautanRekap} download prefetch={false} varian="garis">Unduh Excel</TautanTombol>}>
+        <p className="text-sm text-slate-500">Jumlah hadir, sakit, izin, dan alpa setiap siswa dalam format Excel.</p>
+      </Panel>
     </div>
   );
 }

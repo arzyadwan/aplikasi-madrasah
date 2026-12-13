@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { KepalaHalaman, KosongTenang, Panel, TautanTombol, Tombol } from "@/components/ui";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { idBaru, kirimAtauAntre } from "@/lib/antrean";
@@ -29,13 +29,10 @@ export function FormPertemuan({ data, zona, bolehPengganti }: { data: DataHariIn
   const tanggal = sumber.tanggal;
   const item: ItemJadwal | null | undefined = hariIni === null ? undefined : sumber.jadwal.find((j) => j.id === jadwalId) ?? null;
 
-  if (item === undefined) return <p className="text-sm text-slate-500">Memuat…</p>;
+  if (item === undefined) return <KosongTenang>Memuat…</KosongTenang>;
   if (item === null) {
     return (
-      <div className="kartu space-y-3">
-        <p className="font-semibold">Jadwal tidak ditemukan untuk hari ini.</p>
-        <Link href="/guru" className="tombol-garis">Kembali</Link>
-      </div>
+      <Panel judul="Absen dan jurnal"><KosongTenang>Jadwal tidak ditemukan untuk hari ini.</KosongTenang><TautanTombol href="/guru" varian="garis">Kembali</TautanTombol></Panel>
     );
   }
   return (
@@ -105,11 +102,8 @@ function IsiForm({
   return (
     <form onSubmit={simpan} className="space-y-4 pb-24">
       <div>
-        <Link href="/guru" className="text-sm text-utama-700">← Kembali</Link>
-        <h1 className="judul-halaman mt-1">{item.mapel.nama}</h1>
-        <p className="text-sm text-slate-600">
-          Kelas {item.kelas.nama} · Jam ke-{item.jamMulai}{item.jamSelesai > item.jamMulai ? `–${item.jamSelesai}` : ""} · {item.waktu}
-        </p>
+        <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: "Jadwal saya", href: "/guru" }, { label: item.mapel.nama }]} judul={item.mapel.nama}
+          keterangan={`Kelas ${item.kelas.nama} · Jam ke-${item.jamMulai}${item.jamSelesai > item.jamMulai ? `–${item.jamSelesai}` : ""} · ${item.waktu}`} />
         {pengganti && (
           <p className="mt-2 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">
             Jadwal {item.guru.nama}. {bolehPengganti ? "Anda mengisi sebagai guru pengganti." : ""}
@@ -123,23 +117,19 @@ function IsiForm({
         )}
       </div>
 
-      <section className="kartu space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">Kehadiran siswa</h2>
-          {bisaUbah && (
-            <button type="button" className="text-sm font-semibold text-utama-700"
+      <Panel judul="Kehadiran siswa" jumlah={item.siswa.length} aksi={bisaUbah && (
+            <Tombol type="button" varian="teks"
               onClick={() => setIsian((s) => Object.fromEntries(Object.keys(s).map((k) => [k, { status: "H", keterangan: "" }])))}>
               Tandai semua hadir
-            </button>
-          )}
-        </div>
+            </Tombol>
+          )}>
         <p className="text-sm text-slate-600">
           Hadir {rekap.H} · Sakit {rekap.S} · Izin {rekap.I} · Alpa {rekap.A}
         </p>
         <ol className="divide-y divide-slate-100">
           {item.siswa.map((s, i) => (
             <li key={s.id} className="py-2.5">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="min-w-0 text-sm">
                   <span className="mr-1 text-slate-400">{i + 1}.</span>
                   <span className="font-medium">{s.nama}</span>
@@ -148,7 +138,7 @@ function IsiForm({
                   {URUTAN.map((st) => (
                     <button key={st} type="button" disabled={!bisaUbah} role="radio" aria-checked={isian[s.id].status === st}
                       title={LABEL_STATUS_SISWA[st]} onClick={() => ubah(s.id, st)}
-                      className={`h-9 w-9 rounded-lg border text-sm font-semibold transition ${
+                      className={`h-9 w-9 rounded-lg border text-sm font-semibold transition-colors ${
                         isian[s.id].status === st ? WARNA[st] : "border-slate-300 bg-white text-slate-500"
                       }`}>
                       {st}
@@ -164,11 +154,11 @@ function IsiForm({
             </li>
           ))}
         </ol>
-        {item.siswa.length === 0 && <p className="text-sm text-slate-500">Belum ada siswa di kelas ini.</p>}
-      </section>
+        {item.siswa.length === 0 && <KosongTenang>Belum ada siswa di kelas ini.</KosongTenang>}
+      </Panel>
 
-      <section className="kartu space-y-3">
-        <h2 className="font-semibold">Jurnal mengajar</h2>
+      <Panel judul="Jurnal mengajar">
+        <div className="space-y-3">
         <div>
           <label className="label" htmlFor="materi">Materi yang diajarkan *</label>
           <textarea id="materi" className="masukan" rows={2} value={materi} disabled={!bisaUbah}
@@ -183,7 +173,8 @@ function IsiForm({
           <textarea id="catatan" className="masukan" rows={2} value={catatan} disabled={!bisaUbah}
             onChange={(e) => setCatatan(e.target.value)} />
         </div>
-      </section>
+        </div>
+      </Panel>
 
       {pesan && (
         <p role="status" className={`rounded-lg px-3 py-2 text-sm ${
@@ -192,15 +183,15 @@ function IsiForm({
       )}
 
       {bisaUbah && (!pengganti || bolehPengganti) && pesan?.jenis !== "antre" && (
-        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-white/95 p-3 backdrop-blur">
+        <div className="fixed inset-x-0 lg:left-[var(--lebar-sidebar,240px)] bottom-0 z-10 border-t border-slate-200 bg-white/95 p-3 backdrop-blur">
           <div className="mx-auto max-w-6xl">
-            <button className="tombol w-full" disabled={proses || item.siswa.length === 0}>
+            <Tombol type="submit" className="w-full" disabled={proses || item.siswa.length === 0}>
               {proses ? "Menyimpan…" : p ? "Simpan perubahan" : "Simpan absen & jurnal"}
-            </button>
+            </Tombol>
           </div>
         </div>
       )}
-      {pesan?.jenis === "antre" && <Link href="/guru" className="tombol-garis w-full">Kembali ke jadwal</Link>}
+      {pesan?.jenis === "antre" && <TautanTombol href="/guru" varian="garis" className="w-full">Kembali ke jadwal</TautanTombol>}
     </form>
   );
 }

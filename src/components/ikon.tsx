@@ -19,6 +19,16 @@ const PATH = {
   daftar: "M7 7h10M7 12h10M7 17h6",
   centang: "M5 12l4 4 10-10",
   jam: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5h4",
+  tambah: "M12 5v14M5 12h14",
+  tutup: "M6 6l12 12M18 6L6 18",
+  unggah: "M12 16V5M7 10l5-5 5 5M5 20h14",
+  kunci: "M15 7a4 4 0 11-3.9 4.9L4 19v-3h3v-3h3l1.1-1.1A4 4 0 0115 7z",
+  kamera: "M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z",
+  perisai: "M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z",
+  tas: "M4 8h16v11H4zM9 8V5h6v3",
+  hati: "M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10z",
+  dokumen: "M7 3h7l4 4v14H7zM14 3v4h4",
+  kanan: "M9 6l6 6-6 6",
 } as const;
 
 export type NamaIkon = keyof typeof PATH;

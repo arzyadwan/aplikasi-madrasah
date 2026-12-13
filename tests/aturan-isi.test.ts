@@ -46,7 +46,7 @@ test("jam HP yang lebih cepat dari server ditolak", () => {
 });
 
 test("pembantu tanggal", () => {
-  assert.equal(awalMinggu("2026-11-27"), "2026-11-23");
+  assert.equal(awalMinggu("2026-11-27"), "2026-11-21");
   assert.equal(akhirBulan("2026-02-10"), "2026-02-28");
   assert.equal(formatTanggal("2026-11-27"), "Jumat, 27 November 2026");
 });

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { aksiAdmin, angka, GalatAksi, teks } from "@/lib/aksi-admin";
+import { keDbDate, validTanggal } from "@/lib/waktu";
 
 export const simpanPengaturan = aksiAdmin(async (form) => {
   const lat = angka(form, "lat");
@@ -47,4 +48,42 @@ export const simpanJam = aksiAdmin(async (form) => {
   await db.$transaction([db.jamPelajaran.deleteMany(), db.jamPelajaran.createMany({ data })]);
   revalidatePath("/admin/pengaturan");
   return { ok: true, pesan: "Jam pelajaran disimpan." };
+});
+
+export const simpanSemester = aksiAdmin(async (form) => {
+  const tanggal = ["ganjilMulai", "ganjilSelesai", "genapMulai", "genapSelesai"].map((nama) => {
+    const nilai = teks(form, nama, false, 10);
+    if (nilai && !validTanggal(nilai)) throw new GalatAksi(`${nama} bukan tanggal yang valid.`);
+    return nilai || null;
+  });
+  const kuota = angka(form, "kuotaJpPerMinggu");
+  if (kuota == null || !Number.isInteger(kuota) || kuota < 1 || kuota > 60) {
+    throw new GalatAksi("Kuota jam mengajar harus bilangan bulat 1–60.");
+  }
+  const terisi = tanggal.filter(Boolean).length;
+  if (terisi !== 0 && terisi !== 4) {
+    throw new GalatAksi("Isi keempat tanggal semester atau kosongkan semuanya.");
+  }
+  if (terisi === 4) {
+    const [ganjilMulai, ganjilSelesai, genapMulai, genapSelesai] = tanggal as [string, string, string, string];
+    if (!(ganjilMulai < ganjilSelesai && ganjilSelesai < genapMulai && genapMulai < genapSelesai)) {
+      throw new GalatAksi("Urutan tanggal harus mulai ganjil, selesai ganjil, mulai genap, lalu selesai genap.");
+    }
+    const hari = (keDbDate(genapSelesai).getTime() - keDbDate(ganjilMulai).getTime()) / 86400000;
+    if (hari > 400) throw new GalatAksi("Rentang tahun ajaran maksimal 400 hari.");
+  }
+  const p = await db.pengaturan.findUnique({ where: { id: 1 }, select: { id: true } });
+  if (!p) throw new GalatAksi("Simpan identitas madrasah dulu.");
+  await db.pengaturan.update({
+    where: { id: 1 },
+    data: {
+      ganjilMulai: tanggal[0] ? keDbDate(tanggal[0]) : null,
+      ganjilSelesai: tanggal[1] ? keDbDate(tanggal[1]) : null,
+      genapMulai: tanggal[2] ? keDbDate(tanggal[2]) : null,
+      genapSelesai: tanggal[3] ? keDbDate(tanggal[3]) : null,
+      kuotaJpPerMinggu: kuota,
+    },
+  });
+  revalidatePath("/", "layout");
+  return { ok: true, pesan: "Tahun ajaran disimpan." };
 });
