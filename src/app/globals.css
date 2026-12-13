@@ -1,13 +1,19 @@
 @import "tailwindcss";
 
 @theme {
-  --color-utama-50: #effaf6;
-  --color-utama-100: #d7f2e6;
-  --color-utama-500: #1f8a63;
-  --color-utama-600: #18734f;
-  --color-utama-700: #135c40;
-  --color-utama-900: #0b3626;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-canvas: #F8FAFC;
+  --color-utama-50: #ECFDF5;
+  --color-utama-100: #D1FAE5;
+  --color-utama-500: #059669;
+  --color-utama-600: #047857;
+  --color-utama-700: #005A31;
+  --color-utama-800: #064E3B;
+  --color-utama-900: #022C22;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-jakarta), var(--font-inter), system-ui, sans-serif;
 }
 
 html {
@@ -15,41 +21,19 @@ html {
 }
 
 body {
-  @apply bg-slate-50 text-slate-800 antialiased;
+  @apply bg-canvas font-sans text-slate-800 antialiased;
 }
 
 @layer components {
-  .kartu {
-    @apply rounded-xl border border-slate-200 bg-white p-4 shadow-sm;
-  }
-  .tombol {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-utama-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-utama-700 disabled:cursor-not-allowed disabled:opacity-50;
-  }
-  .tombol-garis {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50;
-  }
-  .tombol-bahaya {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50;
-  }
   .masukan {
     @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-utama-500 focus:ring-2 focus:ring-utama-100 focus:outline-none sm:text-sm;
   }
   .label {
     @apply mb-1 block text-sm font-medium text-slate-700;
   }
-  .judul-halaman {
-    @apply text-xl font-bold text-slate-900 sm:text-2xl;
-  }
-  .lencana {
-    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold;
-  }
-  .tabel {
-    @apply w-full text-left text-sm;
-  }
-  .tabel th {
-    @apply border-b border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-600;
-  }
-  .tabel td {
-    @apply border-b border-slate-100 px-3 py-2 align-top;
-  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-utama-600);
+  outline-offset: 2px;
 }

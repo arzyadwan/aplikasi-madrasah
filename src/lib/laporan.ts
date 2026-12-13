@@ -2,13 +2,14 @@ import "server-only";
 import ExcelJS from "exceljs";
 import { db } from "./db";
 import { dariDbDate, formatTanggal, hariSekolah, keDbDate, nomorHari, rentangTanggal, tanggalLokal } from "./waktu";
+import { NAMA_APLIKASI } from "./merek";
 
 const HIJAU = "FF18734F";
 
 async function bukuBaru(judul: string, dari: string, sampai: string) {
   const p = await db.pengaturan.findUnique({ where: { id: 1 } });
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Asatidz Al-Ikhlas";
+  wb.creator = NAMA_APLIKASI;
   wb.created = new Date();
   const kop = [p?.namaMadrasah ?? "Madrasah", judul, `Periode: ${formatTanggal(dari, false)} s.d. ${formatTanggal(sampai, false)}`];
   return { wb, kop };
@@ -116,7 +117,7 @@ export async function laporanGuru(dari: string, sampai: string) {
   });
   garis(ws, awal);
   ws.addRow([]);
-  ws.addRow([`Hari sekolah dihitung Senin–Sabtu sampai ${formatTanggal(batas, false)}. Jurnal diisi termasuk saat menjadi guru pengganti.`]).font = { italic: true, size: 9 };
+  ws.addRow([`Hari sekolah dihitung Sabtu–Kamis (Jumat libur) sampai ${formatTanggal(batas, false)}. Jurnal diisi termasuk saat menjadi guru pengganti.`]).font = { italic: true, size: 9 };
 
   const kode: Record<string, string> = { HADIR: "H", IZIN: "I", SAKIT: "S", DINAS: "D" };
   const wh = lembar(wb, "Harian", kop, ["No", "Nama", ...tanggal.map((t) => t.slice(8))], [5, 30, ...tanggal.map(() => 4.5)]);

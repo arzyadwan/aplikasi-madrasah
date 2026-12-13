@@ -2,6 +2,8 @@
 export const ZONA = process.env.APP_TZ || "Asia/Makassar";
 
 export const NAMA_HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+/** Hari sekolah berurutan: Sabtu, Minggu, Senin–Kamis (Jumat libur). */
+export const HARI_SEKOLAH = [6, 0, 1, 2, 3, 4];
 export const NAMA_BULAN = [
   "Januari", "Februari", "Maret", "April", "Mei", "Juni",
   "Juli", "Agustus", "September", "Oktober", "November", "Desember",
@@ -66,10 +68,9 @@ export function formatTanggal(tgl: string, denganHari = true): string {
   return denganHari ? `${NAMA_HARI[d.getUTCDay()]}, ${s}` : s;
 }
 
-/** Senin dari minggu yang memuat tanggal tsb. */
+/** Sabtu (awal pekan sekolah) dari pekan yang memuat tanggal tsb. */
 export function awalMinggu(tgl: string): string {
-  const h = nomorHari(tgl);
-  return tambahHari(tgl, h === 0 ? -6 : 1 - h);
+  return tambahHari(tgl, -((nomorHari(tgl) + 1) % 7));
 }
 
 export function awalBulan(tgl: string): string {
@@ -90,7 +91,7 @@ export function rentangTanggal(a: string, b: string): string[] {
   return out;
 }
 
-/** Hari sekolah: Senin sampai Sabtu */
+/** Hari sekolah: Sabtu sampai Kamis (Jumat libur) */
 export function hariSekolah(tgl: string): boolean {
-  return nomorHari(tgl) !== 0;
+  return HARI_SEKOLAH.includes(nomorHari(tgl));
 }

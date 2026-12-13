@@ -4,7 +4,7 @@ import { wajibLogin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatTanggal, keDbDate, nomorHari, tanggalLokal, validTanggal, ZONA } from "@/lib/waktu";
 import { LABEL_STATUS_GURU } from "@/lib/tipe";
-import { PilihTanggal } from "@/components/pilih-tanggal";
+import { KepalaHalaman, KosongTenang, Lencana, NamaAvatar, Panel, PemilihTanggal, Tabel } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Kehadiran Guru" };
 
@@ -27,15 +27,59 @@ export default async function HalamanKehadiranGuru({ searchParams }: PageProps<"
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="judul-halaman">Kehadiran guru</h1>
-          <p className="text-sm text-slate-500">{formatTanggal(tanggal)} · {absen.length} dari {pengguna.length} sudah absen</p>
+      <KepalaHalaman judul="Kehadiran guru" jejak={[{ label: "Hari ini" }, { label: "Kehadiran guru" }]}
+        keterangan={`${formatTanggal(tanggal)} · ${absen.length} dari ${pengguna.length} sudah absen`}
+        aksi={<Suspense><PemilihTanggal nilai={tanggal} maks={hariIni} hariIni={hariIni} /></Suspense>} />
+      <Panel judul="Daftar kehadiran" jumlah={pengguna.length} tanpaPadding
+        keterangan="Kolom jurnal menunjukkan jumlah jurnal yang diisi dibandingkan dengan jadwal mengajar pada tanggal terpilih.">
+        <div className="divide-y divide-slate-100 md:hidden">
+          {!pengguna.length && <KosongTenang>Belum ada pengguna aktif.</KosongTenang>}
+          {pengguna.map((g) => {
+            const a = petaAbsen.get(g.id);
+            const j = petaJadwal.get(g.id) ?? 0;
+            return (
+              <article key={g.id} className="min-w-0 space-y-3 p-4">
+                <div className="flex min-w-0 items-start justify-between gap-3">
+                  <NamaAvatar nama={g.nama} />
+                  {a ? (
+                    <Lencana nada={a.status === "HADIR" ? "hijau" : a.status === "IZIN" ? "kuning" : "biru"}>
+                      {LABEL_STATUS_GURU[a.status]}
+                    </Lencana>
+                  ) : <Lencana nada="merah">Belum absen</Lencana>}
+                </div>
+                <div className="min-w-0 space-y-1 text-xs text-slate-500">
+                  {a?.keterangan && <p className="break-words">{a.keterangan}</p>}
+                  <p>
+                    Jam masuk: {a ? jam(a.waktuMasuk) : "—"}
+                    {a?.diisiDiPerangkat && a.dibuatPada.getTime() - a.diisiDiPerangkat.getTime() > 10 * 60000 ? ` · dikirim ${jam(a.dibuatPada)} (offline)` : ""}
+                  </p>
+                  <p>
+                    Lokasi: {a?.jarakMeter != null ? (
+                      <span className={a.dalamRadius === false ? "font-semibold text-red-700" : ""}>
+                        ±{a.jarakMeter} m{a.dalamRadius === false ? " (luar area)" : ""}
+                      </span>
+                    ) : a?.lat != null ? "tercatat" : "—"}
+                    {a?.lat != null && (
+                      <>
+                        {" · "}
+                        <a className="text-utama-700 underline" target="_blank" rel="noreferrer"
+                          href={`https://www.google.com/maps?q=${a.lat},${a.lng}`}>peta</a>
+                      </>
+                    )}
+                  </p>
+                  <p>Jurnal: {j ? `${petaJurnal.get(g.id) ?? 0}/${j}` : "—"}</p>
+                  <p>
+                    Foto: {a?.fotoPath ? (
+                      <a className="text-utama-700 underline" href={`/api/foto/${a.id}`} target="_blank" rel="noreferrer">Lihat foto</a>
+                    ) : "—"}
+                  </p>
+                </div>
+              </article>
+            );
+          })}
         </div>
-        <Suspense><PilihTanggal nilai={tanggal} maks={hariIni} /></Suspense>
-      </div>
-      <div className="kartu overflow-x-auto p-0">
-        <table className="tabel">
+        <div className="hidden md:block">
+          <Tabel lengket className="min-w-[680px]">
           <thead>
             <tr><th>Nama</th><th>Status</th><th>Jam</th><th>Lokasi</th><th>Jurnal</th><th>Foto</th></tr>
           </thead>
@@ -45,13 +89,13 @@ export default async function HalamanKehadiranGuru({ searchParams }: PageProps<"
               const j = petaJadwal.get(g.id) ?? 0;
               return (
                 <tr key={g.id}>
-                  <td className="font-medium">{g.nama}</td>
+                  <td><NamaAvatar nama={g.nama} /></td>
                   <td>
                     {a ? (
-                      <span className={`lencana ${a.status === "HADIR" ? "bg-utama-100 text-utama-700" : "bg-sky-100 text-sky-800"}`}>
+                      <Lencana nada={a.status === "HADIR" ? "hijau" : a.status === "IZIN" ? "kuning" : "biru"}>
                         {LABEL_STATUS_GURU[a.status]}
-                      </span>
-                    ) : <span className="lencana bg-red-100 text-red-700">Belum absen</span>}
+                      </Lencana>
+                    ) : <Lencana nada="merah">Belum absen</Lencana>}
                     {a?.keterangan && <span className="block text-xs text-slate-500">{a.keterangan}</span>}
                   </td>
                   <td className="whitespace-nowrap">{a ? jam(a.waktuMasuk) : "–"}{a?.diisiDiPerangkat && a.dibuatPada.getTime() - a.diisiDiPerangkat.getTime() > 10 * 60000 ? <span className="block text-xs text-slate-500">dikirim {jam(a.dibuatPada)} (offline)</span> : null}</td>
@@ -78,10 +122,11 @@ export default async function HalamanKehadiranGuru({ searchParams }: PageProps<"
                 </tr>
               );
             })}
+            {!pengguna.length && <tr><td colSpan={6}><KosongTenang>Belum ada pengguna aktif.</KosongTenang></td></tr>}
           </tbody>
-        </table>
-      </div>
-      <p className="text-xs text-slate-500">Kolom Jurnal: jumlah jurnal diisi dibanding jadwal mengajar pada hari itu.</p>
+          </Tabel>
+        </div>
+      </Panel>
     </div>
   );
 }

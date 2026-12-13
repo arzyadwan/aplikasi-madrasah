@@ -210,4 +210,11 @@ model Pengaturan {
   tolakLuarRadius Boolean @default(false)
   /// Batas waktu data offline boleh dikirim setelah diisi (jam)
   batasSinkronJam Int     @default(72)
+  /// Tahun ajaran berjalan: rentang semester ganjil dan genap
+  ganjilMulai   DateTime? @db.Date
+  ganjilSelesai DateTime? @db.Date
+  genapMulai    DateTime? @db.Date
+  genapSelesai  DateTime? @db.Date
+  /// Kuota jam mengajar guru (JP tatap muka per pekan)
+  kuotaJpPerMinggu Int @default(24)
 }

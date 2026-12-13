@@ -26,19 +26,29 @@ export async function pantauanHarian(tanggal: string) {
     db.kelas.findMany({ select: { id: true, nama: true, _count: { select: { siswa: { where: { aktif: true } } } } }, orderBy: { nama: "asc" } }),
   ]);
 
+  const sekarang = tanggal === tanggalLokal() ? jamLokal() : tanggal < tanggalLokal() ? "99:99" : "00:00";
   const petaAbsen = new Map(absenGuru.map((a) => [a.penggunaId, a]));
+  const mulaiJam = new Map(jam.map((j) => [j.jamKe, j.mulai]));
   const guruBerjadwal = new Set(jadwal.map((j) => j.guru.id));
   const belumAbsen = guru
     .filter((g) => !petaAbsen.has(g.id))
-    .map((g) => ({ ...g, berjadwal: guruBerjadwal.has(g.id) }))
+    .map((g) => {
+      const jadwalGuru = jadwal.filter((j) => j.guru.id === g.id);
+      const mulaiMengajar = jadwalGuru.map((j) => mulaiJam.get(j.jamMulai)).filter((v): v is string => !!v).sort()[0] ?? null;
+      return { ...g, berjadwal: guruBerjadwal.has(g.id), mulaiMengajar, sudahMulai: mulaiMengajar != null && mulaiMengajar <= sekarang };
+    })
     .sort((a, b) => Number(b.berjadwal) - Number(a.berjadwal));
 
   // Jam pelajaran yang sudah selesai (untuk menandai jurnal yang terlambat)
-  const sekarang = tanggal === tanggalLokal() ? jamLokal() : tanggal < tanggalLokal() ? "99:99" : "00:00";
   const selesaiJam = new Map(jam.map((j) => [j.jamKe, j.selesai]));
   const belumJurnal = jadwal
     .filter((j) => !j.pertemuan)
     .map((j) => ({ ...j, lewat: (selesaiJam.get(j.jamSelesai) ?? "99:99") <= sekarang }));
+
+  const luarArea = absenGuru.flatMap((a) => {
+    const g = guru.find((x) => x.id === a.penggunaId);
+    return a.dalamRadius === false && g ? [{ id: g.id, nama: g.nama, keterangan: a.keterangan }] : [];
+  });
 
   const perKelas = kelas.map((k) => {
     const data = absensiSiswa.filter((a) => a.pertemuan.kelasId === k.id);
@@ -65,13 +75,21 @@ export async function pantauanHarian(tanggal: string) {
   const totalSiswa = absensiSiswa.length;
   const hadirSiswa = absensiSiswa.filter((a) => a.status === "H").length;
 
+  const statusGuruAktif = { HADIR: 0, IZIN: 0, SAKIT: 0, DINAS: 0 };
+  for (const g of guru) {
+    const absen = petaAbsen.get(g.id);
+    if (absen) statusGuruAktif[absen.status]++;
+  }
+
   return {
+    statusGuruAktif,
     guru: { total: guru.length, sudahAbsen: absenGuru.filter((a) => guru.some((g) => g.id === a.penggunaId)).length,
       hadir: absenGuru.filter((a) => a.status === "HADIR").length, luarRadius: absenGuru.filter((a) => a.dalamRadius === false).length },
     belumAbsen,
     jadwal: { total: jadwal.length, terisi: jadwal.filter((j) => j.pertemuan).length,
       belumDiperiksa: jadwal.filter((j) => j.pertemuan && !j.pertemuan.diperiksa).length },
     belumJurnal,
+    luarArea,
     siswa: { persenHadir: totalSiswa ? Math.round((hadirSiswa / totalSiswa) * 100) : null },
     perKelas,
   };

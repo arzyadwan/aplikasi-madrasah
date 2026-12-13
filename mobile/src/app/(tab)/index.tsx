@@ -154,12 +154,12 @@ function BerandaGuru() {
         judul={berikut.mapel.nama} sub={`Kelas ${berikut.kelas.nama} · ${berikut.waktu}`} gambar={<Guru width={104} height={88} />}
         tombol={{ judul: "Isi absen & catatan", buka: () => buka(berikut.id), utama: true }} />
     : jadwal.length ? <KartuUtama label="Selesai" warnaLabel={["#E1F2EA", W.hadir]} judul="Semua kelas sudah diisi"
-        sub={`${jadwal.length} kelas hari ini. Terima kasih!`} gambar={<Sukses width={96} height={83} />} tombol={lihatRiwayat} />
+        sub={`${jadwal.length} kelas hari ini. Terima kasih.`} gambar={<Sukses width={96} height={83} />} tombol={lihatRiwayat} />
     : <KartuUtama label="Tidak ada kelas" warnaLabel={[W.latar, "#586A63"]} judul="Tidak ada kelas hari ini"
         sub="Absen pagi sudah tercatat. Selamat beraktivitas." gambar={<GambarIkon ikon="sunny-outline" latar="#FFF1D2" warna="#C07A00" />} tombol={lihatRiwayat} />;
   return <Layar scrollRef={gulir} segarkan={muat} memuat={memuat}>
     <Kepala tanggal={data?.data.tanggalTeks ?? formatTanggal(hari)} tumpang={!!kartu}>
-      {!!data && <T berat={800} ukuran={22} style={s.judul}>{tanggal !== hari ? "Jadwal tersimpan" : belum.length ? `${belum.length} kelas lagi hari ini.\nSemangat mengajar!` : jadwal.length ? "Semua kelas hari ini\nsudah diisi." : "Hari ini tidak ada\njadwal mengajar."}</T>}
+      {!!data && <T berat={800} ukuran={22} style={s.judul}>{tanggal !== hari ? "Jadwal tersimpan" : belum.length ? `${belum.length} kelas lagi hari ini.\nSemangat mengajar.` : jadwal.length ? "Semua kelas hari ini\nsudah diisi." : "Hari ini tidak ada\njadwal mengajar."}</T>}
     </Kepala>
     {kartu}
     {offline && <Pesan jenis="antre" teks={data ? "Sedang offline. Menampilkan jadwal yang tersimpan di HP." : "Belum ada jadwal tersimpan di HP. Sambungkan internet untuk memuat jadwal."} />}

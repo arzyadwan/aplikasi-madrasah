@@ -1,5 +1,5 @@
+import { KepalaHalaman, KosongTenang, Lencana, NamaAvatar, Panel, Tabel, TautanTombol } from "@/components/ui";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { wajibLogin } from "@/lib/auth";
 import { semuaJadwalTanggal } from "@/lib/data-guru";
 import { formatTanggal, tanggalLokal } from "@/lib/waktu";
@@ -13,14 +13,28 @@ export default async function HalamanPengganti() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <Link href="/guru" className="text-sm text-utama-700">← Kembali</Link>
-        <h1 className="judul-halaman mt-1">Guru pengganti</h1>
-        <p className="text-sm text-slate-500">{formatTanggal(tanggal)} · pilih jadwal yang Anda gantikan</p>
-      </div>
-      {jadwal.length === 0 && <p className="kartu text-sm text-slate-500">Tidak ada jadwal lain hari ini.</p>}
-      <div className="kartu overflow-x-auto p-0">
-        <table className="tabel">
+      <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: "Jadwal saya", href: "/guru" }, { label: "Guru pengganti" }]} judul="Guru pengganti" keterangan={`${formatTanggal(tanggal)} · pilih jadwal yang Anda gantikan`} />
+      <Panel judul="Jadwal guru lain" jumlah={jadwal.length} tanpaPadding>
+        {jadwal.length === 0 ? <KosongTenang>Tidak ada jadwal lain hari ini.</KosongTenang> : <>
+          <div className="divide-y divide-slate-100 md:hidden">
+            {jadwal.map((j) => (
+              <article key={j.id} className="min-w-0 space-y-3 p-4">
+                <div className="flex min-w-0 items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <strong className="block break-words text-sm text-slate-900">{j.kelas.nama}</strong>
+                    <span className="text-xs text-slate-500">{j.jamMulai}–{j.jamSelesai} · {j.waktu} · {j.mapel.nama}</span>
+                  </div>
+                  {j.pertemuan ? <Lencana nada="hijau">Diisi</Lencana> : <TautanTombol href={`/guru/isi?jadwal=${j.id}`} varian="garis">Gantikan</TautanTombol>}
+                </div>
+                <div className="min-w-0 text-xs text-slate-500">
+                  <NamaAvatar nama={j.guru.nama} />
+                </div>
+                {j.pertemuan && <span className="block text-xs text-slate-500">Diisi {j.pertemuan.namaGuru}</span>}
+              </article>
+            ))}
+          </div>
+          <div className="hidden md:block">
+          <Tabel>
           <thead>
             <tr><th>Jam</th><th>Kelas</th><th>Mapel</th><th>Guru</th><th></th></tr>
           </thead>
@@ -30,19 +44,21 @@ export default async function HalamanPengganti() {
                 <td className="whitespace-nowrap">{j.jamMulai}–{j.jamSelesai}<br /><span className="text-xs text-slate-500">{j.waktu}</span></td>
                 <td>{j.kelas.nama}</td>
                 <td>{j.mapel.nama}</td>
-                <td>{j.guru.nama}</td>
+                <td><NamaAvatar nama={j.guru.nama} /></td>
                 <td className="text-right">
                   {j.pertemuan ? (
-                    <span className="lencana bg-utama-100 text-utama-700">Diisi {j.pertemuan.namaGuru}</span>
+                    <Lencana nada="hijau">Diisi {j.pertemuan.namaGuru}</Lencana>
                   ) : (
-                    <Link href={`/guru/isi?jadwal=${j.id}`} className="tombol-garis whitespace-nowrap px-3 py-1.5">Gantikan</Link>
+                    <TautanTombol href={`/guru/isi?jadwal=${j.id}`} varian="garis">Gantikan</TautanTombol>
                   )}
                 </td>
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+          </Tabel>
+          </div>
+        </>}
+      </Panel>
     </div>
   );
 }

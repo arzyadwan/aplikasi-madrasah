@@ -1,5 +1,6 @@
 "use client";
 
+import { Tombol } from "@/components/ui";
 import { useState } from "react";
 
 /** Isi lintang/bujur dari GPS HP (dipakai operator saat berada di madrasah) */
@@ -7,7 +8,11 @@ export function TombolLokasi() {
   const [pesan, setPesan] = useState<string | null>(null);
   return (
     <div>
-      <button type="button" className="tombol-garis" onClick={() => {
+      <Tombol type="button" varian="garis" onClick={() => {
+        if (!navigator.geolocation) {
+          setPesan("Perangkat ini tidak menyediakan lokasi. Isi lintang dan bujur secara manual.");
+          return;
+        }
         setPesan("Mencari lokasi…");
         navigator.geolocation.getCurrentPosition((p) => {
           const lat = document.querySelector<HTMLInputElement>('input[name="lat"]');
@@ -17,8 +22,8 @@ export function TombolLokasi() {
         }, () => setPesan("Lokasi tidak didapat. Aktifkan GPS dan izin lokasi."), { enableHighAccuracy: true, timeout: 20000 });
       }}>
         Pakai lokasi saya sekarang
-      </button>
-      {pesan && <p className="mt-1 text-xs text-slate-600">{pesan}</p>}
+      </Tombol>
+      {pesan && <p role="status" className="mt-1 text-xs text-slate-600">{pesan}</p>}
     </div>
   );
 }

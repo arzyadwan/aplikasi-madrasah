@@ -1,5 +1,6 @@
 "use client";
 
+import { Tombol } from "@/components/ui";
 import { useActionState } from "react";
 import { masuk, type StatusLogin } from "./aksi";
 
@@ -20,9 +21,9 @@ export function FormLogin() {
       {status.pesan && (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{status.pesan}</p>
       )}
-      <button className="tombol w-full" disabled={menunggu}>
+      <Tombol type="submit" className="w-full" disabled={menunggu}>
         {menunggu ? "Memeriksa…" : "Masuk"}
-      </button>
+      </Tombol>
     </form>
   );
 }

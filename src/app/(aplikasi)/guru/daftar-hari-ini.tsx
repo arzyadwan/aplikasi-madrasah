@@ -1,5 +1,6 @@
 "use client";
 
+import { KosongTenang, Lencana, Panel } from "@/components/ui";
 import Link from "next/link";
 import { useEffect, useMemo } from "react";
 import { simpanCache } from "@/lib/antrean";
@@ -39,23 +40,18 @@ export function DaftarHariIni({ data: dataServer, zona }: { data: DataHariIni; z
           Jadwal ini dari {data.tanggalTeks}. Sambungkan internet lalu muat ulang untuk melihat jadwal hari ini.
         </p>
       )}
-      <div className="flex items-end justify-between">
-        <h2 className="font-semibold text-slate-900">Jadwal mengajar</h2>
-        {jadwal.length > 0 && (
-          <span className="text-sm text-slate-500">{selesai} dari {jadwal.length} sudah diisi</span>
-        )}
-      </div>
+      <Panel judul="Jadwal mengajar" jumlah={jadwal.length} keterangan={jadwal.length ? `${selesai} dari ${jadwal.length} sudah diisi` : undefined} tanpaPadding>
       {jadwal.length === 0 && (
-        <p className="kartu text-sm text-slate-500">Tidak ada jadwal mengajar hari ini.</p>
+        <KosongTenang>Tidak ada jadwal mengajar hari ini.</KosongTenang>
       )}
-      <ul className="space-y-2">
+      <ul className="divide-y divide-slate-100">
         {jadwal.map((j) => {
           const status = j.pertemuan ? "terisi" : menunggu.has(j.id) ? "menunggu" : "belum";
           return (
             <li key={j.id}>
               <Link
                 href={`/guru/isi?jadwal=${j.id}`}
-                className="kartu flex items-center justify-between gap-3 transition hover:border-utama-500"
+                className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-slate-50"
               >
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-slate-500">
@@ -64,14 +60,15 @@ export function DaftarHariIni({ data: dataServer, zona }: { data: DataHariIni; z
                   <p className="truncate font-semibold text-slate-900">{j.mapel.nama}</p>
                   <p className="text-sm text-slate-600">Kelas {j.kelas.nama} · {j.siswa.length} siswa</p>
                 </div>
-                {status === "terisi" && <span className="lencana shrink-0 bg-utama-100 text-utama-700">Sudah diisi</span>}
-                {status === "menunggu" && <span className="lencana shrink-0 bg-amber-100 text-amber-800">Menunggu dikirim</span>}
-                {status === "belum" && <span className="lencana shrink-0 bg-slate-100 text-slate-700">Isi absen</span>}
+                {status === "terisi" && <Lencana nada="hijau">Sudah diisi</Lencana>}
+                {status === "menunggu" && <Lencana nada="kuning">Menunggu dikirim</Lencana>}
+                {status === "belum" && <Lencana>Isi absen</Lencana>}
               </Link>
             </li>
           );
         })}
       </ul>
+      </Panel>
     </section>
   );
 }

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { aksiAdmin, angka, GalatAksi, teks } from "@/lib/aksi-admin";
-import { NAMA_HARI } from "@/lib/waktu";
+import { HARI_SEKOLAH, NAMA_HARI } from "@/lib/waktu";
 
 export const tambahJadwal = aksiAdmin(async (form) => {
   const kelasId = teks(form, "kelasId", true);
@@ -12,7 +12,7 @@ export const tambahJadwal = aksiAdmin(async (form) => {
   const hari = angka(form, "hari");
   const jamMulai = angka(form, "jamMulai");
   const jamSelesai = angka(form, "jamSelesai");
-  if (!hari || hari < 1 || hari > 6) throw new GalatAksi("Pilih hari Senin–Sabtu.");
+  if (hari === null || !HARI_SEKOLAH.includes(hari)) throw new GalatAksi("Pilih hari sekolah (Sabtu–Kamis).");
   if (!jamMulai || !jamSelesai || jamSelesai < jamMulai) throw new GalatAksi("Jam selesai tidak boleh sebelum jam mulai.");
 
   const bentrok = await db.jadwal.findMany({
