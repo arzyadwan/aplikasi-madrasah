@@ -1,6 +1,6 @@
 "use client";
 
-import { Tombol } from "./ui/tombol";
+import { Ikon } from "./ikon";
 import { bacaAntrean } from "@/lib/antrean";
 
 /** Keluar: hapus salinan data di HP agar tidak terlihat oleh pengguna berikutnya. */
@@ -15,7 +15,10 @@ export function TombolKeluar({ aksi }: { aksi: () => Promise<void> }) {
       Object.keys(localStorage).filter((k) => k.startsWith("cache_") || k.startsWith("antrean_")).forEach((k) => localStorage.removeItem(k));
       navigator.serviceWorker?.controller?.postMessage("hapus-cache");
     }}>
-      <Tombol varian="redup" kecil>Keluar</Tombol>
+      <button type="submit" aria-label="Keluar" title="Keluar"
+        className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700">
+        <Ikon nama="keluar" className="size-4" />
+      </button>
     </form>
   );
 }

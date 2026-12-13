@@ -5,7 +5,9 @@ import { usePathname } from "next/navigation";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Ikon, type NamaIkon } from "./ikon";
 
-export type ItemSidebar = { href: string; label: string; ikon: NamaIkon; jumlah?: number };
+/** `jumlah` hanya untuk hal yang perlu ditindak (mis. jurnal belum diperiksa); `ketJumlah` menjelaskannya. */
+export type ItemSidebar = { href: string; label: string; ikon: NamaIkon; jumlah?: number; ketJumlah?: string };
+const labelLengkap = (i: ItemSidebar) => (i.jumlah ? `${i.label} · ${i.jumlah} ${i.ketJumlah ?? ""}`.trim() : i.label);
 export type GrupSidebar = { judul: string; item: ItemSidebar[] };
 
 /** Menu yang aktif = awalan terpanjang yang cocok dengan alamat sekarang. */
@@ -25,13 +27,15 @@ export function NavSidebar({ grup, ringkas = false, onPilih }: { grup: GrupSideb
           <ul className="flex flex-col gap-0.5">
             {g.item.map((i) => (
               <li key={i.href}>
-                <Link href={i.href} aria-current={aktif === i.href ? "page" : undefined} onClick={onPilih} title={ringkas ? i.label : undefined} aria-label={ringkas ? i.label : undefined}
+                <Link href={i.href} aria-current={aktif === i.href ? "page" : undefined} onClick={onPilih}
+                  title={ringkas ? labelLengkap(i) : undefined} aria-label={ringkas ? labelLengkap(i) : undefined}
                   className={`relative flex h-9 items-center gap-2.5 rounded-lg ${ringkas ? "justify-center px-0" : "px-2.5"} text-[13px] font-medium transition-colors ${
                     aktif === i.href ? `bg-utama-50 font-semibold text-utama-700 ${ringkas ? "" : "before:absolute before:inset-y-1.5 before:-left-3 before:w-[3px] before:rounded-r before:bg-utama-700"}` : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                   }`}>
                   <Ikon nama={i.ikon} className="size-4" />
                   {!ringkas && <span className="truncate">{i.label}</span>}
-                  {!ringkas && i.jumlah != null && <span className={`ml-auto rounded-md px-1.5 py-0.5 text-[11px] tabular-nums ${aktif === i.href ? "bg-utama-100 text-utama-700" : "bg-slate-100 text-slate-600"}`}>{i.jumlah}</span>}
+                  {!ringkas && !!i.jumlah && <span className="ml-auto rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 tabular-nums">{i.jumlah}</span>}
+                  {ringkas && !!i.jumlah && <span aria-hidden="true" className="absolute top-1.5 right-1.5 size-2 rounded-full bg-amber-500" />}
                 </Link>
               </li>
             ))}
@@ -50,10 +54,10 @@ function langgananLipat(cb: () => void) {
 
 /**
  * Sidebar kiri yang bisa dilipat jadi lajur ikon.
- * Desktop: lebar 240px ⇄ 64px (diingat di perangkat). HP: bar atas dengan hamburger, menu meluncur dari kiri.
+ * Desktop: lebar 240px ⇄ 64px (diingat di perangkat); tombol lipat di bawah, logo membuka kembali. HP: bar atas dengan hamburger, menu meluncur dari kiri.
  */
-export function KerangkaSidebar({ grup, merek, profil, profilRingkas, status, children }: {
-  grup: GrupSidebar[]; merek: ReactNode; profil: ReactNode; profilRingkas: ReactNode; status: ReactNode; children: ReactNode;
+export function KerangkaSidebar({ grup, merek, logo, profil, profilRingkas, status, children }: {
+  grup: GrupSidebar[]; merek: ReactNode; logo: ReactNode; profil: ReactNode; profilRingkas: ReactNode; status: ReactNode; children: ReactNode;
 }) {
   const lipat = useSyncExternalStore(langgananLipat, () => localStorage.getItem("sidebar_lipat") === "1", () => false);
   const path = usePathname();
@@ -65,13 +69,10 @@ export function KerangkaSidebar({ grup, merek, profil, profilRingkas, status, ch
   const setBukaHp = (b: boolean) => setBukaDi(b ? path : null);
   const ubahLipat = () => { localStorage.setItem("sidebar_lipat", lipat ? "0" : "1"); window.dispatchEvent(new Event("sidebar_lipat")); };
 
-  const tombol = (onClick: () => void, label: string, buka: boolean) => (
-    <button type="button" onClick={onClick} aria-label={label} title={label}
-      className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800">
-      <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M9 4.5v15" /><path d={buka ? "M15 10l-2 2 2 2" : "M13 10l2 2-2 2"} />
-      </svg>
-    </button>
+  const ikonPanel = (buka: boolean) => (
+    <svg viewBox="0 0 24 24" className="size-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M9 4.5v15" /><path d={buka ? "M13 10l2 2-2 2" : "M15 10l-2 2 2 2"} />
+    </svg>
   );
   const ringkasDesktop = lipat;
 
@@ -79,11 +80,18 @@ export function KerangkaSidebar({ grup, merek, profil, profilRingkas, status, ch
     <div className={`min-h-screen lg:grid lg:transition-[grid-template-columns] ${ringkasDesktop ? "lg:grid-cols-[64px_minmax(0,1fr)]" : "lg:grid-cols-[240px_minmax(0,1fr)]"}`}>
       {/* Desktop */}
       <aside className="sticky top-0 hidden h-screen flex-col overflow-hidden border-r border-slate-200 bg-white lg:flex">
-        <div className={`flex h-16 shrink-0 items-center border-b border-slate-100 ${ringkasDesktop ? "justify-center px-2" : "justify-between gap-2 px-4"}`}>
-          {!ringkasDesktop && merek}
-          {tombol(ubahLipat, ringkasDesktop ? "Buka menu" : "Lipat menu", ringkasDesktop)}
+        <div className={`flex h-16 shrink-0 items-center border-b border-slate-100 ${ringkasDesktop ? "justify-center px-2" : "px-4"}`}>
+          {ringkasDesktop
+            ? <button type="button" onClick={ubahLipat} aria-label="Buka menu" title="Buka menu" className="grid size-10 place-items-center rounded-lg hover:bg-slate-100">{logo}</button>
+            : merek}
         </div>
         <div className={`min-h-0 flex-1 overflow-y-auto py-4 ${ringkasDesktop ? "px-2" : "px-3"}`}><NavSidebar grup={grup} ringkas={ringkasDesktop} /></div>
+        <div className={`border-t border-slate-200/80 py-2 ${ringkasDesktop ? "px-2" : "px-3"}`}>
+          <button type="button" onClick={ubahLipat} aria-label={ringkasDesktop ? "Buka menu" : "Lipat menu"} title={ringkasDesktop ? "Buka menu" : "Lipat menu"}
+            className={`flex h-8 w-full items-center gap-2.5 rounded-lg text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-800 ${ringkasDesktop ? "justify-center" : "px-2.5"}`}>
+            {ikonPanel(ringkasDesktop)}{!ringkasDesktop && "Lipat menu"}
+          </button>
+        </div>
         {ringkasDesktop ? profilRingkas : profil}
       </aside>
 
