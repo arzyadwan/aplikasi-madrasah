@@ -1,13 +1,21 @@
 import "server-only";
 import { db } from "./db";
 import {
+  dihitungSejak,
   hitungJamMengajar,
   type AturSemester,
   type Semester,
 } from "./jam-mengajar";
 import { dariDbDate, keDbDate } from "./waktu";
 
-export async function ringkasanJamMengajar(semester: Semester, hariIni: string, atur: AturSemester) {
+/** Tanggal jurnal pertama di aplikasi */
+export async function mulaiJurnal() {
+  const p = await db.pertemuan.findFirst({ orderBy: { tanggal: "asc" }, select: { tanggal: true } });
+  return p ? dariDbDate(p.tanggal) : null;
+}
+
+export async function ringkasanJamMengajar(semesterPenuh: Semester, hariIni: string, atur: AturSemester) {
+  const semester = dihitungSejak(semesterPenuh, await mulaiJurnal());
   const pengguna = await db.pengguna.findMany({
     where: {
       aktif: true,
@@ -21,7 +29,7 @@ export async function ringkasanJamMengajar(semester: Semester, hariIni: string, 
       id: true,
       nama: true,
       jadwal: {
-        select: { guruId: true, jamMulai: true, jamSelesai: true },
+        select: { guruId: true, hari: true, jamMulai: true, jamSelesai: true },
       },
       pertemuanDiisi: {
         where: {

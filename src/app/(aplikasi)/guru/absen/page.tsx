@@ -9,7 +9,7 @@ import { FormAbsenGuru } from "./form-absen-guru";
 
 export const metadata: Metadata = { title: "Absen Saya" };
 
-const NADA = { HADIR: "hijau", IZIN: "kuning", SAKIT: "merah", DINAS: "biru" } as const;
+const NADA = { HADIR: "hijau", IZIN: "kuning", SAKIT: "merah", DINAS: "biru", CUTI: "netral" } as const;
 
 export default async function HalamanAbsenSaya() {
   const u = await wajibLogin();
@@ -94,7 +94,7 @@ export default async function HalamanAbsenSaya() {
               </div>
               <dl className="mt-4 grid grid-cols-2 gap-2.5 text-[13px]">
                 <div className="rounded-lg bg-slate-50 px-3 py-2"><dt className="text-xs text-slate-500">Radius absen</dt><dd className="font-mono font-semibold text-slate-900">{pengaturan.radiusMeter} m</dd></div>
-                <div className="rounded-lg bg-slate-50 px-3 py-2"><dt className="text-xs text-slate-500">Batas kirim luring</dt><dd className="font-mono font-semibold text-slate-900">{pengaturan.batasSinkronJam} jam</dd></div>
+                <div className="rounded-lg bg-slate-50 px-3 py-2"><dt className="text-xs text-slate-500">Batas kirim luring</dt><dd className="font-mono font-semibold text-slate-900">{pengaturan.batasSinkronJam % 24 ? `${pengaturan.batasSinkronJam} jam` : `${pengaturan.batasSinkronJam / 24} hari`}</dd></div>
               </dl>
             </section>
           )}

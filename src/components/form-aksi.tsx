@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { startTransition, useActionState, useEffect, useRef } from "react";
 
 import { Tombol, type VarianTombol } from "./ui/tombol";
 
@@ -19,7 +19,13 @@ export function FormAksi({
   useEffect(() => { if (hasil.ok && kosongkan) ref.current?.reset(); }, [hasil, kosongkan]);
   return (
     <form ref={ref} action={act} className={className}
-      onSubmit={(e) => { if (konfirmasi && !confirm(konfirmasi)) e.preventDefault(); }}>
+      onSubmit={(e) => {
+        // Dikirim sendiri: lewat `action`, React mengosongkan isian walau server menolaknya
+        e.preventDefault();
+        if (konfirmasi && !confirm(konfirmasi)) return;
+        const data = new FormData(e.currentTarget);
+        startTransition(() => act(data));
+      }}>
       {children}
       {hasil.pesan && (
         <p role="status" className={`col-span-full rounded-lg px-3 py-2 text-sm ${hasil.ok ? "bg-utama-50 text-utama-900" : "bg-red-50 text-red-700"}`}>

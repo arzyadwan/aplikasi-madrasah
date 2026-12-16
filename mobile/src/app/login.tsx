@@ -2,9 +2,11 @@ import { useState } from "react";
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Hero } from "@/components/v2";
+import { DaftarAkunUji } from "@/components/akun-uji";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { rapikanAlamat } from "@/lib/api";
 import { useSesi } from "@/lib/sesi";
+import { NAMA_APLIKASI, NAMA_SEKOLAH } from "@/lib/merek";
 import { Judul, Kartu, Masukan, Pesan, T, Tombol, W } from "@/components/ui";
 
 export default function Login() {
@@ -41,8 +43,8 @@ export default function Login() {
             <View style={{ width: 112, height: 112, borderRadius: 30, backgroundColor: W.putih, alignItems: "center", justifyContent: "center", marginBottom: 6 }}>
               <Image source={require("../../assets/logo-madrasah.png")} style={{ width: 84, height: 84 }} resizeMode="contain" accessibilityLabel="Logo madrasah" />
             </View>
-            <T berat={800} ukuran={24} style={{ color: W.putih, letterSpacing: -0.3, textAlign: "center" }}>Asatidz Al-Ikhlas</T>
-            <T style={{ color: "#DBF1E7", textAlign: "center", maxWidth: 280 }}>Portal Tenaga Pengajar Pondok Pesantren Al-Ikhlas Lambuya</T>
+            <T berat={800} ukuran={24} style={{ color: W.putih, letterSpacing: -0.3, textAlign: "center" }}>{NAMA_APLIKASI}</T>
+            <T style={{ color: "#DBF1E7", textAlign: "center", maxWidth: 280 }}>{NAMA_SEKOLAH}</T>
           </Hero>
           <Kartu style={{ marginHorizontal: 16, marginTop: -36, borderRadius: 24, padding: 20, gap: 14 }}>
             <Judul kecil>Assalamu'alaikum</Judul>
@@ -60,10 +62,11 @@ export default function Login() {
             </View>
             {galat && <Pesan jenis="galat" teks={galat} />}
             <Tombol judul={proses ? "Memeriksa…" : "Masuk"} onPress={kirim} memuat={proses} testID="tombol-masuk" />
-            <T redup ukuran={12} style={{ textAlign: "center" }}>Lupa kata sandi? Hubungi operator atau TU madrasah.</T>
+            <T redup ukuran={13} style={{ textAlign: "center" }}>Lupa kata sandi? Hubungi operator atau TU madrasah.</T>
           </Kartu>
+          <View style={{ marginHorizontal: 16, marginTop: 14 }}><DaftarAkunUji judul="Masuk cepat (akun uji)" /></View>
           {!aturServer && <View style={{ alignItems: "center", paddingHorizontal: 16 }}>
-            <Tombol jenis="teks" judul={`Server: ${alamat.replace(/^https?:\/\//, "")} · Ubah`} onPress={() => setAturServer(true)} />
+            <Tombol jenis="teks" judul={`Server: ${alamat.replace(/^https?:\/\//, "")}, ubah`} onPress={() => setAturServer(true)} />
           </View>}
         </ScrollView>
       </KeyboardAvoidingView>

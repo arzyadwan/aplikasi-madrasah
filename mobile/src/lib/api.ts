@@ -28,7 +28,7 @@ export function rapikanAlamat(masukan: string): string {
   return a;
 }
 
-export async function minta<T>(path: string, opsi: { method?: string; body?: unknown; timeoutMs?: number; tanpaToken?: boolean; alamatKhusus?: string } = {}): Promise<T> {
+export async function minta<T>(path: string, opsi: { method?: string; body?: unknown; timeoutMs?: number; tanpaToken?: boolean; alamatKhusus?: string; tokenKhusus?: string } = {}): Promise<T> {
   const basis = opsi.alamatKhusus ?? alamat;
   if (!basis) throw new GalatServer(0, "Alamat server belum diatur.");
   const ctrl = new AbortController();
@@ -41,7 +41,7 @@ export async function minta<T>(path: string, opsi: { method?: string; body?: unk
       headers: {
         Accept: "application/json",
         ...(opsi.body ? { "Content-Type": "application/json" } : {}),
-        ...(opsi.tanpaToken ? {} : headerAuth()),
+        ...(opsi.tanpaToken ? {} : opsi.tokenKhusus ? { Authorization: `Bearer ${opsi.tokenKhusus}` } : headerAuth()),
       },
       body: opsi.body ? JSON.stringify(opsi.body) : undefined,
       signal: ctrl.signal,
@@ -54,7 +54,7 @@ export async function minta<T>(path: string, opsi: { method?: string; body?: unk
     clearTimeout(t);
   }
   if (!res.ok) {
-    if (res.status === 401 && !opsi.tanpaToken) saatTidakSah?.();
+    if (res.status === 401 && !opsi.tanpaToken && !opsi.tokenKhusus) saatTidakSah?.();
     const jenis = res.status >= 500 ? "Server bermasalah" : "Permintaan ditolak";
     throw new GalatServer(res.status, `${jenis} (${res.status}).${data?.pesan ? " " + data.pesan : ""}`);
 

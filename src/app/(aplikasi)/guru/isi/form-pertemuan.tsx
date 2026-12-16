@@ -4,8 +4,10 @@ import { KepalaHalaman, KosongTenang, Panel, TautanTombol, Tombol } from "@/comp
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { idBaru, kirimAtauAntre } from "@/lib/antrean";
-import { useCache, useTanggalHariIni } from "@/lib/hooks-klien";
+import { useCache, useJamKini, useTanggalHariIni } from "@/lib/hooks-klien";
 import { LABEL_STATUS_SISWA, type DataHariIni, type ItemJadwal, type StatusSiswa } from "@/lib/tipe";
+import { jamBuka } from "@/lib/aturan-isi";
+import { singkatMapel } from "@/lib/mapel-pengganti";
 
 const URUTAN: StatusSiswa[] = ["H", "S", "I", "A"];
 const WARNA: Record<StatusSiswa, string> = {
@@ -22,6 +24,7 @@ export function FormPertemuan({ data, zona, bolehPengganti }: { data: DataHariIn
   const jadwalId = useSearchParams().get("jadwal") ?? "";
   const hariIni = useTanggalHariIni(zona);
   const cache = useCache<DataHariIni>("hari-ini");
+  const kini = useJamKini(zona);
 
   // Saat offline, halaman ini bisa dibuka dari cache untuk jadwal lain: cari di salinan data di HP.
   const sumber = hariIni && (data.tanggal !== hariIni || !data.jadwal.some((j) => j.id === jadwalId)) && cache?.data.tanggal === hariIni
@@ -37,17 +40,19 @@ export function FormPertemuan({ data, zona, bolehPengganti }: { data: DataHariIn
   }
   return (
     <IsiForm key={item.id} item={item} tanggal={tanggal} penggunaId={data.penggunaId}
-      hariIni={hariIni ?? tanggal} bolehPengganti={bolehPengganti} onSelesai={() => { router.push("/guru"); router.refresh(); }} />
+      hariIni={hariIni ?? tanggal} kini={kini} bolehPengganti={bolehPengganti} onSelesai={() => { router.push("/guru"); router.refresh(); }} />
   );
 }
 
 function IsiForm({
-  item, tanggal, penggunaId, hariIni, bolehPengganti, onSelesai,
+  item, tanggal, penggunaId, hariIni, kini, bolehPengganti, onSelesai,
 }: {
-  item: ItemJadwal; tanggal: string; penggunaId: string; hariIni: string; bolehPengganti: boolean; onSelesai: () => void;
+  item: ItemJadwal; tanggal: string; penggunaId: string; hariIni: string; kini: string | null; bolehPengganti: boolean; onSelesai: () => void;
 }) {
   const p = item.pertemuan;
-  const bisaUbah = !p || (p.guruId === penggunaId && !p.diperiksa && tanggal === hariIni);
+  const mulai = item.waktu.slice(0, 5);
+  const belumBuka = mulai && tanggal === hariIni && kini !== null && kini < jamBuka(mulai) ? jamBuka(mulai).replace(":", ".") : null;
+  const bisaUbah = !belumBuka && (!p || (p.guruId === penggunaId && !p.diperiksa && tanggal === hariIni));
   const pengganti = !item.milikSaya;
 
   const [isian, setIsian] = useState<Isian>(() =>
@@ -56,6 +61,9 @@ function IsiForm({
       keterangan: p?.absensi[s.id]?.keterangan ?? "",
     }])),
   );
+  const ganti = pengganti ? item.pengganti : undefined;
+  const [mapelId, setMapelId] = useState(p?.mapel?.id ?? ganti?.awal ?? "");
+  const mapel = ganti ? ganti.pilihan.find((m) => m.id === mapelId) : item.mapel;
   const [materi, setMateri] = useState(p?.materi ?? "");
   const [kd, setKd] = useState(p?.kd ?? "");
   const [catatan, setCatatan] = useState(p?.catatan ?? "");
@@ -74,20 +82,22 @@ function IsiForm({
   async function simpan(e: React.FormEvent) {
     e.preventDefault();
     if (!materi.trim()) { setPesan({ jenis: "galat", teks: "Materi yang diajarkan wajib diisi." }); return; }
-    if (pengganti && !confirm(`Anda akan mengisi sebagai guru pengganti untuk ${item.guru.nama}. Lanjutkan?`)) return;
+    if (!mapel) { setPesan({ jenis: "galat", teks: "Pilih mapel yang Anda ajarkan." }); return; }
+    if (pengganti && !confirm(`Anda menggantikan ${item.guru.nama} di kelas ${item.kelas.nama} dan mengajarkan ${mapel.nama}. Lanjutkan?`)) return;
     setProses(true);
     setPesan(null);
     const body = {
       idKlien: idBaru(),
       jadwalId: item.id,
       tanggal,
+      ...(ganti && { mapelId: mapel.id }),
       materi: materi.trim(),
       kd: kd.trim() || null,
       catatan: catatan.trim() || null,
       diisiDiPerangkat: new Date().toISOString(),
       absensi: Object.entries(isian).map(([siswaId, x]) => ({ siswaId, status: x.status, keterangan: x.keterangan.trim() || null })),
     };
-    const hasil = await kirimAtauAntre("/api/pertemuan", body, `${item.mapel.nama} · ${item.kelas.nama} (${tanggal})`);
+    const hasil = await kirimAtauAntre("/api/pertemuan", body, `${mapel.nama}, ${item.kelas.nama} (${tanggal})`);
     setProses(false);
     if (hasil.status === "terkirim") {
       setPesan({ jenis: "ok", teks: "Tersimpan. Terima kasih!" });
@@ -102,16 +112,21 @@ function IsiForm({
   return (
     <form onSubmit={simpan} className="space-y-4 pb-24">
       <div>
-        <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: "Jadwal saya", href: "/guru" }, { label: item.mapel.nama }]} judul={item.mapel.nama}
+        <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: "Jadwal saya", href: "/guru" }, { label: mapel?.nama ?? "Guru pengganti" }]} judul={mapel?.nama ?? "Guru pengganti"}
           keterangan={`Kelas ${item.kelas.nama} · Jam ke-${item.jamMulai}${item.jamSelesai > item.jamMulai ? `–${item.jamSelesai}` : ""} · ${item.waktu}`} />
         {pengganti && (
           <p className="mt-2 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">
-            Jadwal {item.guru.nama}. {bolehPengganti ? "Anda mengisi sebagai guru pengganti." : ""}
+            Jadwal {item.guru.nama}, {item.mapel.nama}. {bolehPengganti ? "Anda mengisi sebagai guru pengganti." : ""}
+          </p>
+        )}
+        {belumBuka && (
+          <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            Pelajaran ini belum dimulai. Absen dan jurnalnya bisa diisi mulai pukul {belumBuka}.
           </p>
         )}
         {p && (
           <p className="mt-2 rounded-lg bg-utama-50 px-3 py-2 text-sm text-utama-900">
-            Sudah diisi oleh {p.namaGuru}{p.pengganti ? " (pengganti)" : ""}.
+            Sudah diisi oleh {p.namaGuru}{p.pengganti ? ` (pengganti, mengajarkan ${p.mapel.nama})` : ""}.
             {p.diperiksa ? " Sudah diperiksa kepala madrasah." : bisaUbah ? " Anda masih bisa mengubahnya hari ini." : ""}
           </p>
         )}
@@ -124,7 +139,7 @@ function IsiForm({
             </Tombol>
           )}>
         <p className="text-sm text-slate-600">
-          Hadir {rekap.H} · Sakit {rekap.S} · Izin {rekap.I} · Alpa {rekap.A}
+          {belumBuka && !p ? "Belum diabsen" : `Hadir ${rekap.H} · Sakit ${rekap.S} · Izin ${rekap.I} · Alpa ${rekap.A}`}
         </p>
         <ol className="divide-y divide-slate-100">
           {item.siswa.map((s, i) => (
@@ -136,10 +151,10 @@ function IsiForm({
                 </p>
                 <div className="flex shrink-0 gap-1" role="radiogroup" aria-label={`Status ${s.nama}`}>
                   {URUTAN.map((st) => (
-                    <button key={st} type="button" disabled={!bisaUbah} role="radio" aria-checked={isian[s.id].status === st}
+                    <button key={st} type="button" disabled={!bisaUbah} role="radio" aria-checked={(!belumBuka || !!p) && isian[s.id].status === st}
                       title={LABEL_STATUS_SISWA[st]} onClick={() => ubah(s.id, st)}
                       className={`h-9 w-9 rounded-lg border text-sm font-semibold transition-colors ${
-                        isian[s.id].status === st ? WARNA[st] : "border-slate-300 bg-white text-slate-500"
+                        (!belumBuka || p) && isian[s.id].status === st ? WARNA[st] : "border-slate-300 bg-white text-slate-500"
                       }`}>
                       {st}
                     </button>
@@ -159,6 +174,16 @@ function IsiForm({
 
       <Panel judul="Jurnal mengajar">
         <div className="space-y-3">
+        {ganti && ganti.pilihan.length > 1 && (
+          <div>
+            <label className="label" htmlFor="mapel">Mapel yang Anda ajarkan *</label>
+            <select id="mapel" className="masukan" value={mapelId} disabled={!bisaUbah || !bolehPengganti} onChange={(e) => setMapelId(e.target.value)} required>
+              {!mapelId && <option value="">Pilih mapel</option>}
+              {ganti.pilihan.map((m) => <option key={m.id} value={m.id}>{m.nama}{m.id === item.mapel.id ? " (tetap mapel semula)" : ""}</option>)}
+            </select>
+            <p className="mt-1 text-xs text-slate-500">Pilih {singkatMapel(item.mapel.nama)} kalau Anda hanya menjalankan tugas dari {item.guru.nama}.</p>
+          </div>
+        )}
         <div>
           <label className="label" htmlFor="materi">Materi yang diajarkan *</label>
           <textarea id="materi" className="masukan" rows={2} value={materi} disabled={!bisaUbah}

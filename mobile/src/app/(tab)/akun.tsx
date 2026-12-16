@@ -3,17 +3,19 @@ import { router } from "expo-router";
 import { useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Hero } from "@/components/v2";
+import { DaftarAkunUji } from "@/components/akun-uji";
 import { Pressable, StyleSheet, View } from "react-native";
 import { minta } from "@/lib/api";
 import { useAntrean } from "@/lib/antrean";
 import { konfirmasi } from "@/lib/konfirmasi";
 import { useSaya, useSesi } from "@/lib/sesi";
 import { LABEL_PERAN } from "@/lib/tipe";
-import { namaPanggilan, singkatMapel } from "@/lib/nama";
+import { inisialNama, singkatMapel } from "@/lib/nama";
+import { NAMA_APLIKASI, NAMA_SEKOLAH } from "@/lib/merek";
 import { Layar, Masukan, Pesan, T, Tombol, W, type JenisPesan } from "@/components/ui";
 
 export default function Akun() {
-  const { pengguna: u, madrasah, profil } = useSaya();
+  const { pengguna: u, profil } = useSaya();
   const { alamat, keluar, gantiToken } = useSesi();
   const antrean = useAntrean();
   const gagal = antrean.filter(x => x.galat).length;
@@ -52,7 +54,7 @@ export default function Akun() {
   const ringkasan = [
     [LABEL_PERAN[u.peran], "Peran"],
     ...(u.kelasWali.length ? [[u.kelasWali.map(k => k.nama).join(", "), "Wali kelas"]] : []),
-    profil?.mapel.length ? [profil.mapel.map(singkatMapel).join(", "), "Mapel"] : [madrasah.nama, "Madrasah"],
+    profil?.mapel.length ? [profil.mapel.map(singkatMapel).join(", "), "Mapel"] : [NAMA_SEKOLAH, "Madrasah"],
   ];
 
   return (
@@ -62,17 +64,17 @@ export default function Akun() {
           <Ionicons name="chevron-back" color={W.putih} size={22} />
         </Pressable>
         <View importantForAccessibility="no-hide-descendants" style={a2.avatar}>
-          <T berat={800} ukuran={28} style={{ color: "#3D2600" }}>{namaPanggilan(u.nama).charAt(0).toUpperCase()}</T>
+          <T berat={800} ukuran={28} style={{ color: "#3D2600" }}>{inisialNama(u.nama)}</T>
         </View>
         <View style={{ alignItems: "center" }}>
           <T berat={800} ukuran={18} style={{ color: W.putih, textAlign: "center" }}>{u.nama}</T>
-          <T ukuran={12} style={{ color: "#BFE0D3" }}>{profil?.nip ? `NIP ${profil.nip}` : `@${u.username}`}</T>
+          <T ukuran={13} style={{ color: "#BFE0D3" }}>{profil?.nip ? `NIP ${profil.nip}` : `@${u.username}`}</T>
         </View>
       </Hero>
       <View style={a2.ringkasan}>
         {ringkasan.map(([nilai, label], i) =>
           <View key={label} accessible accessibilityLabel={`${label}: ${nilai}`} style={[a2.kolom, i > 0 && { borderLeftWidth: 1, borderLeftColor: "#EDF2EF" }]}>
-            <T ringkas berat={800} ukuran={18} style={{ textAlign: "center" }}>{nilai}</T><T ringkas ukuran={11} style={{ color: "#586A63" }}>{label}</T>
+            <T berat={800} ukuran={15} numberOfLines={2} style={{ textAlign: "center" }}>{nilai}</T><T ringkas ukuran={13} style={{ color: "#586A63" }}>{label}</T>
           </View>)}
       </View>
       <View style={a2.kelompok}>
@@ -91,21 +93,22 @@ export default function Akun() {
         <Pressable accessibilityRole="button" accessibilityLabel={`Antrean pengiriman, ${antrean.length ? antrean.length + " belum terkirim" : "semua terkirim"}`} accessibilityState={{ expanded: lihatAntrean }} onPress={() => setLihatAntrean(!lihatAntrean)} style={[a2.baris, a2.garis]}>
           <View style={[a2.ikon, { backgroundColor: "#FFF4D6" }]}><Ionicons name="cloud-upload-outline" size={18} color="#8A5300" /></View>
           <T numberOfLines={1} berat={600} style={{ flex: 1 }}>Antrean pengiriman</T>
-          <T ringkas berat={700} ukuran={12} style={{ color: antrean.length ? (gagal ? W.merah : W.kuning) : W.hadir }}>{antrean.length ? `${antrean.length} belum terkirim` : "Semua terkirim"}</T>
+          <T ringkas berat={700} ukuran={13} style={{ color: antrean.length ? (gagal ? W.merah : W.kuning) : W.hadir }}>{antrean.length ? `${antrean.length} belum terkirim` : "Semua terkirim"}</T>
         </Pressable>
         {lihatAntrean && <T redup style={{ paddingVertical: 10 }}>{antrean.length
-          ? `${antrean.length - gagal} menunggu pengiriman · ${gagal} perlu diperbaiki. Ketuk ikon antrean di bagian atas untuk melihat isian.`
+          ? `${antrean.length - gagal} menunggu pengiriman, ${gagal} perlu diperbaiki. Ketuk ikon antrean di bagian atas untuk melihat isian.`
           : "Tidak ada isian dalam antrean."}</T>}
         <View accessible accessibilityLabel={`Server, ${alamat.replace(/^https?:\/\//, "")}`} style={a2.baris}>
           <View style={[a2.ikon, { backgroundColor: "#E5EDFF" }]}><Ionicons name="server-outline" color="#2F55C9" size={18} /></View>
-          <View style={{ flex: 1 }}><T berat={600}>Server</T><T numberOfLines={1} ukuran={11} style={{ color: "#586A63" }}>{alamat.replace(/^https?:\/\//, "")}</T></View>
+          <View style={{ flex: 1 }}><T berat={600}>Server</T><T numberOfLines={1} ukuran={13} style={{ color: "#586A63" }}>{alamat.replace(/^https?:\/\//, "")}</T></View>
         </View>
       </View>
+      <DaftarAkunUji judul="Ganti akun uji" />
       <Pressable accessibilityRole="button" accessibilityLabel="Keluar" onPress={() => void prosesKeluar()} style={({ pressed }) => [a2.kelompok, a2.baris, pressed && { opacity: 0.7 }]}>
         <View style={[a2.ikon, { backgroundColor: W.merahMuda }]}><Ionicons name="log-out-outline" size={18} color={W.merah} /></View>
         <T berat={700} style={{ flex: 1, color: W.merah }}>Keluar</T>
       </Pressable>
-      <T ukuran={11} style={{ textAlign: "center", color: "#8A9A93", marginTop: 8 }}>Asatidz Al-Ikhlas versi {Constants.expoConfig?.version ?? "-"}</T>
+      <T ukuran={13} style={{ textAlign: "center", color: W.redup, marginTop: 8 }}>{NAMA_APLIKASI} versi {Constants.expoConfig?.version ?? "-"}</T>
     </Layar>
   );
 }

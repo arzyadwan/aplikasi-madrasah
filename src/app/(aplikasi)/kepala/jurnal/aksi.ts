@@ -16,7 +16,7 @@ export async function tandaiDiperiksa(form: FormData) {
     data: { diperiksaPada: new Date(), diperiksaOlehId: u.id, ...(ids.length === 1 && catatan ? { catatanKepala: catatan } : {}) },
   });
   revalidatePath("/kepala/jurnal");
-  revalidatePath("/kepala");
+  revalidatePath("/beranda");
 }
 
 export async function batalPeriksa(form: FormData) {
@@ -25,5 +25,5 @@ export async function batalPeriksa(form: FormData) {
   const id = String(form.get("id") ?? "");
   await db.pertemuan.update({ where: { id }, data: { diperiksaPada: null, diperiksaOlehId: null } });
   revalidatePath("/kepala/jurnal");
-  revalidatePath("/kepala");
+  revalidatePath("/beranda");
 }

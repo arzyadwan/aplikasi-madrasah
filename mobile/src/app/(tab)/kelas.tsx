@@ -1,141 +1,139 @@
-import { Avatar, Chip, Hero } from "@/components/v2";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { useMuat } from "@/lib/muat";
-import { inisialNama, namaPanggilan } from "@/lib/nama";
+import { Ket, WARNA_SISWA, type JenisKet } from "@/components/jam";
+import { Judul, Kartu, Layar, NavTanggal, Pesan, T, Tombol, W } from "@/components/ui";
+import { BarisDaftar, Chip, Hero, KartuDaftar, Kerangka } from "@/components/v2";
+import { useMuat, useSegarkan } from "@/lib/muat";
+import { singkatMapel } from "@/lib/nama";
 import { useSaya } from "@/lib/sesi";
-import { LABEL_STATUS_SISWA, type ResponsWali } from "@/lib/tipe";
-import { formatTanggal, tanggalDiZona } from "@/lib/waktu";
-import { Baris, Daftar, Judul, Kartu, Memuat, NavTanggal, Pesan, T, Tombol, W } from "@/components/ui";
+import { LABEL_STATUS_SISWA, type KeadaanJadwal, type ResponsWali, type StatusSiswa } from "@/lib/tipe";
+import { formatTanggal, jamDiZona, keadaanJadwal, tanggalDiZona, teksJam } from "@/lib/waktu";
 
-const WARNA: Record<string, [string, string]> = { S: [W.biru, "#EEF2FF"], I: [W.kuning, "#FFF6E5"], A: [W.merah, W.merahMuda] };
 const HARI = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+const KET: Record<KeadaanJadwal, [JenisKet, string]> = { TERISI: ["ok", "Terisi"], BERJALAN: ["emas", "Berjalan"], LEWAT: ["merah", "Belum diisi"], NANTI: ["abu", "Nanti"] };
+
+type Siswa = ResponsWali["siswa"][number] & { jam: (StatusSiswa | null)[] };
+
+/** [1, 2, 4] -> "1–2, 4" */
+function rentang(jam: number[]) {
+  const hasil: [number, number][] = [];
+  for (const j of jam) {
+    const akhir = hasil[hasil.length - 1];
+    if (akhir && akhir[1] === j - 1) akhir[1] = j; else hasil.push([j, j]);
+  }
+  return hasil.map(([a, b]) => teksJam(a, b)).join(", ");
+}
+
+/** "Alpa jam 1–2, Izin jam 4" dari status tiap jam */
+function ringkasan(jam: (StatusSiswa | null)[]) {
+  if (!jam.some(Boolean)) return "Belum diisi";
+  const bagian = (["A", "S", "I"] as const).flatMap(k => {
+    const nomor = jam.flatMap((x, i) => x === k ? [i + 1] : []);
+    return nomor.length ? [`${LABEL_STATUS_SISWA[k]} jam ${rentang(nomor)}`] : [];
+  });
+  return bagian.length ? bagian.join(", ") : "Hadir";
+}
+
+function BarisTidakHadir({ s: siswa, akhir }: { s: Siswa; akhir: boolean }) {
+  const status = (["A", "S", "I"] as const).filter(k => siswa.jam.includes(k));
+  return <View accessible accessibilityLabel={`${siswa.nama}, ${ringkasan(siswa.jam)}`} style={[s.tidakHadir, !akhir && s.garis]}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View style={{ flex: 1 }}><T berat={700} ukuran={15}>{siswa.nama}</T></View>
+      {status.map(k => <Ket key={k} jenis={k} teks={LABEL_STATUS_SISWA[k]} />)}
+    </View>
+    <View style={{ flexDirection: "row", gap: 4 }}>{siswa.jam.map((x, i) => <View key={i} style={[s.kotak, x ? { backgroundColor: x === "H" ? WARNA_SISWA.H.latar : WARNA_SISWA[x].kuat } : s.kosong]}>
+      <T berat={700} ukuran={13} style={{ color: !x ? "#6B7C75" : x === "H" ? W.utama : W.putih }}>{i + 1}</T>
+    </View>)}</View>
+  </View>;
+}
 
 export default function KelasSaya() {
   const { pengguna: u, zona } = useSaya();
   const hariIni = tanggalDiZona(zona);
   const [tanggal, setTanggal] = useState(hariIni);
   const [kelasId, setKelasId] = useState(u.kelasWali[0]?.id ?? "");
-  const { data, galat, memuat, muat } = useMuat<ResponsWali>(`/api/m/wali?kelas=${kelasId}&tanggal=${tanggal}`);
+  const [semua, setSemua] = useState(false);
+  const { data, galat, memuat, muat } = useMuat<ResponsWali>(`/api/m/wali?kelas=${encodeURIComponent(kelasId)}&tanggal=${tanggal}`);
+  useSegarkan(muat);
 
-  const [jadwalId, setJadwalId] = useState("");
-  const jam = data?.jadwal.find(j => j.id === jadwalId) ?? data?.jadwal[0];
+  const kini = tanggal < hariIni ? "24:00" : tanggal > hariIni ? "00:00" : jamDiZona(zona, new Date());
+  const jadwal = data?.jadwal ?? [];
+  const jumlahJam = Math.max(0, ...jadwal.map(j => j.jamSelesai));
+  const siswa: Siswa[] = (data?.siswa ?? []).map(x => ({ ...x, jam: Array.from({ length: jumlahJam }, (_, i) => {
+    const j = jadwal.find(y => y.jamMulai <= i + 1 && y.jamSelesai >= i + 1);
+    return j ? data!.status[x.id]?.[j.id] ?? null : null;
+  }) }));
+  const adaAbsen = siswa.some(x => x.jam.some(Boolean));
+  const tidakHadir = siswa.filter(x => x.jam.some(y => y && y !== "H"));
+  const jamKosong = Array.from({ length: jumlahJam }, (_, i) => i + 1).filter(jam => !jadwal.some(j => j.pertemuan && j.jamMulai <= jam && j.jamSelesai >= jam));
+  const nama = data?.kelas.nama ?? u.kelasWali.find(k => k.id === kelasId)?.nama ?? "Kelas saya";
+  const sepekan = (data?.sepekan ?? []).slice(-6);
 
-  const absen = data?.siswa.flatMap(siswa => {
-    const jamAbsen = data.jadwal.flatMap(j => {
-      const kode = data.status[siswa.id]?.[j.id];
-      return kode && kode !== "H" ? [{ kode, jam: j.jamMulai === j.jamSelesai ? String(j.jamMulai) : j.jamMulai + "–" + j.jamSelesai }] : [];
-    });
-    return jamAbsen.length ? [{ ...siswa, jamAbsen }] : [];
-  }) ?? [];
-  const persenHari = data?.sepekan?.find(h => h.tanggal === tanggal)?.persen ?? null;
-  const info = data && (persenHari != null || absen.length)
-    ? [persenHari != null ? persenHari + "% hadir" : "", absen.length + " tidak hadir"].filter(Boolean).join(" · ")
-    : undefined;
+  return <Layar segarkan={muat} memuat={memuat}>
+    <Hero style={s.hero}>
+      <T ukuran={14} style={{ color: "#D3EBE0" }}>Wali kelas {nama}{jadwal.length ? `, ${jadwal.filter(j => j.pertemuan).length} dari ${jadwal.length} pelajaran terisi` : ""}</T>
+      <T accessibilityRole="header" berat={800} ukuran={24} style={{ color: W.putih, lineHeight: 30, letterSpacing: -0.3 }}>
+        {!data ? `Kelas ${nama}` : !jadwal.length ? "Tidak ada pelajaran" : !adaAbsen ? "Belum ada absen masuk" : tidakHadir.length ? `${siswa.length - tidakHadir.length} dari ${siswa.length} siswa hadir` : `Semua hadir, ${siswa.length} siswa`}
+      </T>
+    </Hero>
+    <NavTanggal style={{ marginTop: -44 }} tanggal={tanggal} teks={formatTanggal(tanggal)} maks={hariIni} onUbah={setTanggal} />
+    {u.kelasWali.length > 1 && <Chip nilai={kelasId} onUbah={k => { setKelasId(k); setSemua(false); }} pilihan={u.kelasWali.map(k => ({ kunci: k.id, label: `Kelas ${k.nama}` }))} />}
+    {memuat && !data && <Kerangka baris={4} />}
+    {galat && <><Pesan jenis="galat" teks={galat} /><Tombol jenis="garis" judul="Coba lagi" onPress={muat} /></>}
 
-  return (
-    <Daftar data={jam ? data?.siswa ?? [] : []} refreshing={memuat} onRefresh={muat}
-      renderItem={({ item }) => {
-        const kode = jam && data?.status[item.id]?.[jam.id];
-        const status = kode ? LABEL_STATUS_SISWA[kode] : "Belum diisi";
-        return <View accessible accessibilityLabel={item.nama + ", jam ke-" + jam?.jamMulai + ", " + status}>
-          <Kartu><Baris><Avatar nama={item.nama} status={kode} size={36} /><T tebal style={{ flex: 1 }}>{item.nama}</T><T>{status}</T></Baris></Kartu>
-        </View>;
-      }}
-      ListFooterComponent={<T redup ukuran={12}>Rekap bulanan (Excel) bisa diunduh dari versi web, menu Kelas Saya.</T>}>
-      <Hero style={k.hero}>
-        <Baris style={{ justifyContent: "space-between" }}>
-          <View style={{ flex: 1 }}>
-            <T ukuran={12} style={{ color: "#BFE0D3" }}>Wali kelas</T>
-            <T ringkas berat={800} ukuran={22} style={{ color: W.putih, letterSpacing: -0.3 }}>Kelas {data?.kelas.nama ?? u.kelasWali.find(x => x.id === kelasId)?.nama}</T>
-          </View>
-          {data && <T berat={700} ukuran={12} style={k.jumlah}>{data.siswa.length} siswa</T>}
-        </Baris>
-        {!!data?.sepekan?.length && <View style={k.grafik}>
-          {data.sepekan.map(h => {
-            const label = HARI[new Date(h.tanggal + "T00:00:00Z").getUTCDay()];
-            const pilih = h.tanggal === tanggal;
-            return <Pressable key={h.tanggal} accessibilityRole="button" accessibilityState={{ selected: pilih }}
-              accessibilityLabel={`${formatTanggal(h.tanggal)}, ${h.persen == null ? "belum ada data" : h.persen + "% hadir"}`}
-              onPress={() => setTanggal(h.tanggal)} style={{ flex: 1, alignItems: "center", gap: 4 }}>
-              <View style={{ alignSelf: "stretch", height: h.persen == null ? 4 : Math.max(6, h.persen * 0.44), borderRadius: 6,
-                backgroundColor: pilih ? W.emas : h.persen == null ? "#1F6E55" : "#2E8A6C" }} />
-              <T ringkas berat={pilih ? 700 : 400} ukuran={10} style={{ color: pilih ? W.putih : "#CFE8DD" }}>{label}</T>
-            </Pressable>;
-          })}
-        </View>}
-      </Hero>
-      <NavTanggal style={{ marginTop: -56 }} tanggal={tanggal} teks={formatTanggal(tanggal)} maks={hariIni} onUbah={setTanggal} info={info} infoWarna={W.kuning} />
-      {u.kelasWali.length > 1 && <Chip<string> nilai={kelasId} onUbah={setKelasId} pilihan={u.kelasWali.map(x => ({ kunci: x.id, label: "Kelas " + x.nama }))} />}
-      {memuat && <Memuat />}
-      {galat && <><Pesan jenis="galat" teks={galat} /><Tombol judul="Coba lagi" onPress={muat} /></>}
-      {data && (
-        <>
-          <T berat={700} ukuran={15} style={{ marginTop: 4 }}>{tanggal === hariIni ? "Tidak hadir hari ini" : "Tidak hadir pada tanggal ini"}</T>
-          {absen.length ? absen.map(siswa => {
-            const kode = siswa.jamAbsen[0].kode;
-            const [warna, latar] = WARNA[kode] ?? [W.redup, W.latar];
-            const sama = siswa.jamAbsen.every(j => j.kode === kode);
-            const sub = sama
-              ? siswa.jamAbsen.length === data.jadwal.length ? "Semua jam" : "Jam " + siswa.jamAbsen.map(j => j.jam).join(", ")
-              : siswa.jamAbsen.map(j => LABEL_STATUS_SISWA[j.kode] + " jam " + j.jam).join(", ");
-            return <View key={siswa.id} accessible accessibilityLabel={`${siswa.nama}, ${sama ? LABEL_STATUS_SISWA[kode] + ", " : ""}${sub}`} style={k.barisSiswa}>
-              <View style={[k.inisial, { backgroundColor: warna }]}><T berat={800} ukuran={12} style={{ color: W.putih }}>{inisialNama(siswa.nama)}</T></View>
-              <View style={{ flex: 1 }}><T numberOfLines={1} berat={700}>{siswa.nama}</T><T numberOfLines={1} redup ukuran={12}>{sub}</T></View>
-              {sama && <T ringkas berat={700} ukuran={12} style={[k.pil, { color: warna, backgroundColor: latar }]}>{LABEL_STATUS_SISWA[kode]}</T>}
-            </View>;
-          }) : <Kartu><T redup>Belum ada ketidakhadiran tercatat.</T></Kartu>}
+    {data && <>
+      {tidakHadir.length > 0 && <View style={s.bagian}>
+        <Judul kecil>{tidakHadir.length} siswa tidak hadir</Judul>
+        <KartuDaftar>{tidakHadir.map((x, i) => <BarisTidakHadir key={x.id} s={x} akhir={i === tidakHadir.length - 1} />)}</KartuDaftar>
+        <T ukuran={13} redup>Angka menunjukkan jam pelajaran.{jamKosong.length ? ` Jam ${rentang(jamKosong)} belum diisi.` : ""}</T>
+      </View>}
 
-          <Baris style={{ marginTop: 4, alignItems: "baseline" }}>
-            <T berat={700} ukuran={15} style={{ flex: 1 }}>Catatan mengajar</T>
-            <T redup ukuran={12}>{data.jadwal.filter(j => j.pertemuan).length} dari {data.jadwal.length} terisi</T>
-          </Baris>
-          {data.jadwal.length === 0 ? <Kartu><T redup>Tidak ada jadwal.</T></Kartu> : <View style={k.daftarCatatan}>
-            {data.jadwal.map((j, i) => {
-              const isi = !j.pertemuan && tanggal === hariIni;
-              const judul = `Jam ${j.jamMulai === j.jamSelesai ? j.jamMulai : j.jamMulai + "–" + j.jamSelesai} · ${j.mapel.nama}`;
-              const kanan = j.pertemuan ? namaPanggilan(j.pertemuan.namaGuru) + (j.pertemuan.pengganti ? " (pengganti)" : "")
-                : isi ? (j.guru.id === u.id ? "Isi jadwal saya" : "Isi sebagai wali") : "Tidak diisi";
-              const gaya = [k.barisCatatan, i < data.jadwal.length - 1 && k.garis];
-              const isiBaris = <>
-                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: j.pertemuan ? W.hadir : W.emas }} />
-                <T numberOfLines={1} berat={600} ukuran={13} style={{ flex: 1 }}>{judul}</T>
-                <T numberOfLines={1} berat={j.pertemuan ? 400 : 700} ukuran={12} style={{ maxWidth: "45%", color: isi ? W.utama : j.pertemuan ? W.redup : W.merah }}>{kanan}</T>
-              </>;
-              const label = j.pertemuan
-                ? `${judul}, diisi ${j.pertemuan.namaGuru}. Hadir ${j.pertemuan.rekap.H}, sakit ${j.pertemuan.rekap.S}, izin ${j.pertemuan.rekap.I}, alpa ${j.pertemuan.rekap.A}`
-                : `${judul}, ${j.guru.nama}, ${kanan}`;
-              return isi
-                ? <Pressable key={j.id} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [...gaya, pressed && { opacity: 0.6 }]}
-                    onPress={() => router.push({ pathname: "/isi/[jadwalId]", params: { jadwalId: j.id } })}>{isiBaris}</Pressable>
-                : <View key={j.id} accessible accessibilityLabel={label} style={gaya}>{isiBaris}</View>;
-            })}
-          </View>}
+      <View style={s.bagian}>
+        <Judul kecil>{tanggal === hariIni ? "Pelajaran hari ini" : "Pelajaran"}</Judul>
+        {jadwal.length ? <KartuDaftar>{jadwal.map((j, i) => {
+          const keadaan = keadaanJadwal(!!j.pertemuan, j.waktu, kini);
+          const [jenis, teks] = KET[keadaan];
+          const guru = j.pertemuan?.pengganti ? `${j.pertemuan.namaGuru.split(",")[0]}, pengganti` : j.guru.id === u.id ? "Anda" : j.guru.nama.split(",")[0];
+          const bisaIsi = tanggal === hariIni && !j.pertemuan && (j.guru.id === u.id || keadaan !== "NANTI");
+          const judul = `Jam ${teksJam(j.jamMulai, j.jamSelesai)}, ${singkatMapel((j.pertemuan?.mapel ?? j.mapel).nama)}`;
+          return <BarisDaftar key={j.id} akhir={i === jadwal.length - 1} judul={judul} sub={guru} label={`${judul}, ${guru}, ${teks}`}
+            onPress={bisaIsi ? () => router.push({ pathname: "/isi/[jadwalId]", params: { jadwalId: j.id } }) : undefined}
+            kanan={<View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><Ket jenis={jenis} teks={teks} />{bisaIsi && <Ionicons name="chevron-forward" size={18} color={W.redup} />}</View>} />;
+        })}</KartuDaftar> : <Kartu><T redup>Tidak ada jadwal pada tanggal ini.</T></Kartu>}
+      </View>
 
-          {jam && (
-            <Kartu>
-              <Judul kecil>Kehadiran per jam pelajaran</Judul>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                {data.jadwal.map(j => <Tombol key={j.id} terpilih={jam.id === j.id} judul={`Jam ${j.jamMulai}`} jenis={jam.id === j.id ? "utama" : "garis"} onPress={() => setJadwalId(j.id)} />)}
-              </View>
-              <T tebal>Jam ke-{jam.jamMulai} · {jam.mapel.nama}</T>
-            </Kartu>
-          )}
-        </>
-      )}
-    </Daftar>
-  );
+      {sepekan.some(h => h.persen != null) && <View style={s.bagian}>
+        <Judul kecil>Kehadiran 6 hari terakhir</Judul>
+        <Kartu style={s.grafik}>{sepekan.map(h => {
+          const pilih = h.tanggal === tanggal;
+          return <Pressable key={h.tanggal} accessibilityRole="button" accessibilityState={{ selected: pilih }} onPress={() => setTanggal(h.tanggal)} style={s.batang}
+            accessibilityLabel={`${formatTanggal(h.tanggal)}, ${h.persen == null ? "belum ada data" : `${h.persen}% hadir`}`}>
+            <T ringkas berat={700} ukuran={13} style={{ color: pilih ? W.utama : W.teks }}>{h.persen == null ? "–" : `${h.persen}%`}</T>
+            <View style={{ width: "100%", height: h.persen == null ? 3 : Math.max(4, h.persen * 0.7), borderRadius: 7, backgroundColor: h.persen == null ? W.garis : pilih ? W.utama : "#A9D6C2" }} />
+            <T berat={pilih ? 700 : 500} ukuran={13} style={{ color: pilih ? W.utama : W.redup }}>{HARI[new Date(`${h.tanggal}T00:00:00Z`).getUTCDay()]}</T>
+          </Pressable>;
+        })}</Kartu>
+      </View>}
+
+      {siswa.length > 0 && <View style={s.bagian}><KartuDaftar>
+        <BarisDaftar akhir={!semua} judul={`Semua siswa, ${siswa.length} orang`} sub={semua ? "Ketuk untuk menutup" : "Ketuk untuk melihat"} onPress={() => setSemua(!semua)}
+          kanan={<Ionicons name={semua ? "chevron-up" : "chevron-down"} size={20} color={W.redup} />} />
+        {semua && siswa.map((x, i) => <BarisDaftar key={x.id} akhir={i === siswa.length - 1} judul={x.nama} sub={ringkasan(x.jam)} kiri={<T ukuran={13} redup style={{ width: 22, textAlign: "center" }}>{i + 1}</T>} />)}
+      </KartuDaftar></View>}
+      <T redup ukuran={13}>Rekap bulanan (Excel) bisa diunduh dari versi web, menu Kelas {nama}.</T>
+    </>}
+  </Layar>;
 }
 
-const k = StyleSheet.create({
-  hero: { marginHorizontal: -16, marginTop: -16, paddingTop: 22, paddingBottom: 64, gap: 12 },
-  jumlah: { backgroundColor: "#1B7258", color: W.putih, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, overflow: "hidden" },
-  grafik: { flexDirection: "row", alignItems: "flex-end", gap: 8, height: 60 },
-  barisSiswa: { backgroundColor: W.putih, borderRadius: 16, padding: 12, flexDirection: "row", alignItems: "center", gap: 10 },
-  inisial: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-  pil: { paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8, overflow: "hidden" },
-  daftarCatatan: { backgroundColor: W.putih, borderRadius: 16, paddingVertical: 4, paddingHorizontal: 12 },
-  barisCatatan: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10 },
+const s = StyleSheet.create({
+  hero: { marginHorizontal: -16, marginTop: -16, paddingTop: 10, paddingHorizontal: 18, paddingBottom: 50, gap: 2 },
+  bagian: { gap: 8, marginTop: 8 },
+  tidakHadir: { paddingVertical: 12, gap: 8 },
   garis: { borderBottomWidth: 1, borderBottomColor: "#EDF2EF" },
+  kotak: { flex: 1, height: 32, borderRadius: 7, alignItems: "center", justifyContent: "center" },
+  kosong: { borderWidth: 1.5, borderStyle: "dashed", borderColor: "#B9C8C1" },
+  grafik: { flexDirection: "row", alignItems: "flex-end", gap: 10 },
+  batang: { flex: 1, alignItems: "center", justifyContent: "flex-end", gap: 5 },
 });

@@ -8,13 +8,14 @@ test("atur lokasi madrasah dan radius", async ({ page }) => {
   await page.locator('input[name="lat"]').fill("-4.0712");
   await page.locator('input[name="lng"]').fill("122.0451");
   await page.locator('input[name="radiusMeter"]').fill("200");
-  await page.getByRole("button", { name: "Simpan" }).first().click();
-  await expect(page.getByText("Pengaturan disimpan.")).toBeVisible();
+  const area = page.locator("form").filter({ has: page.getByRole("heading", { name: "Area absen" }) });
+  await area.getByRole("button", { name: "Simpan" }).click();
+  await expect(area.getByText("Tersimpan")).toBeVisible();
 });
 
 test("tambah guru baru dan login dengan kata sandi awal", async ({ page, browser }) => {
   await page.goto("/admin/pengguna");
-  await page.getByLabel("Nama lengkap *").fill("Hasnah Uji Coba");
+  await page.getByLabel("Nama lengkap dan gelar *").fill("Hasnah Uji Coba");
   await page.getByLabel("Nama pengguna (untuk login) *").fill("hasnah.uji");
   await page.getByLabel(/Kata sandi awal/).fill("sandiawal1");
   await page.getByRole("button", { name: "Tambah" }).click();

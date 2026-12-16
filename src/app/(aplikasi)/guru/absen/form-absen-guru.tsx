@@ -12,8 +12,8 @@ import { LABEL_STATUS_GURU, type StatusGuru } from "@/lib/tipe";
 
 type Lokasi = { lat: number; lng: number; akurasi: number };
 
-const IKON_STATUS: Record<StatusGuru, NamaIkon> = { HADIR: "centang", IZIN: "dokumen", SAKIT: "hati", DINAS: "tas" };
-const KET_STATUS: Record<StatusGuru, string> = { HADIR: "Di madrasah", IZIN: "Keperluan resmi", SAKIT: "Istirahat / medis", DINAS: "Tugas luar" };
+const IKON_STATUS: Record<StatusGuru, NamaIkon> = { HADIR: "centang", IZIN: "dokumen", SAKIT: "hati", DINAS: "tas", CUTI: "dokumen" };
+const KET_STATUS: Record<StatusGuru, string> = { HADIR: "Di madrasah", IZIN: "Keperluan resmi", SAKIT: "Istirahat / medis", DINAS: "Tugas luar", CUTI: "Cuti disetujui" };
 
 function Langkah({ nomor, judul, samping, children }: { nomor: number; judul: string; samping?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -158,7 +158,7 @@ export function FormAbsenGuru({
           <div>
             <label className="label" htmlFor="ket">Keterangan *</label>
             <textarea id="ket" className="masukan" rows={3} value={keterangan} onChange={(e) => setKeterangan(e.target.value)}
-              placeholder={status === "DINAS" ? "Contoh: rapat KKM di Kemenag Konawe" : "Contoh: demam"} />
+              placeholder={status === "DINAS" ? "Contoh: rapat KKM di Kemenag Konawe" : status === "CUTI" ? "Contoh: cuti disetujui kepala madrasah" : "Contoh: demam"} />
           </div>
         )}
       </div>

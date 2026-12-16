@@ -1,6 +1,7 @@
 import Constants from "expo-constants";
 import { createContext, use, useCallback, useEffect, useMemo, useState, type PropsWithChildren } from "react";
-import { aturKoneksi, aturSaatTidakSah, GalatJaringan, minta, rapikanAlamat } from "./api";
+import { aturKoneksi, aturSaatTidakSah, GalatJaringan, GalatServer, minta, rapikanAlamat } from "./api";
+import { hapusAkunUji, simpanAkunUji, tokenAkunUji, type AkunUji } from "./akun-uji";
 import { kosongkanAntrean, muatAntrean, titipAntrean, pulihkanAntrean } from "./antrean";
 import { bacaJson, bacaRahasia, hapus, simpanJson, simpanRahasia } from "./penyimpanan";
 import type { Saya } from "./tipe";
@@ -18,6 +19,8 @@ type NilaiSesi = {
   keluar: () => Promise<void>;
   perbaruiSaya: () => Promise<void>;
   gantiToken: (t: string) => Promise<void>;
+  /** Mode uji: pindah ke akun uji tersimpan tanpa mengetik sandi */
+  pakaiAkunUji: (akun: AkunUji) => Promise<void>;
 };
 
 const KonteksSesi = createContext<NilaiSesi | null>(null);
@@ -35,7 +38,9 @@ export function useSaya(): Saya {
   return saya;
 }
 
-export const ALAMAT_BAWAAN: string = (Constants.expoConfig?.extra?.alamatServerBawaan as string | undefined) ?? "";
+/** Alamat server bawaan. Saat uji di HP lewat Expo Go, EXPO_PUBLIC_ALAMAT_SERVER (mis. server lokal di komputer) menimpanya. */
+export const ALAMAT_BAWAAN: string = process.env.EXPO_PUBLIC_ALAMAT_SERVER
+  || ((Constants.expoConfig?.extra?.alamatServerBawaan as string | undefined) ?? "");
 
 export function PenyediaSesi({ children }: PropsWithChildren) {
   const [memuat, setMemuat] = useState(true);
@@ -105,10 +110,32 @@ export function PenyediaSesi({ children }: PropsWithChildren) {
     const s = await minta<Saya>("/api/m/saya");
     await pulihkanAntrean(`titipan/${al}/${s.pengguna.id}`);
     await Promise.all([simpanJson(KUNCI_ALAMAT, al), simpanRahasia(KUNCI_TOKEN, r.token), simpanJson(KUNCI_SAYA, s)]);
+    await simpanAkunUji({ id: s.pengguna.id, nama: s.pengguna.nama, username: s.pengguna.username, peran: s.pengguna.peran, alamat: al }, r.token);
     setAlamat(al);
     setToken(r.token);
     setSaya(s);
   }, []);
+
+  const pakaiAkunUji = useCallback(async (akun: AkunUji) => {
+    const t = await tokenAkunUji(akun.id);
+    if (!t) { await hapusAkunUji(akun.id); throw new Error("Sesi akun ini sudah tidak ada. Masuk ulang sekali."); }
+    let s: Saya;
+    try {
+      s = await minta<Saya>("/api/m/saya", { alamatKhusus: akun.alamat, tokenKhusus: t });
+    } catch (e) {
+      if (e instanceof GalatServer && e.status === 401) { await hapusAkunUji(akun.id); throw new Error("Sesi akun ini kedaluwarsa. Masuk ulang sekali."); }
+      throw e;
+    }
+    // Isian yang belum terkirim milik akun sebelumnya dititipkan, bukan dihapus
+    if (saya) await titipAntrean(`titipan/${alamat}/${saya.pengguna.id}`);
+    await hapus("cache_hari_ini");
+    aturKoneksi(akun.alamat, t);
+    await pulihkanAntrean(`titipan/${akun.alamat}/${s.pengguna.id}`);
+    await Promise.all([simpanJson(KUNCI_ALAMAT, akun.alamat), simpanRahasia(KUNCI_TOKEN, t), simpanJson(KUNCI_SAYA, s)]);
+    setAlamat(akun.alamat);
+    setToken(t);
+    setSaya(s);
+  }, [saya, alamat]);
 
   const gantiToken = useCallback(async (t: string) => {
     aturKoneksi(alamat, t);
@@ -116,7 +143,7 @@ export function PenyediaSesi({ children }: PropsWithChildren) {
     setToken(t);
   }, [alamat]);
 
-  const nilai = useMemo(() => ({ memuat, alamat, token, saya, masuk, keluar, perbaruiSaya, gantiToken }),
-    [memuat, alamat, token, saya, masuk, keluar, perbaruiSaya, gantiToken]);
+  const nilai = useMemo(() => ({ memuat, alamat, token, saya, masuk, keluar, perbaruiSaya, gantiToken, pakaiAkunUji }),
+    [memuat, alamat, token, saya, masuk, keluar, perbaruiSaya, gantiToken, pakaiAkunUji]);
   return <KonteksSesi value={nilai}>{children}</KonteksSesi>;
 }

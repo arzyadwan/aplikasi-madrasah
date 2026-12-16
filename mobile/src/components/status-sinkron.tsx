@@ -34,8 +34,9 @@ export function StatusSinkron() {
 
   const gagal = antrean.filter(x => x.galat).length;
   const tunggu = antrean.length - gagal;
-  const teks = [online ? "" : "Offline", tunggu ? `${tunggu} menunggu` : "", gagal ? `${gagal} perlu diperbaiki` : ""].filter(Boolean).join(" · ") || "Terkirim";
-  if (online && !antrean.length && !terakhir && !buka) return null;
+  const teks = [online ? "" : "Offline", tunggu ? `${tunggu} menunggu` : "", gagal ? `${gagal} perlu diperbaiki` : ""].filter(Boolean).join(", ") || "Terkirim";
+  // Semua sudah terkirim: tidak perlu penanda, agar judul layar tidak terdorong ke bawah
+  if (online && !antrean.length && !buka) return null;
   return <>
     <Pressable accessibilityRole="button" onPress={() => setBuka(true)} accessibilityLabel={`Antrean pengiriman. ${teks}`} style={{ minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center", flexDirection: "row" }}>
       <Ionicons name={gagal ? "alert-circle-outline" : !online ? "cloud-offline-outline" : antrean.length ? "cloud-upload-outline" : "checkmark-circle-outline"} size={22} color={W.putih} />
@@ -46,7 +47,7 @@ export function StatusSinkron() {
         contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16, gap: 12 }}
         ListHeaderComponent={<View style={{ gap: 10 }}>
           <Judul>Antrean pengiriman</Judul>
-          {terakhir && <T>Terkirim · {terakhir}</T>}
+          {terakhir && <T>Terkirim {terakhir}</T>}
           <Tombol jenis="garis" judul="Tutup" onPress={() => setBuka(false)} />
         </View>}
         renderItem={({ item: x }) => <Kartu>
@@ -63,7 +64,7 @@ export function StatusSinkron() {
               {rincian === x.id && <>
                 {[["Materi", "materi"], ["KD", "kd"], ["Catatan", "catatan"], ["Status", "status"], ["Keterangan", "keterangan"], ["Lintang", "lat"], ["Bujur", "lng"]].map(([label, key]) =>
                   x.body[key] != null && <T key={key}>{label}: {String(x.body[key])}</T>)}
-                {Array.isArray(x.body.absensi) && x.body.absensi.map(a => <T key={a.siswaId}>{x.jadwal?.siswa.find(s => s.id === a.siswaId)?.nama ?? a.siswaId} · {a.status} {a.keterangan}</T>)}
+                {Array.isArray(x.body.absensi) && x.body.absensi.map(a => <T key={a.siswaId}>{x.jadwal?.siswa.find(s => s.id === a.siswaId)?.nama ?? a.siswaId}, {a.status}{a.keterangan ? `, ${a.keterangan}` : ""}</T>)}
                 {typeof x.body.foto === "string" && <Image accessibilityLabel="Foto absen" source={{ uri: x.body.foto }} style={{ width: 140, height: 180 }} />}
               </>}
             </>}

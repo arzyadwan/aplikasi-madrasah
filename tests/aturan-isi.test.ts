@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bolehIsi } from "../src/lib/aturan-isi";
+import { bolehIsi, jamBuka, sudahBuka } from "../src/lib/aturan-isi";
 import { awalMinggu, akhirBulan, formatTanggal, tanggalLokal } from "../src/lib/waktu";
 import { jarakMeter } from "../src/lib/geo";
 
@@ -54,4 +54,25 @@ test("pembantu tanggal", () => {
 test("jarak GPS", () => {
   const j = jarakMeter(-4.0712, 122.0451, -4.0716, 122.0449);
   assert.ok(j > 40 && j < 60, `jarak ${j}`);
+});
+
+test("isian dibuka 10 menit sebelum pelajaran", () => {
+  assert.equal(jamBuka("07:30"), "07:20");
+  assert.equal(jamBuka("10:05"), "09:55");
+  assert.equal(jamBuka("00:05"), "00:00");
+});
+
+test("isian sebelum jam buka ditolak, tepat pada jam buka diterima", () => {
+  const wita = (jam: string) => new Date(`2026-11-27T${jam}:00+08:00`);
+  assert.equal(sudahBuka("07:30", null, wita("02:01")), false);
+  assert.equal(sudahBuka("07:30", null, wita("07:19")), false);
+  assert.equal(sudahBuka("07:30", null, wita("07:20")), true);
+  assert.equal(sudahBuka(undefined, null, wita("02:01")), true); // jam pelajaran belum diatur
+});
+
+test("isian offline dinilai dari waktu pengisian di perangkat", () => {
+  const wita = (t: string) => new Date(`2026-11-${t}:00+08:00`);
+  assert.equal(sudahBuka("07:30", wita("27T05:00"), wita("27T09:00")), false);
+  assert.equal(sudahBuka("07:30", wita("26T08:00"), wita("27T05:00")), true); // diisi kemarin, terkirim subuh
+  assert.equal(sudahBuka("07:30", wita("27T08:00"), wita("27T02:01")), false); // jam HP dimajukan
 });

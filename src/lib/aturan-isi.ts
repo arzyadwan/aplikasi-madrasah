@@ -1,4 +1,4 @@
-import { tanggalLokal } from "./waktu";
+import { jamLokal, tanggalLokal } from "./waktu";
 
 /**
  * Aturan pengisian (kuesioner 5.6, 7.8, 3.7):
@@ -29,4 +29,24 @@ export function bolehIsi(
     return { boleh: false, alasan: `Isian offline terlambat dikirim (lebih dari ${batasSinkronJam} jam).` };
   }
   return { boleh: true };
+}
+
+/** Guru boleh mengisi sejak sekian menit sebelum pelajaran, misalnya sambil menunggu bel. */
+const KELONGGARAN_MENIT = 10;
+
+/** Jam paling awal sebuah pelajaran boleh diisi: "07:30" -> "07:20". Aturannya sama di mobile/src/lib/waktu.ts. */
+export function jamBuka(mulai: string): string {
+  const menit = Math.max(0, Number(mulai.slice(0, 2)) * 60 + Number(mulai.slice(3, 5)) - KELONGGARAN_MENIT);
+  return `${String(Math.floor(menit / 60)).padStart(2, "0")}:${String(menit % 60).padStart(2, "0")}`;
+}
+
+/**
+ * Absen dan jurnal tidak boleh diisi sebelum pelajarannya. Yang dinilai adalah waktu pengisian di perangkat,
+ * supaya isian offline tetap sah; waktu perangkat yang melebihi jam server diabaikan.
+ * Pelajaran yang jamnya belum diatur tidak dibatasi. Tanggalnya sudah diperiksa `bolehIsi`.
+ */
+export function sudahBuka(mulai: string | undefined, diisiDiPerangkat: Date | null, sekarang: Date = new Date()): boolean {
+  if (!mulai) return true;
+  const diisi = diisiDiPerangkat && diisiDiPerangkat < sekarang ? diisiDiPerangkat : sekarang;
+  return jamLokal(diisi) >= jamBuka(mulai);
 }

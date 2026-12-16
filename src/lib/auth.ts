@@ -58,7 +58,5 @@ export function pimpinanAtauTU(u: PenggunaAktif) {
 }
 
 export function halamanAwal(u: PenggunaAktif): string {
-  if (u.peran === "KEPALA") return "/kepala";
-  if (u.peran === "ADMIN") return "/admin";
-  return "/guru";
+  return u.peran === "GURU" ? "/guru" : "/beranda";
 }

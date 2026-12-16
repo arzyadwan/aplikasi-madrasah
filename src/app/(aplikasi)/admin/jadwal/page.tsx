@@ -1,8 +1,9 @@
 import {
-  KepalaHalaman, DeretKartuAngka, KartuAngka, DeretChip, ChipFilter, PanelGeser, KosongTenang,
+  KepalaHalaman, DeretChip, ChipFilter, PanelGeser, KosongTenang,
 } from "@/components/ui";
 import type { Metadata } from "next";
 import { wajibLogin } from "@/lib/auth";
+import { JADWAL_MAPEL } from "@/lib/menu";
 import { db } from "@/lib/db";
 import { tanpaGelar } from "@/lib/data-beranda";
 import { HARI_SEKOLAH, NAMA_HARI, nomorHari, tanggalLokal } from "@/lib/waktu";
@@ -43,8 +44,6 @@ export default async function HalamanJadwal({ searchParams }: PageProps<"/admin/
     baris.push({ jam: x.jamKe });
   });
   const indeksJam = (k: number) => baris.findIndex((b) => "jam" in b && b.jam === k);
-  const totalMadrasah = kelas.reduce((n, k) => n + k._count.jadwal, 0);
-  const terbanyak = Math.max(...kelas.map((k) => k._count.jadwal), 1);
   const barisHP: BarisHP[][] = HARI.map((hari) => {
     const sesi = jadwal.filter((j) => j.hari === hari);
     const hasil: BarisHP[] = [];
@@ -101,12 +100,12 @@ export default async function HalamanJadwal({ searchParams }: PageProps<"/admin/
 
   return (
     <div className="min-w-0 space-y-5">
-      <KepalaHalaman jejak={[{ label: "Data madrasah" }, { label: "Jadwal pelajaran" }]} judul="Jadwal pelajaran"
+      <KepalaHalaman jejak={[{ label: "Data madrasah" }, { label: JADWAL_MAPEL.judul }]} judul={JADWAL_MAPEL.judul} tab={{ daftar: JADWAL_MAPEL.tab, aktif: "/admin/jadwal" }}
         keterangan="Jadwal tetap per kelas dan sebaran mengajar guru per pekan."
         aksi={terpilih && (
           <PanelGeser tombol="Tambah jadwal" judul={`Tambah jadwal ${terpilih.nama}`} keterangan="Jadwal yang bentrok dengan kelas atau guru lain akan ditolak.">
             {jam.length === 0 && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-800">Atur jam pelajaran dulu di menu Pengaturan.</p>}
-            <FormAksi aksi={tambahJadwal} tombol="Tambah jadwal" gayaTombol="sm:col-span-2 justify-self-start" className="grid gap-4 sm:grid-cols-2">
+            <FormAksi aksi={tambahJadwal} kosongkan tombol="Tambah jadwal" gayaTombol="sm:col-span-2 justify-self-start" className="grid gap-4 sm:grid-cols-2">
               <input type="hidden" name="kelasId" value={terpilih.id} />
               <label className="sm:col-span-2">Hari
                 <select name="hari" className="masukan">{HARI.map((h) => <option key={h} value={h}>{NAMA_HARI[h]}</option>)}</select>
@@ -127,19 +126,11 @@ export default async function HalamanJadwal({ searchParams }: PageProps<"/admin/
           </PanelGeser>
         )} />
 
-      <DeretKartuAngka>
-        <KartuAngka label={`Jadwal ${terpilih?.nama ?? "kelas"}`} nilai={jadwal.length} satuan="sesi"
-          progres={[{ nilai: (jadwal.length / terbanyak) * 100, nada: "hijau" }]} keterangan="Sesi per pekan" />
-        <KartuAngka label="Guru pengampu" nilai={new Set(jadwal.map((j) => j.guruId)).size} satuan="guru" ikon="pengguna"
-          keterangan={terpilih?.waliKelas ? `Wali kelas: ${terpilih.waliKelas.nama}` : "Belum ada wali kelas"} />
-        <KartuAngka label="Hari terjadwal" nilai={new Set(jadwal.map((j) => j.hari)).size} penyebut={HARI_SEKOLAH.length} ikon="jam" keterangan="Sabtu–Kamis" />
-        <KartuAngka label="Total jadwal madrasah" nilai={totalMadrasah} satuan={`sesi · ${kelas.length} kelas`} ikon="jadwal" keterangan="Semua kelas, per pekan" />
-      </DeretKartuAngka>
-
-      <section className="rounded-xl border border-slate-200 bg-white px-4 py-3.5">
+      <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3.5 lg:flex-row lg:items-center lg:justify-between">
         <DeretChip label="Pilih kelas">
           {kelas.map((k) => <ChipFilter key={k.id} href={`/admin/jadwal?kelas=${k.id}`} aktif={k.id === terpilih?.id} jumlah={k._count.jadwal}>{k.nama}</ChipFilter>)}
         </DeretChip>
+        {terpilih && <p className="text-[12.5px] text-slate-500">{jadwal.length} sesi per pekan, {new Set(jadwal.map((j) => j.guruId)).size} guru. {terpilih.waliKelas ? `Wali kelas ${terpilih.waliKelas.nama}.` : "Belum ada wali kelas."}</p>}
       </section>
 
       {!terpilih && <div className="rounded-xl border border-slate-200 bg-white"><KosongTenang>Tambahkan kelas untuk mulai menyusun jadwal pelajaran.</KosongTenang></div>}

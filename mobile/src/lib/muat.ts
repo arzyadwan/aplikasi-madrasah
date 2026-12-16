@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { minta } from "./api";
 
 type Hasil<T> = { ok: true; data: T } | { ok: false; pesan: string };
@@ -23,6 +24,15 @@ export function useMuat<T>(path: string | null) {
     return () => { aktif = false; };
   }, [path, permintaan]);
   const muat = useCallback(() => setVersi(v => v + 1), []);
-  const nilai = hasil?.permintaan === permintaan ? hasil.nilai : null;
-  return { data: nilai?.ok ? nilai.data : null, galat: nilai && !nilai.ok ? nilai.pesan : null, memuat: !!path && !nilai, muat };
+  // Saat menyegarkan alamat yang sama, data lama tetap tampil sampai yang baru datang
+  const nilai = hasil?.permintaan.path === path ? hasil.nilai : null;
+  return { data: nilai?.ok ? nilai.data : null, galat: nilai && !nilai.ok ? nilai.pesan : null, memuat: !!path && hasil?.permintaan !== permintaan, muat };
+}
+
+/** Segarkan setiap kali layar dibuka lagi. Pembukaan pertama dilewati karena datanya sudah diminta saat layar dibuat. */
+export function useSegarkan(muat: () => void) {
+  const pertama = useRef(true);
+  useFocusEffect(useCallback(() => {
+    if (pertama.current) pertama.current = false; else muat();
+  }, [muat]));
 }

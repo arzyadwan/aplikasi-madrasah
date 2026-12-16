@@ -3,14 +3,16 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { GalatApi, penggunaApi, tangani } from "@/lib/api";
 import { bolehIsi } from "@/lib/aturan-isi";
+import { dicatatOperator } from "@/lib/catat-absen";
 import { jarakMeter } from "@/lib/geo";
+import { LABEL_STATUS_GURU } from "@/lib/tipe";
 import { simpanFotoJpeg } from "@/lib/simpan-foto";
 import { keDbDate, validTanggal } from "@/lib/waktu";
 
 const skema = z.object({
-  idKlien: z.string().min(8).max(64),
+  idKlien: z.string().min(8).max(64).refine((id) => !dicatatOperator(id), "Data tidak valid."),
   tanggal: z.string().refine(validTanggal, "Tanggal tidak valid"),
-  status: z.enum(["HADIR", "IZIN", "SAKIT", "DINAS"]),
+  status: z.enum(["HADIR", "IZIN", "SAKIT", "DINAS", "CUTI"]),
   lat: z.number().min(-90).max(90).optional().nullable(),
   lng: z.number().min(-180).max(180).optional().nullable(),
   akurasi: z.number().min(0).max(100000).optional().nullable(),
@@ -37,7 +39,9 @@ export const POST = tangani(async (req: Request) => {
   const ada = await db.absensiGuru.findUnique({
     where: { penggunaId_tanggal: { penggunaId: u.id, tanggal: keDbDate(d.tanggal) } },
   });
-  if (ada) throw new GalatApi(409, "Anda sudah absen untuk tanggal ini.");
+  if (ada) throw new GalatApi(409, dicatatOperator(ada.idKlien)
+    ? `Operator sudah mencatat Anda ${LABEL_STATUS_GURU[ada.status].toLowerCase()} untuk tanggal ini. Hubungi operator bila keliru.`
+    : "Anda sudah absen untuk tanggal ini.");
 
   let jarak: number | null = null;
   let dalamRadius: boolean | null = null;
@@ -52,7 +56,7 @@ export const POST = tangani(async (req: Request) => {
       }
     }
   } else if (!d.keterangan) {
-    throw new GalatApi(400, "Keterangan wajib diisi untuk izin, sakit, atau dinas.");
+    throw new GalatApi(400, "Keterangan wajib diisi untuk izin, sakit, dinas, atau cuti.");
   }
 
   let fotoPath: string | null = null;

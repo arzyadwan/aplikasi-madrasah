@@ -1,39 +1,62 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { wajibLogin } from "@/lib/auth";
+import { HONOR_JAM } from "@/lib/menu";
 import { db } from "@/lib/db";
 import { ringkasanJamMengajar } from "@/lib/data-jam-mengajar";
-import { aturDariPengaturan, semesterDari, semesterDariKode, semesterSebelumnya } from "@/lib/jam-mengajar";
+import { aturDariPengaturan, semesterDari, semesterDariKode, semesterSebelumnya, type HasilJamMengajar, type StatusJam } from "@/lib/jam-mengajar";
 import { formatTanggal, tanggalLokal } from "@/lib/waktu";
-import { BarProgres, ChipFilter, DeretChip, DeretKartuAngka, KepalaHalaman, KartuAngka, KosongTenang, Lencana, NamaAvatar, Panel, Tabel } from "@/components/ui";
+import { BarProgres, ChipFilter, DeretChip, KepalaHalaman, KosongTenang, Lencana, NamaAvatar, PanelDaftar, Tabel } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Jam mengajar" };
 
-const filterSah = ["", "kurang", "memenuhi", "jadwal"] as const;
+const STATUS = {
+  memenuhi: { label: "Memenuhi kuota", nada: "hijau" },
+  jadwal: { label: "Jadwal di bawah kuota", nada: "kuning" },
+  kurang: { label: "Belum memenuhi", nada: "merah" },
+  belum: { label: "Tidak dinilai", nada: "netral" },
+} as const satisfies Record<StatusJam, { label: string; nada: string }>;
+const PILIHAN = ["kurang", "jadwal", "memenuhi"] as const;
+
+function Capaian({ g }: { g: HasilJamMengajar }) {
+  const persen = g.jpSeharusnya ? Math.round((g.terlaksana * 100) / g.jpSeharusnya) : null;
+  return (
+    <div className="space-y-1.5">
+      <p className="flex items-baseline justify-between gap-3 text-[12.5px] text-slate-600 tabular-nums">
+        <span><b className="text-slate-900">{g.terlaksana}</b> {g.jpSeharusnya > 0 && `dari ${g.jpSeharusnya} `}JP</span>
+        {persen != null && <span className="font-semibold text-slate-900">{persen}%</span>}
+      </p>
+      {persen != null && <BarProgres segmen={[{ nilai: persen, nada: "hijau" }]} />}
+      {g.jpPengganti > 0 && <p className="text-xs text-slate-500">Termasuk {g.jpPengganti} JP sebagai pengganti</p>}
+    </div>
+  );
+}
 
 export default async function HalamanJamMengajar({ searchParams }: PageProps<"/kepala/jam-mengajar">) {
-  await wajibLogin(["KEPALA", "ADMIN"]);
+  const u = await wajibLogin(["KEPALA", "ADMIN"]);
   const sp = await searchParams;
   const hariIni = tanggalLokal();
   const atur = aturDariPengaturan(await db.pengaturan.findUnique({ where: { id: 1 } }));
   const sekarang = semesterDari(hariIni, atur);
   const semester = (typeof sp.semester === "string" ? semesterDariKode(sp.semester, atur) : null) ?? sekarang;
   const sebelumnya = semesterSebelumnya(sekarang, atur);
-  const filter = filterSah.includes(sp.filter as typeof filterSah[number]) ? sp.filter : "";
+  const filter = PILIHAN.find((f) => f === sp.filter);
   const data = await ringkasanJamMengajar(semester, hariIni, atur);
-  const daftar = data.daftar.filter((g) =>
-    filter === "kurang" ? g.status === "kurang" :
-    filter === "memenuhi" ? g.status === "memenuhi" :
-    filter === "jadwal" ? g.jadwalKurang : true,
-  );
-  const tautan = (kode: string, f = filter) => `/kepala/jam-mengajar?semester=${kode}${f ? `&filter=${f}` : ""}`;
+  const daftar = filter ? data.daftar.filter((g) => g.status === filter) : data.daftar;
+  const tautan = (kode: string, f: string = filter ?? "") => `/kepala/jam-mengajar?semester=${kode}${f ? `&filter=${f}` : ""}`;
+
+  const target = data.targetSampaiHariIni;
+  const mulai = data.semester.dari;
+  const tanpaCatatan = mulai > semester.sampai;
+  const belumAdaTanggal = !atur.ganjilMulai || !atur.ganjilSelesai || !atur.genapMulai || !atur.genapSelesai;
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-5">
       <KepalaHalaman
-        jejak={[{ label: "Lainnya" }, { label: "Jam mengajar" }]}
-        judul="Jam mengajar"
-        keterangan={<>{semester.nama} · {formatTanggal(semester.dari, false)} – {formatTanggal(semester.sampai, false)} · kuota {atur.kuota} JP/pekan
-          {!atur.ganjilMulai || !atur.ganjilSelesai || !atur.genapMulai || !atur.genapSelesai ? <> · <a href="/admin/pengaturan#sec-semester" className="text-utama-700 hover:underline">Atur tanggal semester</a></> : null}
+        jejak={[{ label: "Laporan" }, { label: HONOR_JAM.judul }]}
+        judul={HONOR_JAM.judul} tab={{ daftar: HONOR_JAM.tab, aktif: "/kepala/jam-mengajar" }}
+        keterangan={<>Semester {semester.nama}, {formatTanggal(semester.dari, false)} sampai {formatTanggal(semester.sampai, false)}.
+          {u.peran === "ADMIN" && belumAdaTanggal && <> <Link href="/admin/pengaturan?tab=waktu#semester" className="font-medium text-utama-700 hover:underline">Atur tanggal semester</Link></>}
         </>}
         aksi={<DeretChip label="Semester">
           <ChipFilter aktif={semester.kode === sekarang.kode} href={tautan(sekarang.kode)}>Semester ini</ChipFilter>
@@ -41,58 +64,48 @@ export default async function HalamanJamMengajar({ searchParams }: PageProps<"/k
         </DeretChip>}
       />
 
-      <DeretKartuAngka>
-        <KartuAngka label="Memenuhi kuota" nilai={data.ringkasan.memenuhi} penyebut={data.daftar.length} nadaNilai="hijau"
-          progres={[{ nilai: data.daftar.length ? data.ringkasan.memenuhi * 100 / data.daftar.length : 0, nada: "hijau" }]} />
-        <KartuAngka label="Belum memenuhi" nilai={data.ringkasan.kurang} nadaNilai={data.ringkasan.kurang ? "merah" : undefined} />
-        <KartuAngka label="Target s.d. hari ini" nilai={data.targetSampaiHariIni} satuan="JP"
-          keterangan={`Target semester ${data.targetSemester} JP · ${data.mingguEfektif} pekan efektif`} />
-        <KartuAngka label="Rata-rata capaian" nilai={`${data.ringkasan.rataRataPersen}%`} />
-      </DeretKartuAngka>
-
-      <Panel judul="Daftar guru" jumlah={daftar.length} tanpaPadding
-        aksi={<DeretChip>
-          <ChipFilter aktif={!filter} href={tautan(semester.kode, "")}>Semua</ChipFilter>
-          <ChipFilter aktif={filter === "kurang"} href={tautan(semester.kode, "kurang")}>Belum memenuhi</ChipFilter>
-          <ChipFilter aktif={filter === "memenuhi"} href={tautan(semester.kode, "memenuhi")}>Memenuhi</ChipFilter>
-          <ChipFilter aktif={filter === "jadwal"} href={tautan(semester.kode, "jadwal")}>Jadwal di bawah kuota</ChipFilter>
-        </DeretChip>}
-      >
-        {!daftar.length ? <KosongTenang>Belum ada guru yang sesuai filter.</KosongTenang> : <>
+      {tanpaCatatan ? (
+        <div className="rounded-xl border border-slate-200 bg-white"><KosongTenang>Belum ada jurnal di aplikasi untuk semester ini.</KosongTenang></div>
+      ) : (
+        <PanelDaftar
+          alat={<>
+            <DeretChip label="Filter status">
+              <ChipFilter aktif={!filter} jumlah={data.daftar.length} href={tautan(semester.kode, "")}>Semua guru</ChipFilter>
+              {PILIHAN.map((f) => <ChipFilter key={f} aktif={filter === f} jumlah={data.daftar.filter((g) => g.status === f).length} href={tautan(semester.kode, f)}>{STATUS[f].label}</ChipFilter>)}
+            </DeretChip>
+            <p className="text-[12.5px] text-slate-500">Dihitung sejak {formatTanggal(mulai, false)}{mulai !== semester.dari && ", saat jurnal pertama diisi"}. Kuota {atur.kuota} JP per pekan{target > 0 && `, jadi ${target} JP sampai ${hariIni < semester.sampai ? "hari ini" : "akhir semester"}`}.</p>
+          </>}
+          kaki={<span>Menampilkan {daftar.length} dari {data.daftar.length} guru. JP = jam pelajaran, dihitung dari jurnal yang diisi.</span>}>
           <div className="divide-y divide-slate-100 md:hidden">
+            {!daftar.length && <KosongTenang>Tidak ada guru pada filter ini.</KosongTenang>}
             {daftar.map((g) => (
               <article key={g.id} className="min-w-0 space-y-3 p-4">
-                <div className="flex min-w-0 items-start justify-between gap-3">
-                  <NamaAvatar nama={g.nama} />
-                  <Lencana nada={g.status === "memenuhi" ? "hijau" : "merah"}>
-                    {g.status === "memenuhi" ? "Memenuhi" : "Belum memenuhi"}
-                  </Lencana>
-                </div>
-                <div className="space-y-2">
-                  <p className="text-xs text-slate-600">Terlaksana {g.terlaksana} / target {data.targetSampaiHariIni} JP</p>
-                  <BarProgres segmen={[{ nilai: g.persen ?? 0, nada: g.status === "memenuhi" ? "hijau" : "merah" }]} />
-                  <p className="text-xs text-slate-500">Terjadwal {g.jpPerMinggu} JP/pekan · pengganti {g.jpPengganti} JP</p>
-                  {g.jadwalKurang && <p className="text-xs font-medium text-amber-700">Jadwal di bawah kuota</p>}
+                <NamaAvatar nama={g.nama} keterangan={g.jpPerMinggu ? `Jadwal ${g.jpPerMinggu} JP per pekan` : "Tanpa jadwal tetap"} />
+                <Capaian g={g} />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Lencana nada={STATUS[g.status].nada}>{STATUS[g.status].label}</Lencana>
+                  {g.persen != null && <span className="text-xs text-slate-500 tabular-nums">{g.persen}% dari kuota</span>}
                 </div>
               </article>
             ))}
           </div>
           <div className="hidden md:block">
             <Tabel lengket>
-              <thead><tr><th>Guru</th><th>Terjadwal/pekan</th><th>Terlaksana</th><th>Capaian</th><th>Status</th></tr></thead>
+              <thead><tr><th>Guru</th><th>Jadwal per pekan</th><th className="w-[30%]">Terlaksana dari jadwalnya</th><th>Dibanding kuota</th><th>Status</th></tr></thead>
               <tbody>
+                {!daftar.length && <tr><td colSpan={5}><KosongTenang>Tidak ada guru pada filter ini.</KosongTenang></td></tr>}
                 {daftar.map((g) => <tr key={g.id}>
                   <td><NamaAvatar nama={g.nama} /></td>
-                  <td>{g.jpPerMinggu} JP{g.jadwalKurang && <span className="block text-xs text-amber-700">Di bawah kuota</span>}</td>
-                  <td>{g.terlaksana} / {data.targetSampaiHariIni} JP</td>
-                  <td className="min-w-40"><div className="flex items-center gap-2"><BarProgres segmen={[{ nilai: g.persen ?? 0, nada: g.status === "memenuhi" ? "hijau" : "merah" }]} /><span>{g.persen == null ? "–" : `${g.persen}%`}</span></div></td>
-                  <td><Lencana nada={g.status === "memenuhi" ? "hijau" : "merah"}>{g.status === "memenuhi" ? "Memenuhi" : "Belum memenuhi"}</Lencana></td>
+                  <td className="text-slate-600 tabular-nums">{g.jpPerMinggu ? <><b className="text-slate-900">{g.jpPerMinggu}</b> dari {atur.kuota} JP</> : "Tanpa jadwal tetap"}</td>
+                  <td className="pr-10"><Capaian g={g} /></td>
+                  <td className="text-slate-600 tabular-nums">{g.persen == null ? "–" : <><b className="text-slate-900">{g.persen}%</b> dari {target} JP</>}</td>
+                  <td><Lencana nada={STATUS[g.status].nada}>{STATUS[g.status].label}</Lencana></td>
                 </tr>)}
               </tbody>
             </Tabel>
           </div>
-        </>}
-      </Panel>
+        </PanelDaftar>
+      )}
     </div>
   );
 }
