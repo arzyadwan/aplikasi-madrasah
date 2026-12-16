@@ -2,10 +2,10 @@
 
 export type Peran = "ADMIN" | "KEPALA" | "GURU";
 export type StatusSiswa = "H" | "S" | "I" | "A";
-export type StatusGuru = "HADIR" | "IZIN" | "SAKIT" | "DINAS";
+export type StatusGuru = "HADIR" | "IZIN" | "SAKIT" | "DINAS" | "CUTI";
 
 export const LABEL_STATUS_SISWA: Record<StatusSiswa, string> = { H: "Hadir", S: "Sakit", I: "Izin", A: "Alpa" };
-export const LABEL_STATUS_GURU: Record<StatusGuru, string> = { HADIR: "Hadir", IZIN: "Izin", SAKIT: "Sakit", DINAS: "Dinas luar" };
+export const LABEL_STATUS_GURU: Record<StatusGuru, string> = { HADIR: "Hadir", IZIN: "Izin", SAKIT: "Sakit", DINAS: "Dinas luar", CUTI: "Cuti" };
 export const LABEL_PERAN: Record<Peran, string> = { ADMIN: "Operator / TU", KEPALA: "Kepala Madrasah", GURU: "Guru" };
 
 export type Rekap = { H: number; S: number; I: number; A: number };
@@ -40,6 +40,8 @@ export type PertemuanRingkas = {
   namaGuru: string;
   guruId: string;
   pengganti: boolean;
+  /** Mapel yang diajarkan; belum ada pada server lama */
+  mapel?: { id: string; nama: string };
   diperiksa: boolean;
   absensi: Record<string, { status: StatusSiswa; keterangan: string | null }>;
 };
@@ -57,6 +59,14 @@ export type ItemJadwal = {
   siswa: SiswaRingkas[];
   pertemuan: PertemuanRingkas | null;
   materiLalu?: { tanggal: string; materi: string } | null;
+  /** Nomor tatap muka kelas+mapel ini semester ini; belum ada pada server lama */
+  tatapMukaKe?: number;
+  /** Hanya untuk jadwal guru lain: mapel yang bisa diajarkan saat menggantikan. Belum ada pada server lama */
+  pengganti?: {
+    pilihan: { id: string; nama: string; materiLalu: { tanggal: string; materi: string } | null; tatapMukaKe: number }[];
+    /** null = harus memilih sendiri */
+    awal: string | null;
+  };
 };
 
 export type DataHariIni = { tanggal: string; tanggalTeks: string; penggunaId: string; jadwal: ItemJadwal[] };
@@ -81,7 +91,9 @@ export type JadwalUmum = {
   kelas: { id: string; nama: string };
   mapel: { id: string; nama: string };
   guru: { id: string; nama: string };
-  pertemuan: { id: string; namaGuru: string; pengganti: boolean; diperiksa: boolean; rekap: Rekap } | null;
+  /** Status absen guru jadwal ini hari ini (hanya dari /api/m/pengganti) */
+  statusGuru?: StatusGuru | null;
+  pertemuan: { id: string; namaGuru: string; pengganti: boolean; mapel?: { id: string; nama: string }; diperiksa: boolean; rekap: Rekap } | null;
 };
 
 export type ItemRiwayat = {
@@ -100,25 +112,44 @@ export type ResponsWali = {
   sepekan?: { tanggal: string; persen: number | null }[];
 };
 
+export type KeadaanJadwal = "TERISI" | "LEWAT" | "BERJALAN" | "NANTI";
+export type JadwalPapan = JadwalUmum & { keadaan: KeadaanJadwal; keteranganGuru: string | null };
+
+export type PertemuanBuku = {
+  id: string; ke: number; tanggal: string; jamMulai: number; jamSelesai: number; materi: string; kd: string | null; catatan: string | null;
+  namaGuru: string; pengganti: boolean; diperiksa: boolean; catatanKepala: string | null;
+};
+export type PilihanBuku = { kelasId: string; kelas: string; mapelId: string; mapel: string };
+export type ResponsBuku = {
+  pilihan: PilihanBuku[]; aktif: PilihanBuku | null; semester: 1 | 2; tahunAjaran: string; pertemuan: PertemuanBuku[];
+  /** status sejajar dengan pertemuan; keterangan berkunci nomor tatap muka */
+  siswa: { id: string; nama: string; nis: string | null; status: (StatusSiswa | null)[]; keterangan: Record<string, string>; persen: number | null }[];
+};
+
 export type ResponsPantauan = {
   tanggal: string;
   guru: { total: number; sudahAbsen: number; hadir: number; luarRadius: number };
-  belumAbsen: { id: string; nama: string; berjadwal: boolean }[];
+  belumAbsen: { id: string; nama: string; berjadwal: boolean; mulaiMengajar?: string | null; sudahMulai?: boolean }[];
   jadwal: { total: number; terisi: number; belumDiperiksa: number };
   belumJurnal: (JadwalUmum & { lewat: boolean })[];
+  /** Papan kelas x jam; belum ada pada server lama */
+  papan?: JadwalPapan[];
+  jamKe?: number[];
+  jamKini?: number | null;
+  luarArea?: { id: string; nama: string; keterangan: string | null }[];
   siswa: { persenHadir: number | null; persenPekanLalu?: number | null };
   perKelas: { id: string; nama: string; jumlahSiswa: number; jadwal: number; terisi: number; rekap: Rekap; tidakHadir: { nama: string; status: string[] }[] }[];
 };
 
 export type ItemJurnal = {
-  id: string; jamMulai: number; jamSelesai: number; kelas: string; mapel: string; guru: string; menggantikan: string | null;
+  id: string; jamMulai: number; jamSelesai: number; kelas: string; mapel: string; guru: string; menggantikan: string | null; mapelSemula?: string | null;
   materi: string; kd: string | null; catatan: string | null; rekap: Rekap;
   tidakHadir: { nama: string; status: StatusSiswa; keterangan: string | null }[];
   diperiksa: boolean; diperiksaOleh: string | null; catatanKepala: string | null;
 };
 
 export type ItemKehadiranGuru = {
-  id: string; nama: string; jadwal: number; jurnal: number;
+  id: string; nama: string; jadwal: number; jurnal: number; mulaiMengajar?: string | null; sudahMulai?: boolean;
   absen: { id: string; status: StatusGuru; waktuMasuk: string; jarakMeter: number | null; dalamRadius: boolean | null;
     keterangan: string | null; adaFoto: boolean; lat: number | null; lng: number | null } | null;
 };

@@ -12,7 +12,7 @@ export const W = {
   utama: "#0F5C45", utamaTua: "#0F5C45", utamaTerang: "#1E7A5E", utamaMuda: "#DDF1E7", utamaLatar: "#E6F3ED",
   teks: "#12211C", redup: "#52635D", garis: "#D6DFDB", latar: "#F2F5F3", putih: "#FFFFFF",
   merah: "#B42318", merahMuda: "#FDE7E4", kuning: "#8A5300", kuningMuda: "#FFF1D2",
-  biru: "#2F55C9", biruMuda: "#E5EDFF", hadir: "#11714F", emas: "#F2B544", izinMuda: "#FFF4D6",
+  biru: "#2349B8", biruMuda: "#E3EBFF", ungu: "#6236B5", unguMuda: "#EEE6FF", hadir: "#11714F", emas: "#F2B544", izinMuda: "#FFF4D6",
 };
 
 const keluarga = { 400: "Jakarta400", 500: "Jakarta500", 600: "Jakarta600", 700: "Jakarta700", 800: "Jakarta800" };
@@ -38,7 +38,7 @@ export function Layar({ children, segarkan, memuat, scrollRef }: PropsWithChildr
 }
 
 /** Satu permukaan gulir untuk formulir dan baris yang dirender sesuai kebutuhan. */
-export function Daftar<T extends { id: string }>({ children, contentContainerStyle, ...props }: PropsWithChildren<FlatListProps<T>>) {
+export function Daftar<T extends { id: string }>({ children, contentContainerStyle, ...props }: PropsWithChildren<Omit<FlatListProps<T>, "ListHeaderComponent">>) {
   const { bottom } = useSafeAreaInsets();
   const [grup] = useSegments();
   return <FlatList {...props} keyExtractor={item => item.id} keyboardShouldPersistTaps="handled"
@@ -55,7 +55,7 @@ export function Judul({ children, kecil }: PropsWithChildren<{ kecil?: boolean }
   return <Text accessibilityRole="header" maxFontSizeMultiplier={1.2} style={[kecil ? s.judulKecil : s.judul, huruf(700)]}>{children}</Text>;
 }
 
-export function T({ children, redup, tebal, berat, style, ukuran, ringkas, ...baris }: PropsWithChildren<Pick<ComponentProps<typeof Text>, "numberOfLines" | "ellipsizeMode"> & { ringkas?: boolean; redup?: boolean; tebal?: boolean; berat?: keyof typeof keluarga; ukuran?: number; style?: StyleProp<TextStyle> }>) {
+export function T({ children, redup, tebal, berat, style, ukuran, ringkas, ...baris }: PropsWithChildren<Pick<ComponentProps<typeof Text>, "numberOfLines" | "ellipsizeMode" | "accessibilityRole"> & { ringkas?: boolean; redup?: boolean; tebal?: boolean; berat?: keyof typeof keluarga; ukuran?: number; style?: StyleProp<TextStyle> }>) {
   return (
     <Text numberOfLines={ringkas ? 1 : undefined} adjustsFontSizeToFit={ringkas} minimumFontScale={0.8} {...baris} maxFontSizeMultiplier={ringkas || tebal || (ukuran && ukuran <= 13) ? 1.2 : 1.3} style={[{ flexShrink: 1, color: redup ? W.redup : W.teks, fontSize: ukuran ?? 14, ...huruf(berat ?? (tebal ? (ukuran && ukuran >= 16 ? 700 : 600) : 400)) }, style]}>
       {children}
@@ -90,15 +90,6 @@ export function Masukan({ label, sembunyikanLabel, style, ...props }: TextInputP
   );
 }
 
-type JenisLencana = "hijau" | "kuning" | "merah" | "abu" | "biru";
-const WARNA_LENCANA: Record<JenisLencana, string> = {
-  hijau: W.utama, kuning: W.kuning, merah: W.merah, abu: W.redup, biru: W.biru,
-};
-
-export function Lencana({ teks, jenis = "abu" }: { teks: string; jenis?: JenisLencana }) {
-  return <T tebal ukuran={12} style={{ color: WARNA_LENCANA[jenis], maxWidth: "48%" }}>{teks}</T>;
-}
-
 export type JenisPesan = "ok" | "galat" | "antre" | "info";
 export function Pesan({ jenis, teks }: { jenis: JenisPesan; teks: string }) {
   const [bg, fg] = jenis === "ok" ? [W.utamaLatar, W.utamaTua] : jenis === "galat" ? [W.merahMuda, W.merah] : jenis === "antre" ? [W.kuningMuda, W.kuning] : [W.biruMuda, W.biru];
@@ -128,8 +119,8 @@ export function NavTanggal({ tanggal, teks, maks, onUbah, info, infoWarna, style
       <Pressable accessibilityRole="button" accessibilityLabel="Hari sebelumnya" onPress={() => geser(-1)} style={s.panah}><Ionicons name="chevron-back" size={20} color={W.utama} /></Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={teks + (info ? ", " + info : "") + (tanggal !== maks ? ", ketuk untuk kembali ke hari ini" : "")} onPress={() => onUbah(maks)} style={{ minHeight: 44, justifyContent: "center", flex: 1, alignItems: "center" }}>
         <T ringkas tebal>{teks.replace(/ \d{4}$/, "")}</T>
-        {!!info && <T ringkas tebal ukuran={12} style={{ color: infoWarna ?? W.redup }}>{info}</T>}
-        {!info && tanggal !== maks && <T ringkas redup ukuran={12}>Ketuk untuk kembali ke hari ini</T>}
+        {!!info && <T ringkas tebal ukuran={13} style={{ color: infoWarna ?? W.redup }}>{info}</T>}
+        {!info && tanggal !== maks && <T ringkas redup ukuran={13}>Ketuk untuk kembali ke hari ini</T>}
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Hari berikutnya" disabled={tanggal >= maks} onPress={() => geser(1)} style={s.panah}>
         <Ionicons name="chevron-forward" size={20} color={tanggal >= maks ? "#A9BDB5" : W.utama} />
@@ -141,7 +132,7 @@ export function NavTanggal({ tanggal, teks, maks, onUbah, info, infoWarna, style
 const s = StyleSheet.create({
   kartu: { backgroundColor: W.putih, borderRadius: 18, elevation: 2, shadowColor: "#0C3C2D", padding: 14, gap: 8 },
   judul: { fontSize: 20, color: W.teks },
-  judulKecil: { flexShrink: 1, fontSize: 16, color: W.teks },
+  judulKecil: { flexShrink: 1, fontSize: 17, color: W.teks },
   tombol: { minHeight: 48, minWidth: 48, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", borderRadius: 12, paddingVertical: 8, paddingHorizontal: 16 },
   tombolUtama: { backgroundColor: W.utama },
   tombolGaris: { backgroundColor: W.putih, borderWidth: 1, borderColor: W.garis },
