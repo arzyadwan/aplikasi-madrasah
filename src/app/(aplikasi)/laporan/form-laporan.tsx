@@ -2,7 +2,8 @@
 
 import { TautanTombol, Tombol } from "@/components/ui";
 import { Ikon } from "@/components/ikon";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { LembarPratinjau } from "@/lib/pratinjau-excel";
 
 type Preset = { label: string; dari: string; sampai: string };
 type Kelas = { id: string; nama: string; siswa: number };
@@ -10,24 +11,9 @@ type Jenis = "siswa" | "guru" | "jurnal";
 
 const JENIS: { nilai: Jenis; label: string; ket: string }[] = [
   { nilai: "siswa", label: "Rekap kehadiran siswa", ket: "Jumlah hadir, sakit, izin, alpa per siswa beserta rekap harian." },
-  { nilai: "guru", label: "Rekap kehadiran guru", ket: "Hadir, izin, sakit, dinas, tidak absen, luar area, dan rasio jurnal." },
+  { nilai: "guru", label: "Rekap kehadiran pegawai", ket: "Kepala, guru, dan operator: hadir, izin, sakit, dinas, cuti, tidak absen, dan jurnal. Untuk honor, buka menu Honor & jam mengajar." },
   { nilai: "jurnal", label: "Jurnal mengajar", ket: "Daftar materi, KD, catatan kelas, kehadiran, dan status diperiksa." },
 ];
-
-// Sama dengan lembar dan kolom yang ditulis src/lib/laporan.ts
-const ISI: Record<Jenis, { lembar: string; kolom: string[] }[]> = {
-  siswa: [
-    { lembar: "Rekap", kolom: ["No", "NIS", "Nama siswa", "Hadir", "Sakit", "Izin", "Alpa", "Total jam", "% Hadir"] },
-    { lembar: "Harian", kolom: ["No", "Nama siswa", "Tgl 1", "Tgl 2", "…"] },
-  ],
-  guru: [
-    { lembar: "Rekap", kolom: ["No", "Nama", "Hadir", "Izin", "Sakit", "Dinas", "Tidak absen", "Di luar area", "Jurnal diisi", "Jadwal", "% Jurnal"] },
-    { lembar: "Harian", kolom: ["No", "Nama", "Tgl 1", "Tgl 2", "…"] },
-  ],
-  jurnal: [
-    { lembar: "Jurnal", kolom: ["Tanggal", "Jam", "Kelas", "Mata pelajaran", "Guru", "Materi", "KD / tujuan", "Catatan", "H", "S", "I", "A", "Diperiksa", "Catatan kepala"] },
-  ],
-};
 
 const fmt = (s: string) => new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${s}T00:00:00Z`));
 const hari = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000) + 1;
@@ -41,15 +27,71 @@ function Bagian({ judul, samping, children }: { judul: string; samping?: React.R
   );
 }
 
-export function FormLaporan({ kelas, preset, jumlahGuru, ringkasan }: {
-  kelas: Kelas[]; preset: Preset[]; jumlahGuru: number;
+const WARNA_KODE: Record<string, string> = { H: "text-emerald-700", S: "text-sky-700", I: "text-violet-700", A: "text-red-700 font-semibold", D: "text-amber-700", "-": "text-red-700 font-semibold" };
+type Hasil = { alamat: string; lembar?: LembarPratinjau[]; galat?: string };
+
+/** Baris pertama dari berkas yang akan diunduh, dibuat server dengan kode yang sama dengan unduhannya. */
+function Pratinjau({ alamat }: { alamat: string | null }) {
+  const [hasil, setHasil] = useState<Hasil | null>(null);
+  const [dipilih, setDipilih] = useState("");
+  useEffect(() => {
+    if (!alamat) return;
+    const batal = new AbortController();
+    const jeda = setTimeout(async () => {
+      try {
+        const r = await fetch(alamat, { signal: batal.signal });
+        const d = await r.json();
+        setHasil(r.ok ? { alamat, lembar: d.lembar } : { alamat, galat: d.pesan ?? "Pratinjau tidak bisa dibuat." });
+      } catch {
+        if (!batal.signal.aborted) setHasil({ alamat, galat: "Pratinjau gagal dimuat. Periksa koneksi; berkas tetap bisa dicoba diunduh." });
+      }
+    }, 250);
+    return () => { clearTimeout(jeda); batal.abort(); };
+  }, [alamat]);
+
+  const memuat = !!alamat && hasil?.alamat !== alamat;
+  const isi = hasil?.lembar?.find((l) => l.nama === dipilih) ?? hasil?.lembar?.[0];
+  const pesan = !alamat ? "Lengkapi kelas dan periode untuk melihat pratinjau." : hasil?.galat && !memuat ? hasil.galat : !isi ? "Menyiapkan pratinjau…" : !isi.baris.length ? "Belum ada data pada periode ini." : null;
+  return (
+    <section aria-busy={memuat} className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-slate-200 px-5 py-3.5">
+        <h2 className="text-sm font-semibold text-slate-900">Pratinjau</h2>
+        <p role="status" className="text-xs text-slate-500">{memuat ? "Memuat…" : isi && !pesan ? `${isi.baris.length} baris pertama dari ${isi.jumlah}` : ""}</p>
+      </div>
+      {pesan ? <p className="px-5 py-14 text-center text-[13px] text-slate-500">{pesan}</p> : isi && (
+        <div className={`overflow-x-auto transition-opacity ${memuat ? "opacity-50" : ""}`}>
+          <table className="w-full border-collapse text-xs">
+            <thead><tr className="bg-utama-700 text-white">
+              {isi.kolom.map((k, i) => <th key={i} className={`border-r border-white/20 px-2.5 py-2 font-semibold whitespace-nowrap last:border-0 ${k.kiri ? "text-left" : "text-center"}`}>{k.judul}</th>)}
+            </tr></thead>
+            <tbody>{isi.baris.map((b, i) => (
+              <tr key={i} className="border-b border-slate-100 last:border-0">
+                {b.map((v, j) => <td key={j} title={v.length > 28 ? v : undefined} className={`max-w-60 truncate border-r border-slate-100 px-2.5 py-2 tabular-nums last:border-0 ${isi.kolom[j].kiri ? "text-left" : "text-center"} ${WARNA_KODE[v] ?? "text-slate-700"}`}>{v}</td>)}
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+      {!pesan && (hasil?.lembar?.length ?? 0) > 1 && (
+        <div role="group" aria-label="Lembar" className="flex gap-1 overflow-x-auto border-t border-slate-200 bg-slate-50 px-3 py-2">
+          {hasil!.lembar!.map((l) => (
+            <button key={l.nama} type="button" onClick={() => setDipilih(l.nama)} aria-pressed={l === isi}
+              className={`min-h-8 shrink-0 rounded-md px-3 text-xs font-medium ${l === isi ? "border border-slate-200 bg-white text-utama-700" : "text-slate-500 hover:text-slate-800"}`}>{l.nama}</button>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function FormLaporan({ kelas, preset, jumlahPegawai, ringkasan }: {
+  kelas: Kelas[]; preset: Preset[]; jumlahPegawai: number;
   ringkasan: { jurnalBulanIni: number; belumDiperiksa: number };
 }) {
   const [jenis, setJenis] = useState<Jenis>("siswa");
   const [dari, setDari] = useState(preset[2].dari);
   const [sampai, setSampai] = useState(preset[2].sampai);
   const [kelasId, setKelasId] = useState(kelas[0]?.id ?? "");
-  const [lembar, setLembar] = useState(0);
 
   const q = new URLSearchParams({ jenis, dari, sampai });
   if (jenis === "siswa" || (jenis === "jurnal" && kelasId)) q.set("kelas", kelasId);
@@ -58,9 +100,8 @@ export function FormLaporan({ kelas, preset, jumlahGuru, ringkasan }: {
   const k = kelas.find((x) => x.id === kelasId);
   const totalSiswa = kelas.reduce((n, x) => n + x.siswa, 0);
   const namaBerkas = jenis === "siswa" ? `rekap-siswa-${(k?.nama ?? "kelas").replace(/\s+/g, "")}-${dari}_${sampai}.xlsx`
-    : jenis === "guru" ? `rekap-guru-${dari}_${sampai}.xlsx` : `jurnal-${dari}_${sampai}.xlsx`;
-  const isi = ISI[jenis][Math.min(lembar, ISI[jenis].length - 1)];
-  const keterangan = { siswa: `${kelas.length} kelas · ${totalSiswa} siswa`, guru: `${jumlahGuru} guru`, jurnal: `${ringkasan.jurnalBulanIni} entri bulan ini` };
+    : jenis === "guru" ? `kehadiran-pegawai-${dari}_${sampai}.xlsx` : `jurnal-${dari}_${sampai}.xlsx`;
+  const keterangan = { siswa: `${kelas.length} kelas, ${totalSiswa} siswa`, guru: `${jumlahPegawai} pegawai`, jurnal: `${ringkasan.jurnalBulanIni} entri bulan ini` };
 
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
@@ -70,7 +111,7 @@ export function FormLaporan({ kelas, preset, jumlahGuru, ringkasan }: {
             {JENIS.map((j) => {
               const aktif = jenis === j.nilai;
               return (
-                <button key={j.nilai} type="button" role="radio" aria-checked={aktif} onClick={() => { setJenis(j.nilai); setLembar(0); }}
+                <button key={j.nilai} type="button" role="radio" aria-checked={aktif} onClick={() => { setJenis(j.nilai); }}
                   className={`flex gap-3 rounded-xl border p-3.5 text-left transition-colors ${aktif ? "border-utama-700 bg-utama-50/60 ring-1 ring-utama-700" : "border-slate-200 hover:border-slate-300"}`}>
                   <span className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border ${aktif ? "border-utama-700" : "border-slate-300"}`}>{aktif && <span className="size-2 rounded-full bg-utama-700" />}</span>
                   <span className="min-w-0 flex-1">
@@ -97,7 +138,7 @@ export function FormLaporan({ kelas, preset, jumlahGuru, ringkasan }: {
           </div>
           <p className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
             <Ikon nama="jadwal" className="size-4 text-slate-400" />
-            {dari && sampai && dari <= sampai ? `${hari(dari, sampai)} hari · ${fmt(dari)} – ${fmt(sampai)}` : "Tanggal awal harus sebelum tanggal akhir."}
+            {dari && sampai && dari <= sampai ? `${hari(dari, sampai)} hari, ${fmt(dari)} sampai ${fmt(sampai)}` : "Tanggal awal harus sebelum tanggal akhir."}
           </p>
         </Bagian>
 
@@ -106,7 +147,7 @@ export function FormLaporan({ kelas, preset, jumlahGuru, ringkasan }: {
             <label className="text-xs font-medium text-slate-600" htmlFor="kelas">Kelas</label>
             <select id="kelas" className="masukan" value={kelasId} onChange={(e) => setKelasId(e.target.value)}>
               {jenis === "jurnal" && <option value="">Semua kelas</option>}
-              {kelas.map((x) => <option key={x.id} value={x.id}>{x.nama} · {x.siswa} siswa</option>)}
+              {kelas.map((x) => <option key={x.id} value={x.id}>{x.nama} ({x.siswa} siswa)</option>)}
             </select>
           </Bagian>
         )}
@@ -129,53 +170,7 @@ export function FormLaporan({ kelas, preset, jumlahGuru, ringkasan }: {
             <b>Data bulan ini belum final.</b> Masih ada {ringkasan.belumDiperiksa} jurnal menunggu pemeriksaan kepala madrasah.
           </p>
         )}
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {([
-            ["Kelas", kelas.length, "kelas"], ["Siswa aktif", totalSiswa, "siswa"],
-            ["Guru aktif", jumlahGuru, "guru"], ["Jurnal bulan ini", ringkasan.jurnalBulanIni, "entri"],
-          ] as const).map(([l, n, s]) => (
-            <div key={l} className="rounded-xl border border-slate-200 bg-white px-4 py-3">
-              <dt className="text-xs text-slate-500">{l}</dt>
-              <dd className="mt-1 font-display text-xl font-bold text-slate-900 tabular-nums">{n} <span className="text-xs font-normal text-slate-400">{s}</span></dd>
-            </div>
-          ))}
-        </dl>
-
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <div className="border-b border-slate-100 px-5 py-3.5">
-            <h2 className="text-sm font-semibold text-slate-900">Isi berkas</h2>
-            <p className="text-xs text-slate-500">Lembar dan kolom yang akan ada di berkas Excel.</p>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="bg-slate-50">
-                  <th className="w-10 border-r border-b border-slate-200 px-2 py-2" />
-                  {isi.kolom.map((c, i) => <th key={c} className="border-r border-b border-slate-200 px-2.5 py-2 text-center font-normal text-slate-400">{String.fromCharCode(65 + i)}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td className="border-r border-b border-slate-200 bg-slate-50 px-2 py-2 text-center text-slate-400">1</td>
-                  {isi.kolom.map((c) => <td key={c} className="border-r border-b border-slate-200 px-2.5 py-2 font-semibold whitespace-nowrap text-slate-800">{c}</td>)}
-                </tr>
-                {[2, 3].map((r) => (
-                  <tr key={r}>
-                    <td className="border-r border-b border-slate-100 bg-slate-50 px-2 py-2 text-center text-slate-400">{r}</td>
-                    {isi.kolom.map((c) => <td key={c} className="border-r border-b border-slate-100 px-2.5 py-2"><span className="block h-2 rounded bg-slate-100" /></td>)}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="flex items-center gap-1 border-t border-slate-200 bg-slate-50 px-3 py-2">
-            {ISI[jenis].map((s, i) => (
-              <button key={s.lembar} type="button" onClick={() => setLembar(i)} aria-pressed={i === lembar}
-                className={`rounded-md px-3 py-1 text-xs font-medium ${i === lembar ? "border border-slate-200 bg-white text-utama-700" : "text-slate-500 hover:text-slate-800"}`}>{s.lembar}</button>
-            ))}
-            <span className="ml-auto text-[11.5px] text-slate-400">{isi.kolom.length} kolom</span>
-          </div>
-        </section>
+        <Pratinjau alamat={sah ? `/api/laporan?${q.toString()}&pratinjau=1` : null} />
       </div>
     </div>
   );

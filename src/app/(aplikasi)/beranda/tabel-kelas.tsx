@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { BarProgres, ChipFilter, DeretChip, KosongTenang, Lencana, Panel, Tabel, TeksNada } from "@/components/ui";
 import { LABEL_STATUS_SISWA, type StatusSiswa } from "@/lib/tipe";
 import { type KelasPantauan, nadaStatus, persen, statusSiswa, totalKelas } from "./rekap-kelas";
@@ -43,15 +43,13 @@ function Catatan({ kelas }: { kelas: KelasPantauan }) {
   })}</ul>;
 }
 
-export function TabelKelas({ kelas }: { kelas: KelasPantauan[] }) {
+export function TabelKelas({ kelas, pilihan }: { kelas: KelasPantauan[]; pilihan?: ReactNode }) {
   const [aktif, pilih] = useState("Semua");
   const terlihat = kelas.filter((filterKelas.find((f) => f.label === aktif) ?? filterKelas[0]).cocok);
   const total = totalKelas(terlihat);
-  return <Panel judul="Kehadiran siswa per kelas" keterangan="Dihitung per jam pelajaran yang sudah diabsen." tanpaPadding>
-    <div className="px-4 py-3">
-      <DeretChip>{filterKelas.map((f) => <ChipFilter key={f.label} aktif={f.label === aktif}
-        jumlah={kelas.filter(f.cocok).length} onClick={() => pilih(f.label)}>{f.label}</ChipFilter>)}</DeretChip>
-    </div>
+  return <Panel judul={pilihan ?? "Kehadiran siswa per kelas"} tanpaPadding
+    aksi={<DeretChip label="Filter kelas">{filterKelas.map((f) => <ChipFilter key={f.label} aktif={f.label === aktif}
+        jumlah={kelas.filter(f.cocok).length} onClick={() => pilih(f.label)}>{f.label}</ChipFilter>)}</DeretChip>}>
     <div className="divide-y divide-slate-100 md:hidden">
       {terlihat.map((k) => (
         <article key={k.id} className="min-w-0 space-y-3 p-4">
@@ -113,7 +111,7 @@ export function TabelKelas({ kelas }: { kelas: KelasPantauan[] }) {
       <tfoot className="border-t border-slate-200 bg-slate-50 font-semibold"><tr>
         <td>Total<span className="block text-xs font-normal text-slate-500">{total.siswa} siswa</span></td>
         <td><Kehadiran rekap={total} /></td><td>{total.terisi}/{total.jadwal}</td><AngkaStatus rekap={total} />
-        <td>{total.tidakHadir} siswa tercatat tidak hadir</td>
+        <td>{total.tidakHadir} siswa tercatat tidak hadir<span className="block text-xs font-normal text-slate-500">H, S, I, A dihitung per jam pelajaran</span></td>
       </tr></tfoot>
       </Tabel>
     </div>

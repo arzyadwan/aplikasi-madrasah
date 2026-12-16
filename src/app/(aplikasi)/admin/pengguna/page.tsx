@@ -1,143 +1,194 @@
-import {
-  KepalaHalaman, DeretKartuAngka, KartuAngka, DeretChip, ChipFilter, PanelDaftar, KotakCari, PanelGeser, Tabel, Lencana, KosongTenang, NamaAvatar, TautanTombol,
-} from "@/components/ui";
 import type { Metadata } from "next";
-import { wajibLogin } from "@/lib/auth";
-import { db } from "@/lib/db";
+import Link from "next/link";
 import { FormAksi } from "@/components/form-aksi";
-import { resetSandi, simpanPengguna, ubahAktif } from "./aksi";
+import {
+  ChipFilter, DeretChip, KepalaHalaman, KosongTenang, KotakCari, Lencana, NamaAvatar, PanelDaftar, PanelGeser, Tabel, TautanTombol,
+} from "@/components/ui";
+import { wajibLogin } from "@/lib/auth";
+import { DARI_PERAN, gabungPegawai, type BarisPegawai } from "@/lib/daftar-pegawai";
+import { db } from "@/lib/db";
+import { KELOMPOK, LABEL_KELOMPOK } from "@/lib/rekap-pegawai";
+import { imporPegawai } from "../../laporan/pegawai/aksi";
+import { pisahkanAkun, resetSandi, simpanOrang, ubahAktif } from "./aksi";
+import { IsianAkun } from "./isian-akun";
 
-export const metadata: Metadata = { title: "Guru & Pengguna" };
+export const metadata: Metadata = { title: "Pegawai" };
 
 const LABEL = { GURU: "Guru", KEPALA: "Kepala madrasah", ADMIN: "Operator / TU" } as const;
 const NADA_PERAN = { GURU: "netral", KEPALA: "hijau", ADMIN: "kuning" } as const;
 
-export default async function HalamanPengguna({ searchParams }: PageProps<"/admin/pengguna">) {
+function PilihKelompok({ nilai = "GURU" }: { nilai?: string }) {
+  return <select name="kelompok" className="masukan" defaultValue={nilai}>{KELOMPOK.map((k) => <option key={k} value={k}>{LABEL_KELOMPOK[k]}</option>)}</select>;
+}
+
+function FormTempel() {
+  return (
+    <FormAksi aksi={imporPegawai} className="grid gap-4" gayaTombol="justify-self-start" tombol="Tambahkan pegawai" kosongkan>
+      <p className="text-[13px] text-slate-600">Di Excel, blok kolom Nama, Jabatan, dan Tugas tambahan beserta baris judul kelompoknya, salin, lalu tempel di sini. Nama yang sudah ada dilewati.</p>
+      <label>Daftar pegawai *<textarea name="teks" className="masukan min-h-56 text-xs" required /></label>
+      <label>Kelompok untuk baris sebelum judul kelompok pertama<PilihKelompok /></label>
+    </FormAksi>
+  );
+}
+
+function FormOrang({ orang, akunBebas }: { orang?: BarisPegawai; akunBebas: { id: string; nama: string }[] }) {
+  const { pegawai: p, akun: a } = orang ?? {};
+  const bawaan = a ? DARI_PERAN[a.peran] : null;
+  return (
+    <FormAksi aksi={simpanOrang} kosongkan={!orang} className="grid gap-4" gayaTombol="justify-self-start" tombol={orang ? "Simpan perubahan" : "Tambah pegawai"}>
+      {orang && <input type="hidden" name="id" value={orang.kunci} />}
+      <label>Nama lengkap dan gelar *<input name="nama" className="masukan" defaultValue={orang?.nama} required maxLength={120} /></label>
+      <div className="grid grid-cols-2 gap-4">
+        <label>Kelompok<PilihKelompok nilai={p?.kelompok ?? bawaan?.kelompok} /></label>
+        <label>Urutan di daftar<input name="urutan" type="number" min="0" max="999" className="masukan" defaultValue={p?.urutan} placeholder="Paling akhir" /></label>
+      </div>
+      <label>Jabatan<input name="jabatan" className="masukan" maxLength={120} defaultValue={(p ? p.jabatan : bawaan?.jabatan) ?? ""} placeholder="Contoh: Bahasa Inggris" /></label>
+      <label>Tugas tambahan<input name="tugasTambahan" className="masukan" maxLength={160} defaultValue={p?.tugasTambahan ?? ""} placeholder="Contoh: Wakamad Sarpras" /></label>
+      {p && <label className="flex items-center gap-2"><input type="checkbox" name="aktif" defaultChecked={p.aktif} className="size-4 accent-utama-700" /> Masih bekerja (tampil di rekap honor)</label>}
+      <h3 className="mt-2 border-t border-slate-200 pt-5 text-sm font-semibold text-slate-900">Akun aplikasi</h3>
+      <IsianAkun akun={a ?? undefined} akunBebas={p ? akunBebas : []} awal={orang ? "tanpa" : "baru"} />
+    </FormAksi>
+  );
+}
+
+function AksiAkun({ orang }: { orang: BarisPegawai }) {
+  const a = orang.akun;
+  return a && <>
+    <FormAksi aksi={resetSandi} tombol="Reset sandi" varianTombol="garis" kecil konfirmasi={`Buat kata sandi baru untuk ${orang.nama}?`} className="flex flex-col items-start gap-1 md:items-end">
+      <input type="hidden" name="id" value={a.id} />
+    </FormAksi>
+    <FormAksi aksi={ubahAktif} tombol={a.aktif ? "Nonaktifkan" : "Aktifkan"} varianTombol={a.aktif ? "bahaya" : "garis"} kecil
+      konfirmasi={a.aktif ? `Nonaktifkan akun ${orang.nama}? Ia tidak bisa login lagi.` : undefined} className="flex flex-col items-start gap-1 md:items-end">
+      <input type="hidden" name="id" value={a.id} />
+    </FormAksi>
+  </>;
+}
+
+function Jabatan({ orang: { pegawai: p } }: { orang: BarisPegawai }) {
+  if (!p) return <span className="text-xs text-slate-400">Belum masuk rekap</span>;
+  return <span className="block text-[12.5px] text-slate-600">{LABEL_KELOMPOK[p.kelompok as keyof typeof LABEL_KELOMPOK]}
+    {(p.jabatan || p.tugasTambahan) && <span className="block text-xs text-slate-500">{[p.jabatan, p.tugasTambahan].filter(Boolean).join(", ")}</span>}
+  </span>;
+}
+
+function Akun({ orang: { akun: a } }: { orang: BarisPegawai }) {
+  if (!a) return <span className="text-xs text-slate-400">Tanpa akun</span>;
+  return <span className="flex flex-wrap items-center gap-1.5">
+    <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs text-slate-700">{a.username}</span>
+    <Lencana kecil nada={NADA_PERAN[a.peran]}>{LABEL[a.peran]}</Lencana>
+  </span>;
+}
+
+function Tugas({ orang: { akun: a } }: { orang: BarisPegawai }) {
+  const jadwal = a?._count?.jadwal ?? 0, wali = a?.kelasWali ?? [];
+  if (!jadwal && !wali.length) return <span className="text-slate-300">–</span>;
+  return <span className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-slate-600">
+    {wali.map((k) => <Lencana key={k.nama} kecil nada="hijau">Wali {k.nama}</Lencana>)}
+    {jadwal > 0 && `${jadwal} jadwal`}
+  </span>;
+}
+
+const bekerja = (x: BarisPegawai) => x.pegawai?.aktif !== false && x.akun?.aktif !== false;
+function Status({ orang: x }: { orang: BarisPegawai }) {
+  const teks = x.pegawai?.aktif === false ? "Tidak bekerja lagi" : x.akun?.aktif === false ? "Akun nonaktif" : "Aktif";
+  return <span className={`inline-flex shrink-0 items-center gap-1.5 text-[12.5px] font-medium ${bekerja(x) ? "text-emerald-700" : "text-slate-500"}`}>
+    <span className={`size-1.5 rounded-full ${bekerja(x) ? "bg-emerald-600" : "bg-slate-400"}`} />{teks}
+  </span>;
+}
+
+const kontak = ({ akun: a }: BarisPegawai) => a && [a.nip ? `NIP ${a.nip}` : "NIP belum diisi", a.noHp].filter(Boolean).join(", ");
+
+export default async function HalamanPegawai({ searchParams }: PageProps<"/admin/pengguna">) {
   await wajibLogin(["ADMIN"]);
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
-  const daftar = await db.pengguna.findMany({
-    orderBy: [{ aktif: "desc" }, { nama: "asc" }],
-    include: { kelasWali: { select: { nama: true } }, _count: { select: { jadwal: true } } },
-  });
-  const edit = typeof sp.edit === "string" ? daftar.find((d) => d.id === sp.edit) : undefined;
+  const [akun, pegawai] = await Promise.all([
+    db.pengguna.findMany({
+      select: { id: true, nama: true, username: true, peran: true, nip: true, noHp: true, aktif: true, kelasWali: { select: { nama: true } }, _count: { select: { jadwal: true } } },
+    }),
+    db.pegawai.findMany(),
+  ]);
+  const daftar = gabungPegawai(akun, pegawai);
+  const edit = typeof sp.edit === "string" ? daftar.find((x) => x.kunci === sp.edit || x.pegawai?.id === sp.edit) : undefined;
+  const akunBebas = daftar.flatMap((x) => x.akun && !x.pegawai ? [{ id: x.akun.id, nama: x.akun.nama }] : []);
 
-  const cocok = (d: (typeof daftar)[number]) => !q || [d.nama, d.username, d.nip ?? "", d.noHp ?? "", ...d.kelasWali.map((k) => k.nama)].some((x) => x.toLowerCase().includes(q));
-  const semua = daftar.filter(cocok);
-  const guru = daftar.filter((d) => d.peran === "GURU");
-  const aktif = daftar.filter((d) => d.aktif).length;
-  const wali = daftar.filter((d) => d.kelasWali.length > 0);
+  const semua = daftar.filter((x) => !q || [x.nama, x.akun?.username, x.akun?.nip, x.akun?.noHp, x.pegawai?.jabatan, x.pegawai?.tugasTambahan, ...(x.akun?.kelasWali ?? []).map((k) => k.nama)]
+    .some((v) => v?.toLowerCase().includes(q)));
   const kelompok = [
     { id: "", label: "Semua", baris: semua },
-    { id: "guru", label: "Guru", baris: semua.filter((d) => d.peran === "GURU") },
-    { id: "wali", label: "Wali kelas", baris: semua.filter((d) => d.kelasWali.length > 0) },
-    { id: "pimpinan-tu", label: "Pimpinan & TU", baris: semua.filter((d) => d.peran !== "GURU") },
-    { id: "nonaktif", label: "Nonaktif", baris: semua.filter((d) => !d.aktif) },
+    { id: "guru", label: "Guru", baris: semua.filter((x) => x.akun?.peran === "GURU" || x.pegawai?.kelompok === "GURU") },
+    { id: "wali", label: "Wali kelas", baris: semua.filter((x) => x.akun?.kelasWali?.length) },
+    { id: "tanpa-akun", label: "Tanpa akun", baris: semua.filter((x) => !x.akun) },
+    { id: "belum-rekap", label: "Belum masuk rekap honor", baris: semua.filter((x) => !x.pegawai) },
+    { id: "nonaktif", label: "Nonaktif", baris: semua.filter((x) => !bekerja(x)) },
   ];
   const pilihan = kelompok.find((g) => g.id === sp.filter) ?? kelompok[0];
   const alamat = (tambahan: Record<string, string>) => `/admin/pengguna?${new URLSearchParams({ ...(pilihan.id && { filter: pilihan.id }), ...(q && { q }), ...tambahan })}`;
 
-  const formPengguna = (p: typeof edit) => (
-    <FormAksi key={p?.id ?? "baru"} aksi={simpanPengguna} kosongkan={!p} tombol={p ? "Simpan perubahan" : "Tambah pengguna"} gayaTombol="justify-self-start" className="grid gap-4">
-      {p && <input type="hidden" name="id" value={p.id} />}
-      <label>Nama lengkap *<input name="nama" className="masukan" defaultValue={p?.nama} required /></label>
-      <label>Nama pengguna (untuk login) *<input name="username" className="masukan font-mono" defaultValue={p?.username} required autoCapitalize="none" placeholder="contoh: siti.aisyah" /></label>
-      <label>Peran
-        <select name="peran" className="masukan" defaultValue={p?.peran ?? "GURU"}>
-          <option value="GURU">Guru</option><option value="KEPALA">Kepala madrasah</option><option value="ADMIN">Operator / TU</option>
-        </select>
-      </label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label>NIP / NUPTK<input name="nip" className="masukan" defaultValue={p?.nip ?? ""} /></label>
-        <label>No. HP<input name="noHp" className="masukan" defaultValue={p?.noHp ?? ""} inputMode="tel" /></label>
-      </div>
-      {!p && <label>Kata sandi awal<input name="sandi" className="masukan" placeholder="Kosongkan agar dibuat otomatis" /></label>}
-    </FormAksi>
-  );
-
   return (
     <div className="min-w-0 space-y-5">
-      <KepalaHalaman jejak={[{ label: "Data madrasah" }, { label: "Guru & pengguna" }]} judul="Guru & pengguna"
-        keterangan="Kelola akun login guru, kepala madrasah, dan operator/TU."
-        aksi={<PanelGeser tombol="Tambah pengguna" judul="Tambah pengguna" keterangan="Kata sandi awal ditampilkan sekali setelah disimpan.">{formPengguna(undefined)}</PanelGeser>} />
-      {edit && <PanelGeser terbuka tutupKe={alamat({})} judul={`Ubah ${edit.nama}`}>{formPengguna(edit)}</PanelGeser>}
+      <KepalaHalaman jejak={[{ label: "Data madrasah" }, { label: "Pegawai" }]} judul="Pegawai"
+        keterangan="Semua guru dan pegawai madrasah, dengan atau tanpa akun aplikasi."
+        aksi={<>
+          <PanelGeser tombol="Tempel dari Excel" ikon="unggah" varian="garis" judul="Tempel dari Excel"><FormTempel /></PanelGeser>
+          <PanelGeser tombol="Tambah pegawai" judul="Tambah pegawai" keterangan="Kata sandi awal ditampilkan sekali setelah disimpan."><FormOrang akunBebas={akunBebas} /></PanelGeser>
+        </>} />
 
-      <DeretKartuAngka>
-        <KartuAngka label="Total akun" nilai={daftar.length} ikon="pengguna" keterangan={`${aktif} aktif · ${daftar.length - aktif} nonaktif`} />
-        <KartuAngka label="Guru" nilai={guru.length} ikon="jurnal" keterangan={`${wali.length} wali kelas · ${guru.filter((g) => g._count.jadwal > 0).length} punya jadwal`} />
-        <KartuAngka label="Kepala madrasah" nilai={daftar.filter((d) => d.peran === "KEPALA").length} ikon="perisai" keterangan="Akses pemeriksaan jurnal" />
-        <KartuAngka label="Operator / TU" nilai={daftar.filter((d) => d.peran === "ADMIN").length} ikon="kunci" keterangan="Akses penuh administrasi" />
-      </DeretKartuAngka>
+      {edit && (
+        <PanelGeser key={`${edit.kunci}-${edit.pegawai?.penggunaId}`} terbuka tutupKe={alamat({})} judul={edit.nama} keterangan="Data pegawai dan akun aplikasi">
+          <FormOrang orang={edit} akunBebas={akunBebas} />
+          {edit.akun && edit.pegawai && (
+            <FormAksi aksi={pisahkanAkun} tombol="Pisahkan akun dari data pegawai" varianTombol="garis" kecil className="mt-7 grid justify-items-start gap-3 border-t border-slate-200 pt-5"
+              konfirmasi={`Pisahkan akun ${edit.akun.username} dari data pegawai ${edit.nama}?`}>
+              <input type="hidden" name="pegawaiId" value={edit.pegawai.id} />
+              <p className="text-[12.5px] text-slate-500">Pakai bila akun ini terhubung ke orang yang salah. Keduanya tetap ada dan bisa dihubungkan lagi.</p>
+            </FormAksi>
+          )}
+        </PanelGeser>
+      )}
 
       <PanelDaftar
         alat={<>
-          <DeretChip label="Filter pengguna">
-            {kelompok.map((g) => <ChipFilter key={g.id} href={`/admin/pengguna?${new URLSearchParams({ ...(g.id && { filter: g.id }), ...(q && { q }) })}`} aktif={pilihan.id === g.id} jumlah={g.baris.length}>{g.label}</ChipFilter>)}
+          <DeretChip label="Filter pegawai">
+            {kelompok.filter((g) => g.baris.length > 0 || !g.id || g.id === pilihan.id).map((g) => <ChipFilter key={g.id} href={`/admin/pengguna?${new URLSearchParams({ ...(g.id && { filter: g.id }), ...(q && { q }) })}`} aktif={pilihan.id === g.id} jumlah={g.baris.length}>{g.label}</ChipFilter>)}
           </DeretChip>
-          <KotakCari nilai={q} placeholder="Cari nama, login, NIP, HP, wali…" tetap={{ filter: pilihan.id }} />
+          <KotakCari nilai={q} placeholder="Cari nama, login, NIP, jabatan…" tetap={{ filter: pilihan.id }} />
         </>}
-        kaki={<span>Menampilkan {pilihan.baris.length} dari {daftar.length} pengguna</span>}>
+        kaki={<>
+          <span>Menampilkan {pilihan.baris.length} dari {daftar.length} pegawai</span>
+          {akunBebas.length > 0 && <Link href="/laporan/pegawai" className="font-semibold text-utama-700 hover:underline">Masukkan {akunBebas.length} orang ke rekap honor</Link>}
+        </>}>
         <div className="hidden md:block">
           <Tabel lengket>
-            <thead><tr><th>Pengguna</th><th>Login</th><th>Peran</th><th>Tugas &amp; jadwal</th><th>Status</th><th className="text-right">Aksi</th></tr></thead>
+            <thead><tr><th>Pegawai</th><th>Kelompok &amp; jabatan</th><th>Akun</th><th>Tugas &amp; jadwal</th><th>Status</th><th className="text-right">Aksi</th></tr></thead>
             <tbody>
-              {!pilihan.baris.length && <tr><td colSpan={6}><KosongTenang>Tidak ada pengguna pada filter ini.</KosongTenang></td></tr>}
-              {pilihan.baris.map((d) => (
-                <tr key={d.id} className={d.aktif ? "" : "opacity-60"}>
-                  <td><NamaAvatar nama={d.nama} keterangan={[d.nip ? `NIP ${d.nip}` : "NIP belum diisi", d.noHp].filter(Boolean).join(" · ")} /></td>
-                  <td><span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs text-slate-700">{d.username}</span></td>
-                  <td><Lencana nada={NADA_PERAN[d.peran]}>{LABEL[d.peran]}</Lencana></td>
-                  <td className="text-[12.5px] text-slate-600">
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      {d.kelasWali.map((k) => <Lencana key={k.nama} kecil nada="hijau">Wali {k.nama}</Lencana>)}
-                      {d._count.jadwal > 0 ? `${d._count.jadwal} jadwal` : !d.kelasWali.length && <span className="text-slate-300">—</span>}
-                    </span>
-                  </td>
-                  <td><span className={`inline-flex items-center gap-1.5 text-[12.5px] font-medium ${d.aktif ? "text-emerald-700" : "text-slate-400"}`}><span className={`size-1.5 rounded-full ${d.aktif ? "bg-emerald-600" : "bg-slate-300"}`} />{d.aktif ? "Aktif" : "Nonaktif"}</span></td>
-                  <td>
-                    <div className="flex flex-wrap justify-end gap-1.5">
-                      <TautanTombol kecil varian="garis" scroll={false} href={alamat({ edit: d.id })}>Ubah</TautanTombol>
-                      <FormAksi aksi={resetSandi} tombol="Reset sandi" varianTombol="garis" kecil konfirmasi={`Buat kata sandi baru untuk ${d.nama}?`} className="flex flex-col items-end gap-1">
-                        <input type="hidden" name="id" value={d.id} />
-                      </FormAksi>
-                      <FormAksi aksi={ubahAktif} tombol={d.aktif ? "Nonaktifkan" : "Aktifkan"} varianTombol={d.aktif ? "bahaya" : "garis"} kecil
-                        konfirmasi={d.aktif ? `Nonaktifkan ${d.nama}? Ia tidak bisa login lagi.` : undefined} className="flex flex-col items-end gap-1">
-                        <input type="hidden" name="id" value={d.id} />
-                      </FormAksi>
-                    </div>
-                  </td>
+              {!pilihan.baris.length && <tr><td colSpan={6}><KosongTenang>Tidak ada pegawai pada filter ini.</KosongTenang></td></tr>}
+              {pilihan.baris.map((x) => (
+                <tr key={x.kunci}>
+                  <td><NamaAvatar nama={x.nama} keterangan={kontak(x)} /></td>
+                  <td><Jabatan orang={x} /></td>
+                  <td><Akun orang={x} /></td>
+                  <td><Tugas orang={x} /></td>
+                  <td><Status orang={x} /></td>
+                  <td><div className="flex flex-wrap justify-end gap-1.5">
+                    <TautanTombol kecil varian="garis" scroll={false} href={alamat({ edit: x.kunci })}>Ubah</TautanTombol>
+                    <AksiAkun orang={x} />
+                  </div></td>
                 </tr>
               ))}
             </tbody>
           </Tabel>
         </div>
         <div className="divide-y divide-slate-100 md:hidden">
-          {!pilihan.baris.length && <KosongTenang>Tidak ada pengguna pada filter ini.</KosongTenang>}
-          {pilihan.baris.map((d) => (
-            <div key={d.id} className={`min-w-0 space-y-3 px-4 py-4 ${d.aktif ? "" : "opacity-60"}`}>
-              <div className="flex min-w-0 items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <NamaAvatar nama={d.nama} />
-                  <p className="mt-1 break-words text-xs text-slate-500">{[d.nip ? `NIP ${d.nip}` : "NIP belum diisi", d.noHp].filter(Boolean).join(" · ")}</p>
-                </div>
-                <span className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-medium ${d.aktif ? "text-emerald-700" : "text-slate-400"}`}><span className={`size-1.5 rounded-full ${d.aktif ? "bg-emerald-600" : "bg-slate-300"}`} />{d.aktif ? "Aktif" : "Nonaktif"}</span>
-              </div>
-              <div className="min-w-0 space-y-1 text-xs text-slate-500">
-                <p className="break-words"><span className="font-medium text-slate-700">Login:</span> {d.username} · <Lencana kecil nada={NADA_PERAN[d.peran]}>{LABEL[d.peran]}</Lencana></p>
-                <p className="flex min-w-0 flex-wrap items-center gap-1.5">
-                  {d.kelasWali.map((k) => <Lencana key={k.nama} kecil nada="hijau">Wali {k.nama}</Lencana>)}
-                  {d._count.jadwal > 0 ? `${d._count.jadwal} jadwal` : !d.kelasWali.length && <span className="text-slate-300">—</span>}
-                </p>
-              </div>
+          {!pilihan.baris.length && <KosongTenang>Tidak ada pegawai pada filter ini.</KosongTenang>}
+          {pilihan.baris.map((x) => (
+            <div key={x.kunci} className="min-w-0 space-y-3 px-4 py-4">
+              <div className="flex min-w-0 items-start justify-between gap-3"><NamaAvatar nama={x.nama} keterangan={kontak(x)} /><Status orang={x} /></div>
+              <Jabatan orang={x} />
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5"><Akun orang={x} /><Tugas orang={x} /></div>
               <div className="flex flex-wrap gap-2">
-                <TautanTombol kecil varian="garis" scroll={false} href={alamat({ edit: d.id })}>Ubah</TautanTombol>
-                <FormAksi aksi={resetSandi} tombol="Reset sandi" varianTombol="garis" kecil konfirmasi={`Buat kata sandi baru untuk ${d.nama}?`} className="flex flex-col items-start gap-1">
-                  <input type="hidden" name="id" value={d.id} />
-                </FormAksi>
-                <FormAksi aksi={ubahAktif} tombol={d.aktif ? "Nonaktifkan" : "Aktifkan"} varianTombol={d.aktif ? "bahaya" : "garis"} kecil
-                  konfirmasi={d.aktif ? `Nonaktifkan ${d.nama}? Ia tidak bisa login lagi.` : undefined} className="flex flex-col items-start gap-1">
-                  <input type="hidden" name="id" value={d.id} />
-                </FormAksi>
+                <TautanTombol kecil varian="garis" scroll={false} href={alamat({ edit: x.kunci })}>Ubah</TautanTombol>
+                <AksiAkun orang={x} />
               </div>
             </div>
           ))}

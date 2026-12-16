@@ -1,8 +1,8 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
-import { hitungStatus, semuaJadwalTanggal } from "./data-guru";
-import { dariDbDate, keDbDate, nomorHari, tambahHari } from "./waktu";
+import { hitungStatus, petaJam, semuaJadwalTanggal } from "./data-guru";
+import { dariDbDate, jamAcuan, keDbDate, nomorHari, tambahHari } from "./waktu";
 
 /** Riwayat jurnal seorang guru (30 hari) */
 export async function riwayatGuru(guruId: string, hariIni: string) {
@@ -46,14 +46,15 @@ export async function daftarJurnal(tanggal: string, filter: Prisma.PertemuanWher
     where: { tanggal: keDbDate(tanggal), ...filter },
     include: {
       kelas: { select: { nama: true } }, mapel: { select: { nama: true } }, guru: { select: { nama: true } },
-      jadwal: { select: { guru: { select: { nama: true } } } }, diperiksaOleh: { select: { nama: true } },
+      jadwal: { select: { mapelId: true, mapel: { select: { nama: true } }, guru: { select: { nama: true } } } }, diperiksaOleh: { select: { nama: true } },
       absensi: { select: { status: true, keterangan: true, siswa: { select: { nama: true } } } },
     },
-    orderBy: [{ jamMulai: "asc" }, { kelas: { nama: "asc" } }],
+    orderBy: [{ jamMulai: "asc" }, { kelas: { tingkat: "asc" } }, { kelas: { nama: "asc" } }],
   });
   return daftar.map((p) => ({
     id: p.id, jamMulai: p.jamMulai, jamSelesai: p.jamSelesai, kelas: p.kelas.nama, mapel: p.mapel.nama,
     guru: p.guru.nama, menggantikan: p.pengganti ? p.jadwal?.guru.nama ?? null : null,
+    mapelSemula: p.jadwal && p.jadwal.mapelId !== p.mapelId ? p.jadwal.mapel.nama : null,
     materi: p.materi, kd: p.kd, catatan: p.catatan, rekap: hitungStatus(p.absensi.map((a) => a.status)),
     tidakHadir: p.absensi.filter((a) => a.status !== "H").map((a) => ({ nama: a.siswa.nama, status: a.status, keterangan: a.keterangan })),
     diperiksa: !!p.diperiksaPada, diperiksaOleh: p.diperiksaOleh?.nama ?? null, catatanKepala: p.catatanKepala,
@@ -62,24 +63,29 @@ export async function daftarJurnal(tanggal: string, filter: Prisma.PertemuanWher
 
 /** Kehadiran semua guru pada satu tanggal */
 export async function kehadiranGuru(tanggal: string) {
-  const [pengguna, absen, jadwal, pertemuan] = await Promise.all([
-    db.pengguna.findMany({ where: { aktif: true }, select: { id: true, nama: true }, orderBy: { nama: "asc" } }),
+  const [pengguna, absen, jadwal, pertemuan, peta] = await Promise.all([
+    db.pengguna.findMany({ where: { aktif: true, peran: { in: ["GURU", "KEPALA"] } }, select: { id: true, nama: true }, orderBy: { nama: "asc" } }),
     db.absensiGuru.findMany({ where: { tanggal: keDbDate(tanggal) } }),
-    db.jadwal.groupBy({ by: ["guruId"], where: { hari: nomorHari(tanggal) }, _count: true }),
+    db.jadwal.groupBy({ by: ["guruId"], where: { hari: nomorHari(tanggal) }, _count: true, _min: { jamMulai: true } }),
     db.pertemuan.groupBy({ by: ["guruId"], where: { tanggal: keDbDate(tanggal) }, _count: true }),
+    petaJam(),
   ]);
   const pa = new Map(absen.map((a) => [a.penggunaId, a]));
-  const pj = new Map(jadwal.map((j) => [j.guruId, j._count]));
+  const pj = new Map(jadwal.map((j) => [j.guruId, j]));
   const pp = new Map(pertemuan.map((p) => [p.guruId, p._count]));
+  const acuan = jamAcuan(tanggal);
   return pengguna.map((g) => {
     const a = pa.get(g.id);
+    const mulai = pj.get(g.id)?._min.jamMulai == null ? null : peta.get(pj.get(g.id)!._min.jamMulai!)?.mulai ?? null;
     return {
       id: g.id, nama: g.nama,
       absen: a ? {
         id: a.id, status: a.status, waktuMasuk: a.waktuMasuk.toISOString(), jarakMeter: a.jarakMeter,
         dalamRadius: a.dalamRadius, keterangan: a.keterangan, adaFoto: !!a.fotoPath, lat: a.lat, lng: a.lng,
       } : null,
-      jadwal: pj.get(g.id) ?? 0, jurnal: pp.get(g.id) ?? 0,
+      jadwal: pj.get(g.id)?._count ?? 0, jurnal: pp.get(g.id) ?? 0,
+      mulaiMengajar: mulai,
+      sudahMulai: mulai != null && mulai <= acuan,
     };
   });
 }

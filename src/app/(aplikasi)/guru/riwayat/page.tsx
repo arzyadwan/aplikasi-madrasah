@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { wajibLogin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { hitungStatus } from "@/lib/data-guru";
-import { aturDariPengaturan, hitungGuruJamMengajar, semesterDari, targetSampaiHariIni } from "@/lib/jam-mengajar";
+import { mulaiJurnal } from "@/lib/data-jam-mengajar";
+import { aturDariPengaturan, dihitungSejak, hitungGuruJamMengajar, semesterDari, targetSampaiHariIni } from "@/lib/jam-mengajar";
 import { dariDbDate, formatTanggal, keDbDate, tambahHari, tanggalLokal } from "@/lib/waktu";
 
 export const metadata: Metadata = { title: "Riwayat" };
@@ -12,9 +13,9 @@ export default async function HalamanRiwayat() {
   const u = await wajibLogin();
   const hariIni = tanggalLokal();
   const atur = aturDariPengaturan(await db.pengaturan.findUnique({ where: { id: 1 } }));
-  const semester = semesterDari(hariIni, atur);
+  const semester = dihitungSejak(semesterDari(hariIni, atur), await mulaiJurnal());
   const [jadwalJam, pertemuanJam, daftar] = await Promise.all([
-    db.jadwal.findMany({ where: { guruId: u.id }, select: { guruId: true, jamMulai: true, jamSelesai: true } }),
+    db.jadwal.findMany({ where: { guruId: u.id }, select: { guruId: true, hari: true, jamMulai: true, jamSelesai: true } }),
     db.pertemuan.findMany({
       where: { guruId: u.id, tanggal: { gte: keDbDate(semester.dari), lte: keDbDate(hariIni < semester.sampai ? hariIni : semester.sampai) } },
       select: { guruId: true, tanggal: true, jamMulai: true, jamSelesai: true, pengganti: true },
@@ -32,21 +33,24 @@ export default async function HalamanRiwayat() {
   ]);
   const jamMengajar = hitungGuruJamMengajar(semester, hariIni, { id: u.id, nama: u.nama }, jadwalJam, pertemuanJam.map((p) => ({ ...p, tanggal: dariDbDate(p.tanggal) })), atur.kuota);
 
+  const capaian = jamMengajar.jpSeharusnya ? Math.round((jamMengajar.terlaksana * 100) / jamMengajar.jpSeharusnya) : null;
   const targetJp = targetSampaiHariIni(semester, hariIni, atur.kuota);
 
   return (
     <div className="space-y-4">
       <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: "Riwayat mengajar" }]} judul="Riwayat mengajar" keterangan={`30 hari terakhir · ${daftar.length} pertemuan`} />
-      {(jamMengajar.jpPerMinggu > 0 || jamMengajar.terlaksana > 0) && <Panel judul="Jam mengajar semester ini" keterangan={`Terjadwal ${jamMengajar.jpPerMinggu} JP/pekan`}>
+      {(jamMengajar.jpPerMinggu > 0 || jamMengajar.terlaksana > 0) && <Panel judul="Jam mengajar semester ini" keterangan={`Dihitung sejak ${formatTanggal(semester.dari, false)}, jadwal ${jamMengajar.jpPerMinggu} JP per pekan`}>
         <div className="space-y-2">
           <div className="flex items-baseline justify-between gap-3">
-            <p className="text-sm">Terlaksana {jamMengajar.terlaksana} / target {targetJp} JP</p>
-            <p className="font-semibold tabular-nums">{jamMengajar.persen == null ? "–" : `${jamMengajar.persen}%`}</p>
+            <p className="text-sm">Terlaksana <b className="tabular-nums">{jamMengajar.terlaksana}</b> dari {jamMengajar.jpSeharusnya} JP menurut jadwal</p>
+            <p className="font-semibold tabular-nums">{capaian == null ? "–" : `${capaian}%`}</p>
           </div>
-          <BarProgres segmen={[{ nilai: jamMengajar.persen ?? 0, nada: jamMengajar.status === "memenuhi" ? "hijau" : "merah" }]} />
-          <p className={`text-xs font-medium ${jamMengajar.status === "memenuhi" ? "text-emerald-700" : "text-red-600"}`}>
-            {jamMengajar.status === "memenuhi" ? "Memenuhi kuota" : "Belum memenuhi kuota"}
-          </p>
+          <BarProgres segmen={[{ nilai: capaian ?? 0, nada: "hijau" }]} />
+          {targetJp > 0 && <p className="text-xs text-slate-500">
+            {jamMengajar.status === "memenuhi" ? `Kuota ${atur.kuota} JP per pekan terpenuhi.`
+              : jamMengajar.status === "jadwal" ? `Jadwal Anda di bawah kuota ${atur.kuota} JP per pekan.`
+              : `Kuota ${atur.kuota} JP per pekan belum terpenuhi: ${jamMengajar.terlaksana} dari ${targetJp} JP.`}
+          </p>}
         </div>
       </Panel>}
       {daftar.length === 0 && <Panel judul="Jurnal mengajar"><KosongTenang>Belum ada jurnal.</KosongTenang></Panel>}

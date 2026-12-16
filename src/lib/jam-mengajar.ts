@@ -1,4 +1,4 @@
-import { dariDbDate, hariSekolah, rentangTanggal } from "./waktu";
+import { dariDbDate, hariSekolah, nomorHari, rentangTanggal } from "./waktu";
 
 export const KUOTA_JP_PER_MINGGU = 24;
 
@@ -27,6 +27,7 @@ export type Semester = {
 
 export type JadwalJam = {
   guruId: string;
+  hari: number;
   jamMulai: number;
   jamSelesai: number;
 };
@@ -44,14 +45,23 @@ export type GuruJam = {
   nama: string;
 };
 
+/**
+ * memenuhi: jam terlaksana mencapai kuota; jadwal: jadwalnya sendiri di bawah kuota, jadi tidak mungkin tercapai;
+ * kurang: jadwalnya cukup tetapi belum terlaksana; belum: tidak dinilai, karena belum genap satu pekan atau
+ * tidak punya jadwal tetap (mis. kepala yang hanya menggantikan).
+ */
+export type StatusJam = "memenuhi" | "jadwal" | "kurang" | "belum";
+
 export type HasilJamMengajar = {
   id: string;
   nama: string;
   jpPerMinggu: number;
+  /** Jam menurut jadwal sendiri sejak awal hitungan sampai hari ini */
+  jpSeharusnya: number;
   terlaksana: number;
   jpPengganti: number;
-  status: "memenuhi" | "kurang";
-  jadwalKurang: boolean;
+  status: StatusJam;
+  /** Terlaksana dibanding kuota */
   persen: number | null;
 };
 
@@ -113,6 +123,11 @@ export function semesterSebelumnya(s: Semester, atur: AturSemester = ATUR_BAWAAN
   return semesterDariKode(s.kode.endsWith("-1") ? `${tahun - 1}-2` : `${tahun}-1`, atur)!;
 }
 
+/** Semester yang hitungannya dimulai dari jurnal pertama di aplikasi: hari sebelumnya memang tidak ada catatannya. */
+export function dihitungSejak(s: Semester, mulai: string | null): Semester {
+  return mulai && mulai > s.dari ? { ...s, dari: mulai } : s;
+}
+
 export function jpPertemuan(jamMulai: number, jamSelesai: number): number {
   return jamSelesai - jamMulai + 1;
 }
@@ -139,21 +154,24 @@ export function hitungGuruJamMengajar(
   pertemuan: readonly PertemuanJam[],
   kuota = KUOTA_JP_PER_MINGGU,
 ): HasilJamMengajar {
-  const batas = hariIni < s.dari ? null : hariIni < s.sampai ? hariIni : s.sampai;
+  const akhir = hariIni < s.sampai ? hariIni : s.sampai;
+  const batas = akhir < s.dari ? null : akhir;
   const milik = jadwal.filter((j) => j.guruId === guru.id);
   const terlaksana = batas
     ? pertemuan.filter((p) => p.guruId === guru.id && p.tanggal >= s.dari && p.tanggal <= batas)
     : [];
   const target = targetSampaiHariIni(s, hariIni, kuota);
   const jp = terlaksana.reduce((n, p) => n + jpPertemuan(p.jamMulai, p.jamSelesai), 0);
+  const jpPerMinggu = milik.reduce((n, j) => n + jpPertemuan(j.jamMulai, j.jamSelesai), 0);
+  const hari = batas ? rentangTanggal(s.dari, batas).filter(hariSekolah).map(nomorHari) : [];
   return {
     id: guru.id,
     nama: guru.nama,
-    jpPerMinggu: milik.reduce((n, j) => n + jpPertemuan(j.jamMulai, j.jamSelesai), 0),
+    jpPerMinggu,
+    jpSeharusnya: hari.reduce((n, h) => n + milik.filter((j) => j.hari === h).reduce((m, j) => m + jpPertemuan(j.jamMulai, j.jamSelesai), 0), 0),
     terlaksana: jp,
     jpPengganti: terlaksana.filter((p) => p.pengganti).reduce((n, p) => n + jpPertemuan(p.jamMulai, p.jamSelesai), 0),
-    status: jp >= target ? "memenuhi" : "kurang",
-    jadwalKurang: milik.reduce((n, j) => n + jpPertemuan(j.jamMulai, j.jamSelesai), 0) < kuota,
+    status: target === 0 ? "belum" : jp >= target ? "memenuhi" : jpPerMinggu === 0 ? "belum" : jpPerMinggu < kuota ? "jadwal" : "kurang",
     persen: target === 0 ? null : Math.round((jp * 100) / target),
   };
 }
@@ -169,16 +187,7 @@ export function hitungJamMengajar(
   const daftar = guru.map((g) => hitungGuruJamMengajar(s, hariIni, g, jadwal, pertemuan, kuota));
   return {
     daftar: daftar.sort((a, b) => (a.persen ?? 0) - (b.persen ?? 0) || a.nama.localeCompare(b.nama)),
-    targetSemester: targetSemester(s, kuota),
     targetSampaiHariIni: targetSampaiHariIni(s, hariIni, kuota),
-    mingguEfektif: mingguEfektif(s.dari, s.sampai),
-    ringkasan: {
-      memenuhi: daftar.filter((g) => g.status === "memenuhi").length,
-      kurang: daftar.filter((g) => g.status === "kurang").length,
-      rataRataPersen: daftar.length
-        ? Math.round(daftar.reduce((n, g) => n + (g.persen ?? 0), 0) / daftar.length)
-        : 0,
-    },
   };
 }
 

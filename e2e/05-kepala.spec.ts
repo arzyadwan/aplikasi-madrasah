@@ -3,13 +3,13 @@ import { hariMinggu, masuk } from "./bantuan";
 
 test.skip(hariMinggu(), "Tidak ada jadwal pada hari Minggu");
 
-test("pantauan harian menampilkan ringkasan", async ({ page }) => {
+test("beranda menampilkan ringkasan hari ini", async ({ page }) => {
   await masuk(page, "kepala");
-  await expect(page.getByRole("heading", { name: "Pantauan harian" })).toBeVisible();
-  await expect(page.getByText("Guru sudah absen")).toBeVisible();
-  await expect(page.getByRole("heading", { name: /Guru belum absen/ })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /Jurnal belum diisi/ })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Kehadiran siswa per kelas" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Beranda" })).toBeVisible();
+  await expect(page.getByText("Pegawai hadir")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Perlu tindakan" })).toBeVisible();
+  await page.getByRole("button", { name: "Kehadiran siswa" }).click();
+  await expect(page.getByText("H, S, I, A dihitung per jam pelajaran")).toBeVisible();
 });
 
 test("kepala memeriksa jurnal, guru melihat catatan, jurnal terkunci", async ({ page, browser }) => {

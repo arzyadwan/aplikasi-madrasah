@@ -8,3 +8,4 @@ export * from "./tabel";
 export * from "./tombol";
 export * from "./panel-geser";
 export * from "./pilih-otomatis";
+export * from "./pindah-halaman";

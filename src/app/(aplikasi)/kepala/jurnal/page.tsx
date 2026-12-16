@@ -9,6 +9,7 @@ import { formatTanggal, jamLokal, keDbDate, tanggalLokal, validTanggal } from "@
 import { BarProgres, ChipFilter, DeretChip, KepalaHalaman, KosongTenang, Lencana, PemilihTanggal, Tombol } from "@/components/ui";
 import { PilihOtomatis } from "@/components/ui/pilih-otomatis";
 import { batalPeriksa, tandaiDiperiksa } from "./aksi";
+import { singkatMapel } from "@/lib/mapel-pengganti";
 
 export const metadata: Metadata = { title: "Jurnal Mengajar" };
 
@@ -34,11 +35,11 @@ export default async function HalamanJurnal({ searchParams }: PageProps<"/kepala
         kelas: { select: { nama: true } },
         mapel: { select: { nama: true } },
         guru: { select: { nama: true } },
-        jadwal: { select: { guru: { select: { nama: true } } } },
+        jadwal: { select: { mapelId: true, mapel: { select: { nama: true } }, guru: { select: { nama: true } } } },
         diperiksaOleh: { select: { nama: true } },
         absensi: { select: { status: true, keterangan: true, siswa: { select: { nama: true } } } },
       },
-      orderBy: [{ jamMulai: "asc" }, { kelas: { nama: "asc" } }],
+      orderBy: [{ jamMulai: "asc" }, { kelas: { tingkat: "asc" } }, { kelas: { nama: "asc" } }],
     }),
     db.kelas.findMany({ select: { id: true, nama: true }, orderBy: [{ tingkat: "asc" }, { nama: "asc" }] }),
     db.pengguna.findMany({ where: { peran: { in: ["GURU", "KEPALA"] } }, select: { id: true, nama: true }, orderBy: { nama: "asc" } }),
@@ -164,7 +165,7 @@ export default async function HalamanJurnal({ searchParams }: PageProps<"/kepala
                         {p.catatan && <p className="inline-flex max-w-full items-start gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs text-amber-900">ⓘ {p.catatan}</p>}
                         {p.catatanKepala && <p className="rounded-md bg-sky-50 px-2.5 py-1 text-xs text-sky-900">Catatan kepala: {p.catatanKepala}</p>}
                         <p className="flex flex-wrap items-center gap-1.5 text-[12.5px] font-normal text-slate-600 lg:hidden">{p.guru.nama}
-                          {p.pengganti && <><Lencana kecil nada="kuning">Pengganti</Lencana>{p.jadwal && <span className="text-xs text-slate-400">(menggantikan {p.jadwal.guru.nama})</span>}</>}
+                          {p.pengganti && <><Lencana kecil nada="kuning">Pengganti</Lencana>{p.jadwal && <span className="text-xs text-slate-400">(menggantikan {p.jadwal.guru.nama}{p.jadwal.mapelId !== p.mapelId && `, ${singkatMapel(p.jadwal.mapel.nama)}`})</span>}</>}
                         </p>
                       </div>
                     </div>
@@ -172,7 +173,7 @@ export default async function HalamanJurnal({ searchParams }: PageProps<"/kepala
                       <p>{p.guru.nama}</p>
                       {p.pengganti && <p className="flex flex-wrap items-center gap-1.5">
                         <Lencana kecil nada="kuning">Pengganti</Lencana>
-                        {p.jadwal && <span className="text-xs text-slate-400">(menggantikan {p.jadwal.guru.nama})</span>}
+                        {p.jadwal && <span className="text-xs text-slate-400">(menggantikan {p.jadwal.guru.nama}{p.jadwal.mapelId !== p.mapelId && `, ${singkatMapel(p.jadwal.mapel.nama)}`})</span>}
                       </p>}
                     </div>
                     <div className="flex w-full flex-wrap items-start gap-2 lg:w-auto lg:flex-col lg:items-start lg:gap-1">

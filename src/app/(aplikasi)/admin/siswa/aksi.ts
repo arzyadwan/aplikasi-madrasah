@@ -27,7 +27,9 @@ export const simpanSiswa = aksiAdmin(async (form) => {
   if (id) {
     await db.siswa.update({ where: { id }, data });
     revalidatePath("/admin/siswa");
-    redirect(`/admin/siswa${data.kelasId ? `?kelas=${data.kelasId}` : ""}`);
+    // Kembali ke filter dan halaman semula; alamat lain diabaikan
+    const kembali = teks(form, "kembali", false, 300);
+    redirect(kembali.startsWith("/admin/siswa?") ? kembali : "/admin/siswa");
   }
   await db.siswa.create({ data });
   revalidatePath("/admin/siswa");

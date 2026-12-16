@@ -1,8 +1,9 @@
 import {
-  KepalaHalaman, DeretKartuAngka, KartuAngka, DeretChip, ChipFilter, PanelDaftar, KotakCari, PanelGeser, Tabel, Lencana, KosongTenang, TautanTombol, BarProgres,
+  KepalaHalaman, DeretChip, ChipFilter, PanelDaftar, KotakCari, PanelGeser, Tabel, Lencana, KosongTenang, TautanTombol, BarProgres,
 } from "@/components/ui";
 import type { Metadata } from "next";
 import { wajibLogin } from "@/lib/auth";
+import { JADWAL_MAPEL } from "@/lib/menu";
 import { db } from "@/lib/db";
 import { FormAksi } from "@/components/form-aksi";
 import { tanpaGelar } from "@/lib/data-beranda";
@@ -16,13 +17,12 @@ export default async function HalamanMapel({ searchParams }: PageProps<"/admin/m
   const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
   const mapel = await db.mapel.findMany({ orderBy: [{ urutan: "asc" }, { nama: "asc" }], include: { jadwal: { select: { guru: { select: { id: true, nama: true } } } } } });
   const edit = typeof sp.edit === "string" ? mapel.find((m) => m.id === sp.edit) : undefined;
-  const terjadwal = mapel.filter((m) => m.jadwal.length > 0).length;
   const totalSesi = mapel.reduce((n, m) => n + m.jadwal.length, 0);
   const sesiTerbanyak = Math.max(1, ...mapel.map((m) => m.jadwal.length));
-  const berkode = mapel.filter((m) => m.kode).length;
-  const filter = sp.filter === "kosong" ? "kosong" : "";
+  const filter = sp.filter === "kosong" || sp.filter === "kode" ? sp.filter : "";
   const dicari = mapel.filter((m) => !q || m.nama.toLowerCase().includes(q) || (m.kode ?? "").toLowerCase().includes(q) || m.jadwal.some((j) => j.guru.nama.toLowerCase().includes(q)));
-  const terlihat = filter ? dicari.filter((m) => !m.jadwal.length) : dicari;
+  const tanpaJadwal = dicari.filter((m) => !m.jadwal.length), tanpaKode = dicari.filter((m) => !m.kode);
+  const terlihat = filter === "kosong" ? tanpaJadwal : filter === "kode" ? tanpaKode : dicari;
   const alamat = (tambahan: Record<string, string>) => `/admin/mapel?${new URLSearchParams({ ...(filter && { filter }), ...(q && { q }), ...tambahan })}`;
 
   const formMapel = (m: typeof edit) => (
@@ -36,31 +36,21 @@ export default async function HalamanMapel({ searchParams }: PageProps<"/admin/m
 
   return (
     <div className="min-w-0 space-y-5">
-      <KepalaHalaman jejak={[{ label: "Data madrasah" }, { label: "Mata pelajaran" }]} judul="Mata pelajaran"
+      <KepalaHalaman jejak={[{ label: "Data madrasah" }, { label: JADWAL_MAPEL.judul }]} judul={JADWAL_MAPEL.judul} tab={{ daftar: JADWAL_MAPEL.tab, aktif: "/admin/mapel" }}
         keterangan="Kelola daftar mata pelajaran, kode singkat, dan urutan tampil pada jadwal."
         aksi={<PanelGeser tombol="Tambah mapel" judul="Tambah mata pelajaran">{formMapel(undefined)}</PanelGeser>} />
       {edit && <PanelGeser terbuka tutupKe={alamat({})} judul={`Ubah ${edit.nama}`}>{formMapel(edit)}</PanelGeser>}
-
-      <DeretKartuAngka>
-        <KartuAngka label="Total mata pelajaran" nilai={mapel.length} satuan="mapel" ikon="jurnal" keterangan="Dalam daftar kurikulum" />
-        <KartuAngka label="Total sesi jadwal" nilai={totalSesi} satuan="sesi/pekan" progres={[{ nilai: 100, nada: "hijau" }]} keterangan={`Dari ${terjadwal} mapel terjadwal`} />
-        <KartuAngka label="Kelengkapan kode" nilai={berkode} penyebut={mapel.length}
-          lencana={berkode < mapel.length ? { teks: `${mapel.length - berkode} belum berkode`, nada: "kuning" } : { teks: "Lengkap", nada: "hijau" }}
-          keterangan="Kode dipakai pada matriks jadwal" />
-        <KartuAngka label="Status penjadwalan" nilai={terjadwal} satuan="aktif terjadwal"
-          lencana={mapel.length - terjadwal ? { teks: `${mapel.length - terjadwal} belum dijadwalkan`, nada: "netral" } : undefined}
-          keterangan={<TautanTombol varian="teks" kecil className="-ml-3" href={alamat({ filter: "kosong" })}>Lihat mapel tanpa jadwal →</TautanTombol>} />
-      </DeretKartuAngka>
 
       <PanelDaftar
         alat={<>
           <DeretChip label="Filter penjadwalan">
             <ChipFilter href={`/admin/mapel${q ? `?q=${encodeURIComponent(q)}` : ""}`} aktif={!filter} jumlah={dicari.length}>Semua</ChipFilter>
-            <ChipFilter href={`/admin/mapel?${new URLSearchParams({ filter: "kosong", ...(q && { q }) })}`} aktif={!!filter} jumlah={dicari.filter((m) => !m.jadwal.length).length}>Belum terjadwal</ChipFilter>
+            {(tanpaJadwal.length > 0 || filter === "kosong") && <ChipFilter href={alamat({ filter: "kosong" })} aktif={filter === "kosong"} jumlah={tanpaJadwal.length}>Belum terjadwal</ChipFilter>}
+            {(tanpaKode.length > 0 || filter === "kode") && <ChipFilter href={alamat({ filter: "kode" })} aktif={filter === "kode"} jumlah={tanpaKode.length}>Belum ada kode</ChipFilter>}
           </DeretChip>
           <KotakCari nilai={q} placeholder="Cari mapel, kode, atau guru…" tetap={{ filter }} />
         </>}
-        kaki={<><span className="font-medium text-slate-700">Menampilkan {terlihat.length} mata pelajaran</span><span className="font-medium text-slate-700">{totalSesi} sesi / pekan</span></>}>
+        kaki={<span>Menampilkan {terlihat.length} dari {mapel.length} mata pelajaran, {totalSesi} sesi per pekan</span>}>
         <div className="divide-y divide-slate-100 md:hidden">
           {!terlihat.length && <KosongTenang>Tidak ada mata pelajaran pada daftar ini.</KosongTenang>}
           {terlihat.map((m) => {
@@ -75,7 +65,7 @@ export default async function HalamanMapel({ searchParams }: PageProps<"/admin/m
                   {m.jadwal.length ? <Lencana nada="hijau">{m.jadwal.length} sesi</Lencana> : <Lencana>0 sesi</Lencana>}
                 </div>
                 <div className="min-w-0 space-y-1 text-xs text-slate-500">
-                  <p className="break-words">{m.kode ? `Kode ${m.kode}` : "Belum ada kode"}{" · "}{guru.length ? guru[0] : "Belum ditetapkan"}{guru.length > 1 ? ` · +${guru.length - 1} lainnya` : ""}</p>
+                  <p className="break-words">{m.kode ? `Kode ${m.kode}` : "Belum ada kode"}, {guru.length ? guru[0] : "guru belum ditetapkan"}{guru.length > 1 ? ` dan ${guru.length - 1} lainnya` : ""}</p>
                   {m.jadwal.length ? (
                     <div className="space-y-1.5">
                       <p className="text-xs text-slate-500">Beban jadwal: <span className="font-semibold text-slate-900">{m.jadwal.length} sesi <span className="font-normal text-slate-400">/pekan</span></span></p>

@@ -2,13 +2,17 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { GalatApi, penggunaApi, tangani } from "@/lib/api";
-import { bolehIsi } from "@/lib/aturan-isi";
+import { bolehIsi, jamBuka, sudahBuka } from "@/lib/aturan-isi";
+import { pilihanPengganti } from "@/lib/data-guru";
+import { mapelPertemuan } from "@/lib/mapel-pengganti";
 import { keDbDate, nomorHari, tanggalLokal, validTanggal } from "@/lib/waktu";
 
 const skema = z.object({
   idKlien: z.string().min(8).max(64),
   jadwalId: z.string().min(1),
   tanggal: z.string().refine(validTanggal, "Tanggal tidak valid"),
+  /** Hanya dipakai bila pengirim menggantikan guru lain. Aplikasi HP lama tidak mengirimnya. */
+  mapelId: z.string().min(1).max(64).optional().nullable(),
   materi: z.string().trim().min(1, "Materi wajib diisi").max(500),
   kd: z.string().trim().max(300).optional().nullable(),
   catatan: z.string().trim().max(1000).optional().nullable(),
@@ -52,6 +56,10 @@ export const POST = tangani(async (req: Request) => {
   const diisi = d.diisiDiPerangkat ? new Date(d.diisiDiPerangkat) : null;
   const izin = bolehIsi(d.tanggal, diisi, pengaturan?.batasSinkronJam ?? 72);
   if (!izin.boleh) throw new GalatApi(422, izin.alasan);
+  const mulai = (await db.jamPelajaran.findUnique({ where: { jamKe: jadwal.jamMulai }, select: { mulai: true } }))?.mulai;
+  if (mulai && !sudahBuka(mulai, diisi)) {
+    throw new GalatApi(422, `Pelajaran ini belum dimulai. Absen dan jurnalnya bisa diisi mulai pukul ${jamBuka(mulai).replace(":", ".")}.`);
+  }
 
   // Semua siswa aktif di kelas harus punya status
   const idSiswaKelas = new Set(jadwal.kelas.siswa.map((s) => s.id));
@@ -66,7 +74,17 @@ export const POST = tangani(async (req: Request) => {
     include: { guru: { select: { nama: true } } },
   });
 
+  // Pengganti mengajarkan mapelnya sendiri, bukan mapel guru yang digantikan
+  let mapelId = jadwal.mapelId;
+  if (ada?.guruId === u.id && (milikSaya || !d.mapelId || d.mapelId === ada.mapelId)) mapelId = ada.mapelId;
+  else if (!milikSaya) {
+    const sah = mapelPertemuan(await pilihanPengganti(u.id, jadwal), d.mapelId, jadwal.mapelId);
+    if (!sah) throw new GalatApi(400, "Mapel itu tidak ada di jadwal Anda. Pilih mapel yang Anda ajar atau mapel semula.");
+    mapelId = sah;
+  }
+
   const dataJurnal = {
+    mapelId,
     materi: d.materi,
     kd: d.kd || null,
     catatan: d.catatan || null,
@@ -100,7 +118,6 @@ export const POST = tangani(async (req: Request) => {
       jamSelesai: jadwal.jamSelesai,
       jadwalId: jadwal.id,
       kelasId: jadwal.kelasId,
-      mapelId: jadwal.mapelId,
       guruId: u.id,
       pengganti: !milikSaya,
       ...dataJurnal,

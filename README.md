@@ -27,10 +27,10 @@ MTs Al-Ikhlas Amberi (Lambuya, Konawe). Terdiri dari dua bagian yang memakai ser
 - Mengunduh rekap bulanan kelasnya (Excel).
 
 **Kepala madrasah** (TU juga bisa melihat)
-- Pantauan harian: guru yang belum absen, jurnal yang belum diisi atau terlambat,
+- Beranda harian: guru yang belum absen, jurnal yang belum diisi atau terlambat,
   dan kehadiran siswa per kelas.
 - Memeriksa jurnal: tanda **"sudah diperiksa"** dan catatan untuk guru.
-- Kehadiran guru beserta jam, jarak dari madrasah, tanda "di luar area", dan foto selfie.
+- Kehadiran pegawai beserta jam, jarak dari madrasah, tanda "di luar area", dan foto selfie.
 - Laporan **Excel** mingguan/bulanan: rekap kehadiran siswa, rekap kehadiran guru, dan daftar jurnal.
   Laporan ini juga yang dikirim ke yayasan.
 

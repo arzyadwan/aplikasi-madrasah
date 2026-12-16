@@ -13,7 +13,7 @@ export async function masuk(_: StatusLogin, form: FormData): Promise<StatusLogin
   if (!hasil.ok) return { pesan: hasil.pesan };
   await buatSesi({ uid: hasil.pengguna.id, v: hasil.pengguna.versiSesi });
   const peran = hasil.pengguna.peran;
-  redirect(peran === "KEPALA" ? "/kepala" : peran === "ADMIN" ? "/admin" : "/guru");
+  redirect(peran === "GURU" ? "/guru" : "/beranda");
 }
 
 export async function keluar() {

@@ -4,7 +4,8 @@ import { KosongTenang, Lencana, Panel } from "@/components/ui";
 import Link from "next/link";
 import { useEffect, useMemo } from "react";
 import { simpanCache } from "@/lib/antrean";
-import { useAntrean, useCache, useTanggalHariIni } from "@/lib/hooks-klien";
+import { useAntrean, useCache, useJamKini, useTanggalHariIni } from "@/lib/hooks-klien";
+import { jamBuka } from "@/lib/aturan-isi";
 import type { DataHariIni } from "@/lib/tipe";
 
 /** Daftar jadwal mengajar hari ini. Data disimpan di HP agar bisa dipakai saat offline. */
@@ -12,6 +13,7 @@ export function DaftarHariIni({ data: dataServer, zona }: { data: DataHariIni; z
   const hariIni = useTanggalHariIni(zona);
   const cache = useCache<DataHariIni>("hari-ini");
   const antrean = useAntrean();
+  const kini = useJamKini(zona);
 
   // Halaman dari cache offline bisa berisi data lama; pakai salinan terbaru di HP bila lebih baru.
   const data = hariIni && dataServer.tanggal !== hariIni && cache?.data.tanggal === hariIni ? cache.data : dataServer;
@@ -46,6 +48,8 @@ export function DaftarHariIni({ data: dataServer, zona }: { data: DataHariIni; z
       )}
       <ul className="divide-y divide-slate-100">
         {jadwal.map((j) => {
+          const buka = j.waktu ? jamBuka(j.waktu.slice(0, 5)) : "";
+          const belumBuka = kini !== null && data.tanggal === hariIni && kini < buka;
           const status = j.pertemuan ? "terisi" : menunggu.has(j.id) ? "menunggu" : "belum";
           return (
             <li key={j.id}>
@@ -62,7 +66,7 @@ export function DaftarHariIni({ data: dataServer, zona }: { data: DataHariIni; z
                 </div>
                 {status === "terisi" && <Lencana nada="hijau">Sudah diisi</Lencana>}
                 {status === "menunggu" && <Lencana nada="kuning">Menunggu dikirim</Lencana>}
-                {status === "belum" && <Lencana>Isi absen</Lencana>}
+                {status === "belum" && <Lencana>{belumBuka ? `Bisa diisi ${buka.replace(":", ".")}` : "Isi absen"}</Lencana>}
               </Link>
             </li>
           );

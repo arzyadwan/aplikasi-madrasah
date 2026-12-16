@@ -36,6 +36,11 @@ export function jamLokal(d: Date = new Date()): string {
   return `${p.hour}:${p.minute}`;
 }
 
+export function jamAcuan(tanggal: string, kini = new Date()): string {
+  const hariIni = tanggalLokal(kini);
+  return tanggal === hariIni ? jamLokal(kini) : tanggal < hariIni ? "99:99" : "00:00";
+}
+
 /** Ubah "YYYY-MM-DD" menjadi Date untuk kolom @db.Date */
 export function keDbDate(tgl: string): Date {
   return new Date(`${tgl}T00:00:00.000Z`);

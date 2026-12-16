@@ -20,17 +20,17 @@ test("setiap peran diarahkan ke halaman masing-masing", async ({ page }) => {
   await expect(page).toHaveURL(/\/guru$/);
   await page.getByRole("button", { name: "Keluar" }).click();
   await masuk(page, "kepala");
-  await expect(page).toHaveURL(/\/kepala$/);
+  await expect(page).toHaveURL(/\/beranda$/);
   await page.getByRole("button", { name: "Keluar" }).click();
   await masuk(page, "admin");
-  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page).toHaveURL(/\/beranda$/);
 });
 
 test("guru tidak bisa membuka halaman admin, pantauan, atau laporan", async ({ page }) => {
   await masuk(page, "guru02");
   await page.goto("/admin/pengguna");
   await expect(page).toHaveURL(/\/guru$/);
-  await page.goto("/kepala");
+  await page.goto("/beranda");
   await expect(page).toHaveURL(/\/guru$/);
   const res = await page.request.get("/api/laporan?jenis=guru&dari=2026-11-01&sampai=2026-11-30");
   expect(res.status()).toBe(403);

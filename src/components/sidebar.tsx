@@ -4,21 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Ikon, type NamaIkon } from "./ikon";
+import { itemAktif } from "@/lib/menu";
 
 /** `jumlah` hanya untuk hal yang perlu ditindak (mis. jurnal belum diperiksa); `ketJumlah` menjelaskannya. */
-export type ItemSidebar = { href: string; label: string; ikon: NamaIkon; jumlah?: number; ketJumlah?: string };
+export type ItemSidebar = { href: string; label: string; ikon: NamaIkon; jumlah?: number; ketJumlah?: string; cocok?: readonly string[] };
 const labelLengkap = (i: ItemSidebar) => (i.jumlah ? `${i.label} · ${i.jumlah} ${i.ketJumlah ?? ""}`.trim() : i.label);
 export type GrupSidebar = { judul: string; item: ItemSidebar[] };
 
-/** Menu yang aktif = awalan terpanjang yang cocok dengan alamat sekarang. */
-function useAktif(semua: ItemSidebar[]) {
-  const path = usePathname();
-  const cocok = semua.filter((i) => path === i.href || path.startsWith(i.href + "/"));
-  return cocok.sort((a, b) => b.href.length - a.href.length)[0]?.href;
-}
-
-export function NavSidebar({ grup, ringkas = false, onPilih }: { grup: GrupSidebar[]; ringkas?: boolean; onPilih?: () => void }) {
-  const aktif = useAktif(grup.flatMap((g) => g.item));
+export function NavSidebar({ grup, aktif, ringkas = false, onPilih }: { grup: GrupSidebar[]; aktif?: string; ringkas?: boolean; onPilih?: () => void }) {
   return (
     <nav aria-label="Menu utama" className="flex flex-col gap-5">
       {grup.map((g) => (
@@ -53,19 +46,20 @@ function langgananLipat(cb: () => void) {
 }
 
 /**
- * Sidebar kiri yang bisa dilipat jadi lajur ikon.
+ * Sidebar kiri yang bisa dilipat jadi lajur ikon. `lainnya` = halaman tanpa menu yang judulnya tetap tampil di bar atas HP.
  * Desktop: lebar 240px ⇄ 64px (diingat di perangkat); tombol lipat di bawah, logo membuka kembali. HP: bar atas dengan hamburger, menu meluncur dari kiri.
  */
-export function KerangkaSidebar({ grup, merek, logo, profil, profilRingkas, status, children }: {
-  grup: GrupSidebar[]; merek: ReactNode; logo: ReactNode; profil: ReactNode; profilRingkas: ReactNode; status: ReactNode; children: ReactNode;
+export function KerangkaSidebar({ grup, lainnya = [], merek, logo, profil, profilRingkas, status, children }: {
+  grup: GrupSidebar[]; lainnya?: ItemSidebar[]; merek: ReactNode; logo: ReactNode; profil: ReactNode; profilRingkas: ReactNode; status: ReactNode; children: ReactNode;
 }) {
   const lipat = useSyncExternalStore(langgananLipat, () => localStorage.getItem("sidebar_lipat") === "1", () => false);
   const path = usePathname();
   // Panel HP terbuka hanya untuk halaman tempat ia dibuka: pindah halaman = otomatis tertutup
   const [bukaDi, setBukaDi] = useState<string | null>(null);
   const bukaHp = bukaDi === path;
-  const aktif = useAktif(grup.flatMap((g) => g.item));
-  const judulAktif = grup.flatMap((g) => g.item).find((i) => i.href === aktif)?.label ?? "";
+  const semuaItem = [...grup.flatMap((g) => g.item), ...lainnya];
+  const aktif = itemAktif(path, semuaItem);
+  const judulAktif = semuaItem.find((i) => i.href === aktif)?.label ?? "";
   const setBukaHp = (b: boolean) => setBukaDi(b ? path : null);
   const ubahLipat = () => { localStorage.setItem("sidebar_lipat", lipat ? "0" : "1"); window.dispatchEvent(new Event("sidebar_lipat")); };
 
@@ -85,7 +79,7 @@ export function KerangkaSidebar({ grup, merek, logo, profil, profilRingkas, stat
             ? <button type="button" onClick={ubahLipat} aria-label="Buka menu" title="Buka menu" className="grid size-10 place-items-center rounded-lg hover:bg-slate-100">{logo}</button>
             : merek}
         </div>
-        <div className={`min-h-0 flex-1 overflow-y-auto py-4 ${ringkasDesktop ? "px-2" : "px-3"}`}><NavSidebar grup={grup} ringkas={ringkasDesktop} /></div>
+        <div className={`min-h-0 flex-1 overflow-y-auto py-4 ${ringkasDesktop ? "px-2" : "px-3"}`}><NavSidebar grup={grup} aktif={aktif} ringkas={ringkasDesktop} /></div>
         <div className={`border-t border-slate-200/80 py-2 ${ringkasDesktop ? "px-2" : "px-3"}`}>
           <button type="button" onClick={ubahLipat} aria-label={ringkasDesktop ? "Buka menu" : "Lipat menu"} title={ringkasDesktop ? "Buka menu" : "Lipat menu"}
             className={`flex h-8 w-full items-center gap-2.5 rounded-lg text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-800 ${ringkasDesktop ? "justify-center" : "px-2.5"}`}>
@@ -113,7 +107,7 @@ export function KerangkaSidebar({ grup, merek, logo, profil, profilRingkas, stat
             <Ikon nama="tutup" className="size-5" />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4"><NavSidebar grup={grup} onPilih={() => setBukaHp(false)} /></div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4"><NavSidebar grup={grup} aktif={aktif} onPilih={() => setBukaHp(false)} /></div>
         {profil}
       </aside>
       {bukaHp && <div className="fixed inset-0 z-30 bg-slate-900/30 lg:hidden" onClick={() => setBukaHp(false)} aria-hidden="true" />}

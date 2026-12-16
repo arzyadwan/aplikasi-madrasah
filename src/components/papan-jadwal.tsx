@@ -1,7 +1,7 @@
 "use client";
 
 import { ChipFilter, DeretChip, KosongTenang, Panel, Tabel } from "@/components/ui";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { Blok, Sel, SelPapan } from "@/lib/data-beranda";
 
 const titik = (jam: string) => jam.replace(":", ".");
@@ -10,9 +10,9 @@ const GAYA_SEL: Record<Sel["status"], { kotak: string; status: string; titik: st
   terisi: { kotak: "border-slate-200 bg-white", status: "text-slate-500", titik: "bg-utama-600" },
   pengganti: { kotak: "border-amber-300/60 border-l-[3px] border-l-amber-500 bg-amber-50", status: "text-amber-800", titik: "bg-amber-500" },
   berlangsung: { kotak: "border-utama-600 border-[1.5px] bg-white", status: "font-medium text-utama-700", titik: "bg-utama-600" },
-  "belum-absen": { kotak: "border-red-300 border-[1.5px] border-l-[3px] border-l-red-500 bg-red-50/60", status: "font-medium text-red-700", titik: "bg-red-600" },
+  "belum-absen": { kotak: "border-amber-300/60 border-l-[3px] border-l-amber-500 bg-amber-50", status: "text-amber-800", titik: "bg-amber-500" },
   "tanpa-guru": { kotak: "border-red-300 border-[1.5px] border-l-[3px] border-l-red-500 bg-red-50/60", status: "font-medium text-red-700", titik: "bg-red-600" },
-  terlambat: { kotak: "border-red-200 border-l-[3px] border-l-red-500 border-dashed bg-red-50/60", status: "font-medium text-red-700", titik: "bg-red-600" },
+  terlambat: { kotak: "border-slate-300 border-dashed bg-white", status: "font-medium text-red-700", titik: "bg-red-600" },
   nanti: { kotak: "border-slate-300 border-dashed bg-transparent", status: "", titik: "" },
 };
 
@@ -29,8 +29,8 @@ function SelJadwal({ sel, jp, kosong = "–" }: { sel: Sel | null; jp: number; k
       <p className={`truncate text-xs ${redup ? "text-slate-500" : "text-slate-600"}`}>{sel.guru}</p>
       {sel.status === "pengganti" && sel.tidakHadir > 0 && <p className="text-xs text-slate-600">{sel.tidakHadir} siswa tidak hadir</p>}
       {!redup && (
-        <p className={`mt-auto flex items-center gap-1.5 truncate text-xs tabular-nums ${g.status}`}>
-          <span className={`h-[7px] w-[7px] shrink-0 rounded-full ${g.titik}`} />{teks}
+        <p className={`mt-auto flex items-start gap-1.5 text-xs tabular-nums ${g.status}`}>
+          <span className={`mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full ${g.titik}`} /><span className="line-clamp-2 min-w-0" title={teks}>{teks}</span>
         </p>
       )}
     </div>
@@ -46,7 +46,7 @@ const options = [
 
 type Baris = { id: string; nama: string; siswa: number; sel: SelPapan[] };
 
-export function PapanJadwal({ blok, papan }: { blok: Blok[]; papan: Baris[] }) {
+export function PapanJadwal({ blok, papan, pilihan }: { blok: Blok[]; papan: Baris[]; pilihan?: ReactNode }) {
   const [filter, setFilter] = useState(options[0].label);
   const { cocok } = options.find((opsi) => opsi.label === filter)!;
   const seluruhSel = papan.flatMap((k) => k.sel.flatMap((s) => s.isi ? [s.isi] : []));
@@ -57,7 +57,7 @@ export function PapanJadwal({ blok, papan }: { blok: Blok[]; papan: Baris[] }) {
     ? baris.map((k) => ({ ...k, selTerpilih: k.sel.find((s) => s.jamMulai <= blokTerpilih.jamMulai && blokTerpilih.jamMulai <= s.jamSelesai) }))
     : [];
   return (
-    <Panel judul={<span className="flex flex-wrap items-baseline gap-x-2">Papan jadwal hari ini <span className="text-xs font-normal text-slate-400 tabular-nums">{papan.length} kelas · {blok.length} jam pelajaran</span></span>} tanpaPadding
+    <Panel judul={pilihan ?? "Papan jadwal"} tanpaPadding
       aksi={<DeretChip label="Filter jadwal">
         {options.map((option) => (
           <ChipFilter key={option.label} aktif={filter === option.label}
@@ -69,7 +69,7 @@ export function PapanJadwal({ blok, papan }: { blok: Blok[]; papan: Baris[] }) {
         ))}
       </DeretChip>}>
       {blok.length === 0 ? (
-        <KosongTenang>Tidak ada jadwal pelajaran hari ini.</KosongTenang>
+        <KosongTenang>Tidak ada jadwal pelajaran pada tanggal ini.</KosongTenang>
       ) : baris.length === 0 ? (
         <KosongTenang>Tidak ada jadwal yang cocok dengan filter ini.</KosongTenang>
       ) : (
@@ -106,7 +106,7 @@ export function PapanJadwal({ blok, papan }: { blok: Blok[]; papan: Baris[] }) {
             </tbody>
         </Tabel></div>
       )}
-      <div className="md:hidden">
+      {blok.length > 0 && <div className="md:hidden">
         <div className="border-b border-slate-100 px-4 py-3">
           <DeretChip label="Pilih jam" className="flex-nowrap overflow-x-auto">
             {blok.map((k) => (
@@ -132,7 +132,7 @@ export function PapanJadwal({ blok, papan }: { blok: Blok[]; papan: Baris[] }) {
                 </div>
               ))}
             </div>}
-      </div>
+      </div>}
     </Panel>
   );
 }

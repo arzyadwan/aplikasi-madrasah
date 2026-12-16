@@ -9,8 +9,8 @@ export const metadata: Metadata = { title: "Akun" };
 
 const PERAN = { ADMIN: "Operator / TU", KEPALA: "Kepala madrasah", GURU: "Guru" } as const;
 const HAK = {
-  ADMIN: ["Data madrasah", "Jadwal & mapel", "Pantauan & jurnal", "Laporan Excel", "Pengaturan"],
-  KEPALA: ["Pantauan harian", "Jurnal & pemeriksaan", "Rekap guru", "Laporan Excel"],
+  ADMIN: ["Data madrasah", "Jadwal & mapel", "Beranda & jurnal", "Laporan Excel", "Pengaturan"],
+  KEPALA: ["Beranda harian", "Jurnal & pemeriksaan", "Honor & jam mengajar", "Laporan Excel"],
   GURU: ["Absen saya", "Isi jurnal & absen siswa", "Riwayat mengajar"],
 } as const;
 
@@ -24,7 +24,7 @@ export default async function HalamanAkun() {
 
   return (
     <div className="min-w-0 space-y-5">
-      <KepalaHalaman jejak={[{ label: "Lainnya" }, { label: "Akun saya" }]} judul="Akun saya" keterangan="Profil dan keamanan akun Anda." />
+      <KepalaHalaman judul="Akun saya" keterangan="Profil dan keamanan akun Anda." />
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <div className="grid min-w-0 gap-4">
           <section className="rounded-xl border border-slate-200 bg-white p-5">

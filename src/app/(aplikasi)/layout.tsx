@@ -1,6 +1,7 @@
+import Link from "next/link";
 import { wajibLogin, pimpinanAtauTU } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { KerangkaSidebar, type GrupSidebar } from "@/components/sidebar";
+import { KerangkaSidebar, type GrupSidebar, type ItemSidebar } from "@/components/sidebar";
 import { StatusSinkron } from "@/components/status-sinkron";
 import { TombolKeluar } from "@/components/tombol-keluar";
 import { keluar } from "../login/aksi";
@@ -17,35 +18,31 @@ export default async function LayoutAplikasi({ children }: LayoutProps<"/">) {
     : 0;
 
   const hariIni: GrupSidebar = { judul: "Hari ini", item: [] };
-  if (admin) hariIni.item.push({ href: "/admin", label: "Beranda", ikon: "beranda" });
-  if (u.peran === "KEPALA" || admin) hariIni.item.push({ href: "/kepala", label: "Pantauan harian", ikon: "pantauan" });
+  if (pimpinanAtauTU(u)) hariIni.item.push({ href: "/beranda", label: "Beranda", ikon: "beranda" });
   if (u.peran === "GURU" || u.mengajar) hariIni.item.push({ href: "/guru", label: "Jadwal saya", ikon: "jadwal" });
-  hariIni.item.push({ href: "/guru/absen", label: "Absen saya", ikon: "absen" });
+  if (u.peran === "GURU") hariIni.item.push({ href: "/guru/absen", label: "Absen saya", ikon: "absen" });
   if (u.peran === "GURU" || u.mengajar) hariIni.item.push({ href: "/guru/riwayat", label: "Riwayat mengajar", ikon: "riwayat" });
   if (u.kelasWali.length > 0) hariIni.item.push({ href: "/wali", label: `Kelas ${u.kelasWali.map((k) => k.nama).join(", ")}`, ikon: "kelas" });
   if (pimpinanAtauTU(u)) {
     hariIni.item.push({ href: "/kepala/jurnal", label: "Jurnal mengajar", ikon: "jurnal", jumlah: jurnalBelumDiperiksa, ketJumlah: "belum diperiksa" });
-    hariIni.item.push({ href: "/kepala/guru", label: "Kehadiran guru", ikon: "guru" });
+    hariIni.item.push({ href: "/kepala/guru", label: "Kehadiran pegawai", ikon: "guru" });
   }
 
   const grup: GrupSidebar[] = [hariIni];
   if (admin) {
     grup.push({ judul: "Data madrasah", item: [
-      { href: "/admin/pengguna", label: "Guru & pengguna", ikon: "pengguna" },
-      { href: "/admin/siswa", label: "Siswa", ikon: "siswa" },
-      { href: "/admin/kelas", label: "Kelas", ikon: "kelas" },
-      { href: "/admin/mapel", label: "Mata pelajaran", ikon: "mapel" },
-      { href: "/admin/jadwal", label: "Jadwal pelajaran", ikon: "jadwal" },
+      { href: "/admin/pengguna", label: "Pegawai", ikon: "pengguna" },
+      { href: "/admin/siswa", label: "Siswa & kelas", ikon: "siswa", cocok: ["/admin/kelas"] },
+      { href: "/admin/jadwal", label: "Jadwal & mapel", ikon: "jadwal", cocok: ["/admin/mapel"] },
     ] });
   }
   if (pimpinanAtauTU(u)) grup.push({ judul: "Laporan", item: [
-    { href: "/kepala/jam-mengajar", label: "Jam mengajar", ikon: "jam" },
+    { href: "/laporan/pegawai", label: "Honor & jam mengajar", ikon: "jam", cocok: ["/kepala/jam-mengajar"] },
     { href: "/laporan", label: "Laporan Excel", ikon: "laporan" },
   ] });
-  const akun: GrupSidebar = { judul: "Akun & sistem", item: [] };
-  if (admin) akun.item.push({ href: "/admin/pengaturan", label: "Pengaturan", ikon: "pengaturan" });
-  akun.item.push({ href: "/akun", label: "Akun saya", ikon: "akun" });
-  grup.push(akun);
+  if (admin) grup.push({ judul: "Sistem", item: [{ href: "/admin/pengaturan", label: "Pengaturan", ikon: "pengaturan" }] });
+  const lainnya: ItemSidebar[] = [{ href: "/akun", label: "Akun saya", ikon: "akun" }];
+  if (u.peran !== "GURU") lainnya.push({ href: "/guru/absen", label: "Absen saya", ikon: "absen" });
 
   // eslint-disable-next-line @next/next/no-img-element
   const logo = <img src="/logo-madrasah.png" alt="Logo Al-Ikhlas" width={32} height={32} className="size-8 shrink-0" />;
@@ -63,23 +60,25 @@ export default async function LayoutAplikasi({ children }: LayoutProps<"/">) {
   const avatar = <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-utama-700 text-[13px] font-semibold text-white">{inisial}</span>;
   const profil = (
     <div className="flex items-center gap-2.5 border-t border-slate-200/80 p-3">
-      {avatar}
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] font-semibold text-slate-900">{u.nama}</p>
-        <p className="truncate text-xs text-slate-500">{NAMA_PERAN[u.peran]}</p>
-      </div>
+      <Link href="/akun" title="Akun saya" className="-m-1 flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-utama-700">
+        {avatar}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[13px] font-semibold text-slate-900">{u.nama}</p>
+          <p className="truncate text-xs text-slate-500">{NAMA_PERAN[u.peran]}</p>
+        </div>
+      </Link>
       <TombolKeluar aksi={keluar} />
     </div>
   );
   const profilRingkas = (
     <div className="flex flex-col items-center gap-1.5 border-t border-slate-200/80 py-3">
-      <span title={`${u.nama} · ${NAMA_PERAN[u.peran]}`}>{avatar}</span>
+      <Link href="/akun" title={`Akun saya, ${u.nama}`} aria-label="Akun saya" className="rounded-full hover:ring-4 hover:ring-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-utama-700">{avatar}</Link>
       <TombolKeluar aksi={keluar} />
     </div>
   );
 
   return (
-    <KerangkaSidebar grup={grup} merek={merek} logo={logo} profil={profil} profilRingkas={profilRingkas} status={<StatusSinkron />}>
+    <KerangkaSidebar grup={grup} lainnya={lainnya} merek={merek} logo={logo} profil={profil} profilRingkas={profilRingkas} status={<StatusSinkron />}>
       <div className="min-w-0">
         <main className="relative w-full min-w-0 px-4 py-5 lg:px-8 lg:py-7">
           {children}

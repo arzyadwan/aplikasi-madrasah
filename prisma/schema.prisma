@@ -30,6 +30,7 @@ enum StatusGuru {
   IZIN
   SAKIT
   DINAS
+  CUTI
 }
 
 enum JenisKelamin {
@@ -56,6 +57,7 @@ model Pengguna {
   pertemuanDiisi     Pertemuan[]   @relation("PengisiPertemuan")
   pertemuanDiperiksa Pertemuan[]   @relation("PemeriksaPertemuan")
   absensi            AbsensiGuru[]
+  pegawai            Pegawai?
 }
 
 model Kelas {
@@ -217,4 +219,64 @@ model Pengaturan {
   genapSelesai  DateTime? @db.Date
   /// Kuota jam mengajar guru (JP tatap muka per pekan)
   kuotaJpPerMinggu Int @default(24)
+}
+
+/// Kelompok pada rekapan daftar hadir pegawai pondok
+enum KelompokPegawai {
+  YAYASAN
+  KEPONDOKAN
+  STAF
+  GURU
+  BUMPES
+}
+
+/// Orang yang tercantum di rekap bulanan. Tidak harus punya akun login.
+model Pegawai {
+  id            String          @id @default(cuid())
+  nama          String
+  kelompok      KelompokPegawai
+  urutan        Int             @default(0)
+  jabatan       String?
+  tugasTambahan String?
+  aktif         Boolean         @default(true)
+  penggunaId    String?         @unique
+  pengguna      Pengguna?       @relation(fields: [penggunaId], references: [id], onDelete: SetNull)
+
+  rekap RekapPegawai[]
+
+  @@index([kelompok, urutan])
+}
+
+/// Isian operator per bulan untuk hal yang tidak tercatat otomatis
+model RekapPegawai {
+  id        String   @id @default(cuid())
+  pegawaiId String
+  pegawai   Pegawai  @relation(fields: [pegawaiId], references: [id], onDelete: Cascade)
+  /// Selalu tanggal 1
+  bulan     DateTime @db.Date
+
+  /// Kehadiran manual, hanya dipakai bila pegawai tidak punya akun
+  kehadiran Int?
+  sakit     Int?
+  izin      Int?
+  alpa      Int?
+  dinas     Int?
+  cuti      Int?
+
+  wKamar           Int?
+  piket            Int?
+  pengajaranPondok Int?
+  suratTugas       Int?
+  lainLain         Int?
+  ket              String?
+
+  @@unique([pegawaiId, bulan])
+}
+
+/// Tarif per jam pelajaran. Disimpan per bulan mulai agar rekap lama tidak ikut berubah.
+model TarifJpl {
+  id           String   @id @default(cuid())
+  /// Selalu tanggal 1
+  berlakuMulai DateTime @unique @db.Date
+  rupiah       Int
 }

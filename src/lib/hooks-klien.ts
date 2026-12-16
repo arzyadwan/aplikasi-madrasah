@@ -60,6 +60,15 @@ function langgananMenit(cb: () => void) {
   return () => clearInterval(t);
 }
 
+/** Jam sekarang (HH:MM) di zona madrasah menurut jam HP; null sebelum hidrasi */
+export function useJamKini(zona: string): string | null {
+  return useSyncExternalStore(
+    langgananMenit,
+    () => new Intl.DateTimeFormat("en-GB", { timeZone: zona, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date()),
+    () => null,
+  );
+}
+
 /** Tanggal hari ini (YYYY-MM-DD) di zona madrasah menurut jam HP; null sebelum hidrasi */
 export function useTanggalHariIni(zona: string): string | null {
   return useSyncExternalStore(
