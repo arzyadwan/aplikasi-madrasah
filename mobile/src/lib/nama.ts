@@ -6,9 +6,10 @@ export function inisialNama(nama: string): string {
   return kata.slice(0, 2).map(k => k[0]).join("").toUpperCase();
 }
 
+/** Nama sapaan tanpa gelar dan singkatan: "Muh. Yusran" -> "Yusran". */
 export function namaPanggilan(nama: string): string {
-  const tanpaGelarBelakang = nama.split(",")[0].trim();
-  return tanpaGelarBelakang.replace(/^(?:(?:Drs|Dra|Dr|Hj|H|Ustzh|Ustz|Ust|Ir)\.\s*)+/i, "").split(/\s+/)[0];
+  const kata = nama.split(",")[0].trim().replace(GELAR_DEPAN, "").split(/\s+/);
+  return kata.find(k => !k.endsWith(".")) ?? kata[0];
 }
 
 /** Nama mapel ringkas untuk ruang sempit: "Bahasa Indonesia" -> "B. Indonesia". */
