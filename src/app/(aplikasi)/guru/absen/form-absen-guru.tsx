@@ -79,7 +79,6 @@ export function FormAbsenGuru({
   async function kirim() {
     setPesan(null);
     if (status === "HADIR" && !lokasi) { setPesan({ jenis: "galat", teks: "Lokasi GPS belum didapat." }); return; }
-    if (status === "HADIR" && luarArea) { setPesan({ jenis: "galat", teks: "Anda berada di luar area madrasah. Perbarui lokasi saat berada di area absen." }); return; }
     if (status === "HADIR" && !foto) { setPesan({ jenis: "galat", teks: "Ambil foto selfie dulu." }); return; }
     if (status !== "HADIR" && !keterangan.trim()) { setPesan({ jenis: "galat", teks: "Isi keterangan." }); return; }
     setProses(true);
@@ -110,7 +109,7 @@ export function FormAbsenGuru({
     return <KartuPerhatian judul="Menunggu sinkronisasi" nada="kuning">Absen hari ini sudah tersimpan di HP dan menunggu dikirim.</KartuPerhatian>;
   }
 
-  const siap = status === "HADIR" ? !!lokasi && !luarArea && !!foto : !!keterangan.trim();
+  const siap = status === "HADIR" ? !!lokasi && !!foto : !!keterangan.trim();
 
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">

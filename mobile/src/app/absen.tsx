@@ -412,11 +412,6 @@ function FormAbsen({
       return;
     }
 
-    if (status === "HADIR" && diLuar) {
-      setPesan({ jenis: "galat", teks: "Perbarui lokasi saat Anda berada di area madrasah." });
-      return;
-    }
-
     if (status !== "HADIR" && !keterangan.trim()) {
       setPesan({
         jenis: "galat",
@@ -622,7 +617,7 @@ function FormAbsen({
               ikon={<Ionicons name={foto ? "send-outline" : "camera-outline"} size={20} color={W.putih} />}
               onPress={foto ? kirim : ambilFoto}
               memuat={proses}
-              nonaktif={!!foto && (!lokasi || mencari || diLuar)}
+              nonaktif={!!foto && (!lokasi || mencari)}
             />
 
             {foto && (!lokasi || mencari) && (

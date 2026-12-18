@@ -19,6 +19,7 @@ test.describe("guru mengajar", () => {
     await expect(page.getByRole("heading", { name: "Kehadiran hari ini" })).toBeVisible();
     await expect(page.getByText("Jarak dari madrasah", { exact: true })).toBeVisible();
     await expect(page.getByAltText("Foto absen")).toBeVisible();
+    await expect(page.getByText("Dalam area", { exact: true })).toBeVisible();
 
     // absen kedua di hari yang sama ditolak
     const ulang = await page.request.post("/api/absen-guru", {
@@ -26,6 +27,50 @@ test.describe("guru mengajar", () => {
       data: { idKlien: "uji-absen-dobel-001", tanggal: await tanggalHariIni(page), status: "IZIN", keterangan: "uji" },
     });
     expect(ulang.status()).toBe(409);
+  });
+
+  test("absen di luar radius mengikuti pilihan admin", async ({ page, context, browser }) => {
+    await context.setGeolocation({ latitude: -4.0616, longitude: 122.0449, accuracy: 5 });
+    const admin = await browser.newPage();
+    try {
+      await masuk(admin, "admin");
+      await admin.goto("/admin/pengaturan");
+      const area = admin.locator("form").filter({ has: admin.getByRole("heading", { name: "Area absen" }) });
+      const lintang = area.getByLabel("Lintang");
+      if (await lintang.inputValue() !== "-4.0712") {
+        await lintang.fill("-4.0712");
+        await area.getByLabel("Bujur").fill("122.0451");
+        await area.getByRole("button", { name: "Simpan", exact: true }).click();
+        await expect(area.getByText("Tersimpan", { exact: true })).toBeVisible();
+      }
+      const aturan = admin.locator("form").filter({ has: admin.getByRole("heading", { name: "Aturan absen" }) });
+      const pilih = async (nama: "Tolak" | "Terima dan beri tanda") => {
+        const pilihan = aturan.getByRole("radio", { name: new RegExp(`^${nama}`) });
+        if (await pilihan.isChecked()) return;
+        await pilihan.check();
+        await aturan.getByRole("button", { name: "Simpan", exact: true }).click();
+        await expect(aturan.getByText("Tersimpan", { exact: true })).toBeVisible();
+      };
+
+      await pilih("Tolak");
+      await masuk(page, "guru04");
+      await page.goto("/guru/absen");
+      await page.getByRole("button", { name: "Ambil lokasi sekarang" }).click();
+      await expect(page.getByText(/^Di luar area \(/)).toBeVisible();
+      await page.locator('input[type="file"]').setInputFiles({
+        name: "selfie.jpg", mimeType: "image/jpeg", buffer: await fotoJpeg(page),
+      });
+      const kirim = page.getByRole("button", { name: "Kirim absen Hadir" });
+      await kirim.click();
+      await expect(page.getByText(/Anda berada .* dari madrasah \(batas/)).toBeVisible();
+
+      await pilih("Terima dan beri tanda");
+      await kirim.click();
+      await expect(page.getByRole("heading", { name: "Kehadiran hari ini" })).toBeVisible();
+      await expect(page.getByText("Di luar area", { exact: true })).toBeVisible();
+    } finally {
+      await admin.close();
+    }
   });
 
   test("absen hadir tanpa foto ditolak server", async ({ page }) => {
