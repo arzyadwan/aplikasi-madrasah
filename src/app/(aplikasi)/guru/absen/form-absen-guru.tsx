@@ -7,7 +7,7 @@ import { useRef, useState } from "react";
 import { idBaru, kirimAtauAntre } from "@/lib/antrean";
 import { useAntrean, useTanggalHariIni } from "@/lib/hooks-klien";
 import { kecilkanFoto } from "@/lib/foto-klien";
-import { jarakMeter } from "@/lib/geo";
+import { dalamRadiusAbsen, jarakMeter } from "@/lib/geo";
 import { LABEL_STATUS_GURU, type StatusGuru } from "@/lib/tipe";
 
 type Lokasi = { lat: number; lng: number; akurasi: number };
@@ -22,7 +22,7 @@ function Langkah({ nomor, judul, samping, children }: { nomor: number; judul: st
         <p className="flex items-center gap-2.5 text-[13px] font-semibold text-slate-900"><span className="grid size-6 place-items-center rounded-full border border-slate-200 bg-white text-xs text-slate-600">{nomor}</span>{judul}</p>
         {samping}
       </div>
-      <div className="flex flex-wrap items-center gap-3 px-4 py-3.5">{children}</div>
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 px-4 py-3.5 sm:grid-cols-[auto_minmax(0,1fr)_auto]">{children}</div>
     </div>
   );
 }
@@ -32,9 +32,9 @@ function IkonBulat({ nama }: { nama: NamaIkon }) {
 }
 
 export function FormAbsenGuru({
-  tanggal: tanggalServer, zona, lokasiMadrasah,
+  penggunaId, tanggal: tanggalServer, zona, lokasiMadrasah,
 }: {
-  tanggal: string; zona: string; lokasiMadrasah: { lat: number; lng: number; radius: number } | null;
+  penggunaId: string; tanggal: string; zona: string; lokasiMadrasah: { lat: number; lng: number; radius: number } | null;
 }) {
   const router = useRouter();
   const kamera = useRef<HTMLInputElement>(null);
@@ -47,12 +47,13 @@ export function FormAbsenGuru({
   const [proses, setProses] = useState(false);
   const [pesan, setPesan] = useState<{ jenis: "ok" | "galat" | "antre"; teks: string } | null>(null);
   const tanggal = useTanggalHariIni(zona) ?? tanggalServer;
-  const antrean = useAntrean();
-  const tertunda = (antrean ?? []).some((x) => x.url === "/api/absen-guru" && (x.body as { tanggal?: string }).tanggal === tanggal);
+  const antrean = useAntrean(penggunaId);
+  const tertunda = antrean?.some((x) => !x.galat && x.url === "/api/absen-guru" && (x.body as { tanggal?: string }).tanggal === tanggal);
 
   function ambilLokasi() {
     if (!("geolocation" in navigator)) { setGalatLokasi("HP ini tidak mendukung GPS."); return; }
     setMencari(true);
+    setLokasi(null);
     setGalatLokasi(null);
     navigator.geolocation.getCurrentPosition(
       (p) => { setLokasi({ lat: p.coords.latitude, lng: p.coords.longitude, akurasi: Math.round(p.coords.accuracy) }); setMencari(false); },
@@ -67,6 +68,7 @@ export function FormAbsenGuru({
   }
 
   const jarak = lokasi && lokasiMadrasah ? jarakMeter(lokasi.lat, lokasi.lng, lokasiMadrasah.lat, lokasiMadrasah.lng) : null;
+  const luarArea = jarak !== null && lokasiMadrasah !== null && !dalamRadiusAbsen(jarak, lokasiMadrasah.radius, lokasi?.akurasi);
 
   async function pilihFoto(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
@@ -77,6 +79,7 @@ export function FormAbsenGuru({
   async function kirim() {
     setPesan(null);
     if (status === "HADIR" && !lokasi) { setPesan({ jenis: "galat", teks: "Lokasi GPS belum didapat." }); return; }
+    if (status === "HADIR" && luarArea) { setPesan({ jenis: "galat", teks: "Anda berada di luar area madrasah. Perbarui lokasi saat berada di area absen." }); return; }
     if (status === "HADIR" && !foto) { setPesan({ jenis: "galat", teks: "Ambil foto selfie dulu." }); return; }
     if (status !== "HADIR" && !keterangan.trim()) { setPesan({ jenis: "galat", teks: "Isi keterangan." }); return; }
     setProses(true);
@@ -91,13 +94,13 @@ export function FormAbsenGuru({
       keterangan: keterangan.trim() || null,
       diisiDiPerangkat: new Date().toISOString(),
     };
-    const hasil = await kirimAtauAntre("/api/absen-guru", body, `Absen saya (${tanggal})`);
+    const hasil = await kirimAtauAntre(penggunaId, "/api/absen-guru", body, `Absen saya (${tanggal})`);
     setProses(false);
     if (hasil.status === "terkirim") {
       setPesan({ jenis: "ok", teks: "Absen tercatat." });
       router.refresh();
     } else if (hasil.status === "diantre") {
-      setPesan({ jenis: "antre", teks: "Tidak ada internet. Absen disimpan di HP dan dikirim otomatis saat internet tersambung." });
+      setPesan({ jenis: "antre", teks: "Absen tersimpan di perangkat dan menunggu dikirim dari akun ini." });
     } else {
       setPesan({ jenis: "galat", teks: hasil.pesan });
     }
@@ -107,8 +110,7 @@ export function FormAbsenGuru({
     return <KartuPerhatian judul="Menunggu sinkronisasi" nada="kuning">Absen hari ini sudah tersimpan di HP dan menunggu dikirim.</KartuPerhatian>;
   }
 
-  const luarArea = jarak != null && lokasiMadrasah ? jarak > lokasiMadrasah.radius : false;
-  const siap = status === "HADIR" ? !!lokasi && !!foto : !!keterangan.trim();
+  const siap = status === "HADIR" ? !!lokasi && !luarArea && !!foto : !!keterangan.trim();
 
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
@@ -132,14 +134,14 @@ export function FormAbsenGuru({
 
         {status === "HADIR" ? (
           <>
-            <Langkah nomor={1} judul="Verifikasi lokasi (GPS)" samping={lokasi && <span className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${luarArea ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"}`}>{luarArea ? "Di luar area" : "Dalam area"}{jarak != null && ` (${jarak} m)`}</span>}>
+            <Langkah nomor={1} judul="Verifikasi lokasi (GPS)" samping={lokasi && <span role="status" className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${luarArea || jarak === null ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"}`}>{jarak === null ? "Area belum diatur" : luarArea ? "Di luar area" : "Dalam area"}{jarak != null && ` (${jarak} m)`}</span>}>
               <IkonBulat nama="absen" />
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-semibold text-slate-900">{mencari ? "Mencari lokasi GPS…" : lokasi ? "Lokasi didapat" : "Lokasi belum diambil"}</p>
                 <p className="text-xs text-slate-500">{lokasi ? `Akurasi ±${lokasi.akurasi} m${jarak != null ? ` · jarak ke madrasah ±${jarak} m` : ""}` : "Diperlukan untuk memverifikasi jarak dari titik madrasah."}</p>
                 {galatLokasi && <p className="mt-1 text-xs text-red-700">{galatLokasi}</p>}
               </div>
-              <Tombol type="button" varian={lokasi ? "garis" : "utama"} onClick={ambilLokasi} disabled={mencari}>{lokasi ? "Perbarui lokasi" : "Ambil lokasi sekarang"}</Tombol>
+              <Tombol type="button" className="col-span-2 justify-self-start sm:col-span-1" varian={lokasi ? "garis" : "utama"} onClick={ambilLokasi} disabled={mencari}>{lokasi ? "Perbarui lokasi" : "Ambil lokasi sekarang"}</Tombol>
             </Langkah>
             <Langkah nomor={2} judul="Foto selfie verifikasi">
               {foto ? (
@@ -150,7 +152,7 @@ export function FormAbsenGuru({
                 <p className="text-[13px] font-semibold text-slate-900">{foto ? "Foto selfie siap" : "Foto selfie belum diambil"}</p>
                 <p className="text-xs text-slate-500">Ambil foto langsung dari kamera HP.</p>
               </div>
-              <Tombol type="button" varian="garis" onClick={() => kamera.current?.click()}><Ikon nama="kamera" className="size-4" />{foto ? "Ambil ulang" : "Buka kamera"}</Tombol>
+              <Tombol type="button" className="col-span-2 justify-self-start sm:col-span-1" varian="garis" onClick={() => kamera.current?.click()}><Ikon nama="kamera" className="size-4" />{foto ? "Ambil ulang" : "Buka kamera"}</Tombol>
               <input ref={kamera} type="file" accept="image/*" capture="user" hidden onChange={pilihFoto} />
             </Langkah>
           </>
@@ -166,7 +168,7 @@ export function FormAbsenGuru({
       <div className="space-y-3 border-t border-slate-200 px-5 py-4">
         {status === "HADIR" && (
           <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
-            {[["Lokasi terverifikasi", !!lokasi], ["Foto selfie diambil", !!foto]].map(([label, ok]) => (
+            {[["Koordinat didapat", !!lokasi], ["Foto selfie diambil", !!foto]].map(([label, ok]) => (
               <li key={label as string} className={`flex items-center gap-1.5 ${ok ? "text-emerald-700" : "text-slate-400"}`}>
                 <span className={`grid size-4 place-items-center rounded-full border ${ok ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300"}`}>{ok && <Ikon nama="centang" className="size-3" />}</span>{label}
               </li>

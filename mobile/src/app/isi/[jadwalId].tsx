@@ -418,7 +418,7 @@ function Form({
           kelas: item.kelas.nama,
           hadir: String(rekap.H),
           ringkas,
-          antre: hasil.status === "diantre" ? "1" : "0",
+          ...(hasil.status === "diantre" ? { antreanId: hasil.id } : {}),
         },
       });
       return;

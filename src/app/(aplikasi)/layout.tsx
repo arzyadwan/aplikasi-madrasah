@@ -2,7 +2,7 @@ import Link from "next/link";
 import { wajibLogin, pimpinanAtauTU } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { KerangkaSidebar, type GrupSidebar, type ItemSidebar } from "@/components/sidebar";
-import { StatusSinkron } from "@/components/status-sinkron";
+import { AkunSinkron, StatusSinkron } from "@/components/status-sinkron";
 import { TombolKeluar } from "@/components/tombol-keluar";
 import { keluar } from "../login/aksi";
 import { NAMA_APLIKASI, NAMA_SEKOLAH } from "@/lib/merek";
@@ -67,23 +67,25 @@ export default async function LayoutAplikasi({ children }: LayoutProps<"/">) {
           <p className="truncate text-xs text-slate-500">{NAMA_PERAN[u.peran]}</p>
         </div>
       </Link>
-      <TombolKeluar aksi={keluar} />
+        <TombolKeluar aksi={keluar} penggunaId={u.id} />
     </div>
   );
   const profilRingkas = (
     <div className="flex flex-col items-center gap-1.5 border-t border-slate-200/80 py-3">
       <Link href="/akun" title={`Akun saya, ${u.nama}`} aria-label="Akun saya" className="rounded-full hover:ring-4 hover:ring-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-utama-700">{avatar}</Link>
-      <TombolKeluar aksi={keluar} />
+      <TombolKeluar aksi={keluar} penggunaId={u.id} />
     </div>
   );
 
   return (
-    <KerangkaSidebar grup={grup} lainnya={lainnya} merek={merek} logo={logo} profil={profil} profilRingkas={profilRingkas} status={<StatusSinkron />}>
-      <div className="min-w-0">
-        <main className="relative w-full min-w-0 px-4 py-5 lg:px-8 lg:py-7">
-          {children}
-        </main>
-      </div>
-    </KerangkaSidebar>
+    <AkunSinkron penggunaId={u.id}>
+      <KerangkaSidebar grup={grup} lainnya={lainnya} merek={merek} logo={logo} profil={profil} profilRingkas={profilRingkas} status={<StatusSinkron />}>
+        <div className="min-w-0">
+          <main className="relative w-full min-w-0 px-4 py-5 lg:px-8 lg:py-7">
+            {children}
+          </main>
+        </div>
+      </KerangkaSidebar>
+    </AkunSinkron>
   );
 }

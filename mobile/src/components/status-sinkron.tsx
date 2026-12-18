@@ -47,7 +47,7 @@ export function StatusSinkron() {
         contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16, gap: 12 }}
         ListHeaderComponent={<View style={{ gap: 10 }}>
           <Judul>Antrean pengiriman</Judul>
-          {terakhir && <T>Terkirim {terakhir}</T>}
+          {terakhir && <T>Terkirim {terakhir.label}</T>}
           <Tombol jenis="garis" judul="Tutup" onPress={() => setBuka(false)} />
         </View>}
         renderItem={({ item: x }) => <Kartu>

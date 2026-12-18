@@ -1,6 +1,12 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
 export const SANDI = "madrasah123";
+
+export async function pemilik(request: APIRequestContext) {
+  const res = await request.get("/api/m/saya");
+  expect(res.ok()).toBe(true);
+  return { "X-Madrasah-Pemilik": (await res.json()).pengguna.id as string };
+}
 
 export async function masuk(page: Page, username: string, sandi = SANDI) {
   await page.goto("/login");

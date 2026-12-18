@@ -16,29 +16,44 @@ export type ItemAntrean = {
   galat?: string;
 };
 
-const KUNCI = "antrean_madrasah_v1";
+const KUNCI_LAMA = "antrean_madrasah_v1";
 export const EVENT_ANTREAN = "antrean-berubah";
 
-export function bacaAntrean(): ItemAntrean[] {
-  if (typeof window === "undefined") return [];
+export function bacaAntreanMentah(penggunaId: string): string {
   try {
-    return JSON.parse(localStorage.getItem(KUNCI) ?? "[]") as ItemAntrean[];
+    return localStorage.getItem(`antrean_madrasah_v2:${penggunaId}`) ?? "[]";
   } catch {
-    return [];
+    return "[]";
   }
 }
 
-function simpan(list: ItemAntrean[]) {
+export function uraikanAntrean(raw: string): ItemAntrean[] {
   try {
-    localStorage.setItem(KUNCI, JSON.stringify(list));
+    const hasil = JSON.parse(raw);
+    return Array.isArray(hasil) ? hasil : [];
+  } catch { return []; }
+}
+
+export function bacaAntrean(penggunaId: string): ItemAntrean[] {
+  return uraikanAntrean(bacaAntreanMentah(penggunaId));
+}
+
+export function adaAntreanLama(): boolean {
+  try { return uraikanAntrean(localStorage.getItem(KUNCI_LAMA) ?? "[]").length > 0; }
+  catch { return false; }
+}
+
+function simpan(penggunaId: string, list: ItemAntrean[]) {
+  try {
+    localStorage.setItem(`antrean_madrasah_v2:${penggunaId}`, JSON.stringify(list));
   } catch {
     throw new Error("Memori HP penuh. Kirim data yang tertunda dulu.");
   }
   window.dispatchEvent(new Event(EVENT_ANTREAN));
 }
 
-export function hapusDariAntrean(id: string) {
-  simpan(bacaAntrean().filter((x) => x.id !== id));
+export function hapusDariAntrean(penggunaId: string, id: string) {
+  simpan(penggunaId, bacaAntrean(penggunaId).filter((x) => x.id !== id));
 }
 
 export function idBaru(): string {
@@ -51,63 +66,66 @@ export type HasilKirim =
   | { status: "diantre" }
   | { status: "ditolak"; pesan: string };
 
-async function kirim(url: string, body: unknown): Promise<Response> {
+async function kirim(penggunaId: string, url: string, body: unknown): Promise<Response> {
   return fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-Madrasah-Pemilik": penggunaId },
     body: JSON.stringify(body),
     credentials: "same-origin",
   });
 }
 
 /** Coba kirim; bila offline atau server tidak terjangkau, simpan ke antrean. */
-export async function kirimAtauAntre(url: string, body: unknown, label: string): Promise<HasilKirim> {
+export async function kirimAtauAntre(penggunaId: string, url: string, body: unknown, label: string): Promise<HasilKirim> {
   try {
-    const res = await kirim(url, body);
+    const res = await kirim(penggunaId, url, body);
     if (res.ok) return { status: "terkirim", data: await res.json() };
-    if (res.status >= 500 || res.status === 408 || res.status === 429) throw new Error("server");
+    if (res.status >= 500 || res.status === 401 || res.status === 408 || res.status === 429) throw new Error("server");
     const j = await res.json().catch(() => ({}));
     return { status: "ditolak", pesan: (j as { pesan?: string }).pesan ?? `Gagal (${res.status})` };
   } catch {
-    simpan([...bacaAntrean(), { id: idBaru(), url, body, label, dibuat: new Date().toISOString() }]);
-    return { status: "diantre" };
+    try {
+      simpan(penggunaId, [...bacaAntrean(penggunaId), { id: idBaru(), url, body, label, dibuat: new Date().toISOString() }]);
+      return { status: "diantre" };
+    } catch (e) {
+      return { status: "ditolak", pesan: (e as Error).message };
+    }
   }
 }
 
-let sedangSinkron = false;
+const sedangSinkron = new Set<string>();
 
 /** Kirim semua isi antrean. Berhenti bila masih offline. */
-export async function sinkronkan(): Promise<{ terkirim: number; ditolak: number; sisa: number }> {
-  if (sedangSinkron) return { terkirim: 0, ditolak: 0, sisa: bacaAntrean().length };
-  sedangSinkron = true;
+export async function sinkronkan(penggunaId: string): Promise<{ terkirim: number; ditolak: number; sisa: number }> {
+  if (sedangSinkron.has(penggunaId)) return { terkirim: 0, ditolak: 0, sisa: bacaAntrean(penggunaId).length };
+  sedangSinkron.add(penggunaId);
   let terkirim = 0;
   let ditolak = 0;
   try {
-    for (const item of bacaAntrean()) {
+    for (const item of bacaAntrean(penggunaId)) {
       if (item.galat) continue;
       let res: Response;
       try {
-        res = await kirim(item.url, item.body);
+        res = await kirim(penggunaId, item.url, item.body);
       } catch {
         break; // masih offline
       }
       if (res.ok) {
-        hapusDariAntrean(item.id);
+        hapusDariAntrean(penggunaId, item.id);
         terkirim++;
-      } else if (res.status >= 500 || res.status === 429) {
+      } else if (res.status >= 500 || [401, 408, 429].includes(res.status)) {
         break;
       } else {
         const j = await res.json().catch(() => ({}));
         const pesan = (j as { pesan?: string }).pesan ?? `Ditolak server (${res.status})`;
-        if (res.status === 401) break; // perlu login ulang, coba lagi nanti
-        simpan(bacaAntrean().map((x) => (x.id === item.id ? { ...x, galat: pesan } : x)));
+        simpan(penggunaId, bacaAntrean(penggunaId).map((x) => (x.id === item.id ? { ...x, galat: pesan } : x)));
         ditolak++;
       }
     }
   } finally {
-    sedangSinkron = false;
+    sedangSinkron.delete(penggunaId);
   }
-  return { terkirim, ditolak, sisa: bacaAntrean().length };
+  return { terkirim, ditolak, sisa: bacaAntrean(penggunaId).length };
 }
 
 /** Simpan salinan data untuk dipakai saat offline */

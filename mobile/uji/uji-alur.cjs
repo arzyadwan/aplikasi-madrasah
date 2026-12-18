@@ -1,107 +1,140 @@
-const { chromium, devices } = require(require.resolve("playwright", { paths: [__dirname + "/../.."] }));
-const OUT = process.argv[2] ?? "./", BASE = process.env.ALAMAT_WEB ?? "http://127.0.0.1:8090";
-const cek = (kondisi, pesan) => { if (!kondisi) throw new Error("GAGAL: " + pesan); console.log("✓ " + pesan); };
-async function login(p, u) {
-  await p.goto(BASE + "/");
-  await p.getByTestId("username").waitFor();
-  if (await p.getByTestId("alamat").count()) await p.getByTestId("alamat").fill(BASE);
-  await p.getByTestId("username").fill(u);
-  await p.getByTestId("sandi").fill("madrasah123");
-  await p.getByTestId("tombol-masuk").click();
+const { chromium, devices, expect } = require(require.resolve("@playwright/test", { paths: [__dirname + "/../.."] }));
+const { mkdir } = require("node:fs/promises");
+const path = require("node:path");
+
+const OUT = process.argv[2] ?? ".";
+const BASE = process.env.ALAMAT_WEB ?? "http://127.0.0.1:8090";
+const SANDI_UJI = "madrasah123";
+if (!["127.0.0.1", "localhost", "[::1]"].includes(new URL(BASE).hostname)) {
+  throw new Error("Gunakan proxy lokal yang terhubung ke database contoh.");
 }
+
+async function masuk(page, username, sandi = SANDI_UJI) {
+  await page.getByTestId("username").fill(username);
+  await page.getByTestId("sandi").fill(sandi);
+  await page.getByTestId("tombol-masuk").click();
+}
+
+function responsPost(page, alamat) {
+  return page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === alamat);
+}
+
+async function tangkap(page, nama) {
+  await page.screenshot({ path: path.join(OUT, nama + ".png") });
+}
+
+async function guruSatuKelas(request) {
+  for (let i = 1; i <= 19; i++) {
+    const username = "guru" + String(i).padStart(2, "0");
+    const login = await request.post(BASE + "/api/m/login", { data: { username, password: SANDI_UJI } });
+    expect(login.status()).toBe(200);
+    const { token } = await login.json();
+    const headers = { Authorization: "Bearer " + token };
+    const hari = await request.get(BASE + "/api/m/hari-ini", { headers });
+    expect(hari.status()).toBe(200);
+    const { data, absenSaya } = await hari.json();
+    if (!absenSaya && data.jadwal.filter((j) => j.milikSaya).length === 1) {
+      const profil = await request.get(BASE + "/api/m/saya", { headers });
+      expect(profil.status()).toBe(200);
+      return { username, madrasah: (await profil.json()).madrasah };
+    }
+  }
+  throw new Error("Butuh database demo baru dengan satu jadwal untuk salah satu akun guru hari ini.");
+}
+
+async function ujiGuru(browser) {
+  const context = await browser.newContext({
+    ...devices["Pixel 7"], deviceScaleFactor: 1, timezoneId: "Asia/Makassar",
+    permissions: ["geolocation", "camera"], geolocation: { latitude: -4.0716, longitude: 122.0449, accuracy: 12 },
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto(BASE);
+    await expect(page.getByTestId("username")).toBeVisible();
+    await tangkap(page, "1-login");
+    const { username, madrasah } = await guruSatuKelas(context.request);
+    const areaDiatur = madrasah.lat != null && madrasah.lng != null;
+    if (areaDiatur) await context.setGeolocation({ latitude: madrasah.lat, longitude: madrasah.lng, accuracy: 12 });
+    await masuk(page, username, "keliru");
+    await expect(page.getByText(/Nama pengguna atau kata sandi salah/)).toBeVisible();
+
+    await masuk(page, username);
+    await page.waitForURL("**/absen");
+    await expect(page.getByText(areaDiatur ? "Anda di area madrasah" : "Koordinat didapat", { exact: true })).toBeVisible();
+    await tangkap(page, "2-absen");
+    const [pemilih] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      page.getByRole("button", { name: "Ambil selfie", exact: true }).click(),
+    ]);
+    const foto = await page.screenshot({ type: "jpeg", clip: { x: 0, y: 0, width: 200, height: 200 } });
+    await pemilih.setFiles({ name: "selfie-contoh.jpg", mimeType: "image/jpeg", buffer: foto });
+    const [absen] = await Promise.all([
+      responsPost(page, "/api/absen-guru"),
+      page.getByRole("button", { name: "Kirim absen", exact: true }).click(),
+    ]);
+    expect(absen.status()).toBe(200);
+    await expect(page.getByRole("heading", { name: "Absen tercatat" })).toBeVisible();
+
+    await page.goto(BASE);
+    const tugas = page.getByRole("button", { name: "Absen siswa", exact: true });
+    await expect(tugas).toBeVisible();
+    await tangkap(page, "3-hari-ini");
+    await tugas.click();
+    await page.getByRole("button", { name: /, Sakit$/ }).first().click();
+    await tangkap(page, "4-siswa");
+    await page.getByRole("button", { name: "Lanjut", exact: true }).click();
+    const kirim = page.getByRole("button", { name: "Kirim absen dan materi" });
+    await kirim.click();
+    await expect(page.getByText("Materi yang diajarkan wajib diisi.")).toBeVisible();
+    await page.getByPlaceholder("Contoh: Pecahan senilai").fill("Uji aplikasi HP: pecahan senilai");
+
+    // Putuskan API. Ekspor web masih perlu memuat bundel layar yang sudah terpasang di APK.
+    await page.route("**/api/**", (route) => route.abort("internetdisconnected"));
+    await kirim.click();
+    await expect(page.getByRole("heading", { name: "Tersimpan di HP", exact: true })).toBeVisible();
+    await expect(page.getByText("Masih ada isian yang menunggu dikirim")).toBeVisible();
+    await page.getByRole("button", { name: "Kembali ke Hari ini" }).click();
+    await expect(page.getByRole("heading", { name: "Isian tersimpan di HP" })).toBeVisible();
+    await expect(page.getByText("Tugas hari ini beres")).toHaveCount(0);
+    await tangkap(page, "5-menunggu");
+
+    await context.setOffline(true);
+    await page.unroute("**/api/**");
+    const terkirim = responsPost(page, "/api/pertemuan");
+    await context.setOffline(false);
+    expect((await terkirim).status()).toBe(200);
+    await expect(page.getByRole("heading", { name: "Tugas hari ini beres" })).toBeVisible();
+    await tangkap(page, "6-terkirim");
+    console.log("Guru: login, GPS dan foto contoh, absen siswa, jurnal, status antre, dan sinkron ulang lulus.");
+  } finally {
+    await context.close();
+  }
+}
+
+async function ujiKepala(browser) {
+  const page = await browser.newPage({ ...devices["Pixel 7"], deviceScaleFactor: 1, timezoneId: "Asia/Makassar" });
+  try {
+    await page.goto(BASE);
+    await masuk(page, "kepala");
+    await page.getByRole("tab", { name: /Periksa/ }).click();
+    await expect(page.getByText("Uji aplikasi HP: pecahan senilai", { exact: true })).toBeVisible();
+    await tangkap(page, "7-jurnal-kepala");
+    console.log("Kepala: jurnal yang dikirim ulang terlihat.");
+  } finally {
+    await page.close();
+  }
+}
+
 (async () => {
-  const b = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
-  const hp = { ...devices["Pixel 7"], deviceScaleFactor: 1 };
-  const ctx = await b.newContext({ ...hp, timezoneId: "Asia/Makassar", permissions: ["geolocation"], geolocation: { latitude: -4.0716, longitude: 122.0449, accuracy: 12 } });
-  const p = await ctx.newPage();
-  p.on("pageerror", (e) => console.log("pageerror:", e.message));
-  await p.goto(BASE + "/"); await p.screenshot({ path: OUT + "1-login.png" });
-
-  // login salah
-  await p.getByTestId("alamat").fill(BASE); await p.getByTestId("username").fill("guru05"); await p.getByTestId("sandi").fill("salah");
-  await p.getByTestId("tombol-masuk").click();
-  await p.getByText("Nama pengguna atau kata sandi salah.").waitFor(); cek(true, "login salah ditolak");
-
-  await login(p, "guru05");
-  await p.getByText("Jadwal mengajar").waitFor(); cek(true, "login guru05 → Hari Ini");
-  await p.screenshot({ path: OUT + "2-hari-ini.png" });
-  const jadwal = p.locator('[data-testid^="jadwal-"]');
-  const n = await jadwal.count(); cek(n >= 1, `ada ${n} jadwal`);
-
-  // isi jadwal pertama
-  await jadwal.first().click();
-  await p.getByText("Kehadiran siswa").waitFor();
-  await p.getByRole("button", { name: /Ubah kehadiran siswa/ }).click();
-  const radio = p.getByRole("radio");
-  await radio.nth(1 * 4 + 3).click(); // siswa ke-2 → A
-  await p.screenshot({ path: OUT + "3-isi.png" });
-  await p.getByLabel("Materi yang diajarkan *").fill("Persamaan linear satu variabel (dari aplikasi HP)");
-  await p.getByRole("button", { name: /^Simpan/ }).first().click();
-  await p.getByText("Terkirim.", { exact: true }).waitFor(); cek(true, "absen + jurnal terkirim");
-  await p.getByText("Sudah diisi").first().waitFor(); cek(true, "status jadwal menjadi Sudah diisi");
-
-  // absen GPS + selfie
-  await p.getByRole("tab", { name: /Absen Saya/ }).click();
-  const ambil = p.getByRole("button", { name: "Ambil lokasi", exact: true });
-  if (await ambil.isVisible()) await ambil.click();
-  await p.getByText(/Lokasi didapat \(akurasi ±12 m\)/).waitFor(); cek(true, "lokasi GPS didapat");
-  const foto = await p.screenshot({ type: "jpeg", quality: 50, clip: { x: 0, y: 0, width: 300, height: 300 } });
-  const [pilih] = await Promise.all([p.waitForEvent("filechooser"), p.getByRole("button", { name: "Buka kamera" }).click()]);
-  await pilih.setFiles({ name: "selfie.jpg", mimeType: "image/jpeg", buffer: foto });
-  await p.getByLabel("Pratinjau selfie").waitFor(); cek(true, "foto selfie dipilih dan diperkecil");
-  await p.screenshot({ path: OUT + "4-absen.png" });
-  await p.getByRole("button", { name: "Kirim absen" }).click();
-  await p.getByText(/Tercatat pukul/).waitFor({ timeout: 15000 }); cek(true, "absen hadir tercatat");
-  await p.getByLabel("Foto absen").waitFor(); cek(true, "foto absen tampil (diunduh dengan token)");
-  await p.screenshot({ path: OUT + "5-absen-selesai.png" });
-
-  await p.getByRole("tab", { name: /Riwayat/ }).click();
-  await p.getByText("Persamaan linear satu variabel (dari aplikasi HP)").waitFor(); cek(true, "riwayat menampilkan jurnal");
-  await p.screenshot({ path: OUT + "7-riwayat.png" });
-
-  await p.getByRole("tab", { name: /Akun/ }).click();
-  p.once("dialog", (d) => d.accept());
-  await p.getByRole("button", { name: "Keluar" }).click();
-  await login(p, "guru01");
-  await p.getByText("Jadwal mengajar").waitFor(); cek(true, "login guru01");
-  const jadwal2 = p.locator('[data-testid^="jadwal-"]');
-  const n2 = await jadwal2.count(); cek(n2 >= 2, `guru01 punya ${n2} jadwal`);
-  // offline: isi jadwal lain saat offline lalu online
-  await p.getByRole("tab", { name: /Hari Ini/ }).click();
-  await p.getByText("Jadwal mengajar").waitFor();
-  if (n2 >= 2) {
-    // versi web memuat kode layar lewat jaringan: buka sekali saat online (di APK semua kode sudah terpasang)
-    await jadwal2.nth(1).click();
-    await p.getByText("Kehadiran siswa").waitFor();
-    await p.goBack();
-    await p.getByText("Jadwal mengajar").waitFor();
-    await ctx.setOffline(true);
-    await jadwal2.nth(1).click();
-    await p.getByText("Kehadiran siswa").waitFor();
-    await p.getByLabel("Materi yang diajarkan *").fill("Diisi saat offline di aplikasi HP");
-    await p.getByRole("button", { name: /^Simpan/ }).first().click();
-    await p.getByText(/Tersimpan di HP, menunggu dikirim/).waitFor(); cek(true, "isian offline masuk antrean");
-    await p.getByRole("button", { name: /1 menunggu/ }).last().waitFor(); cek(true, "penanda '1 menunggu' tampil");
-    await p.screenshot({ path: OUT + "6-offline.png" });
-    await ctx.setOffline(false);
-    await p.getByRole("button", { name: /menunggu/ }).first().waitFor({ state: "detached", timeout: 30000 }); cek(true, "antrean terkirim otomatis saat online");
-    await p.getByRole("button", { name: "Kembali ke jadwal" }).click();
-    await p.getByText("Jadwal mengajar").waitFor();
-    await p.getByText("Sudah diisi").nth(1).waitFor(); cek(true, "kedua jadwal guru01 berstatus Sudah diisi");
-  } else console.log("- lewati uji offline (hanya 1 jadwal)");
-
-  await p.getByRole("tab", { name: /Akun/ }).click();
-  p.once("dialog", (d) => d.accept());
-  await p.getByRole("button", { name: "Keluar" }).click();
-  // kepala
-  await login(p, "kepala");
-  await p.getByText("Pantauan harian").waitFor(); cek(true, "kepala → Pantauan");
-  await p.screenshot({ path: OUT + "8-pantauan.png", fullPage: true });
-  await p.getByRole("button", { name: "Periksa jurnal" }).click();
-  const kartu = p.getByText("Persamaan linear satu variabel (dari aplikasi HP)");
-  await kartu.waitFor();
-  await p.getByLabel("Catatan untuk guru (opsional)").first().fill("Bagus");
-  await p.screenshot({ path: OUT + "9-jurnal.png" });
-  await b.close();
-  console.log("SELESAI");
-})().catch((e) => { console.error(e.message); process.exit(1); });
+  await mkdir(OUT, { recursive: true });
+  const browser = await chromium.launch({
+    ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
+    args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+  });
+  try {
+    await ujiGuru(browser);
+    await ujiKepala(browser);
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => { console.error(e.message); process.exitCode = 1; });

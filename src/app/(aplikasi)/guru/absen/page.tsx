@@ -59,7 +59,7 @@ export default async function HalamanAbsenSaya() {
               </div>
             </section>
           ) : (
-            <FormAbsenGuru tanggal={tanggal} zona={ZONA} lokasiMadrasah={pengaturan?.lat != null && pengaturan.lng != null
+            <FormAbsenGuru penggunaId={u.id} tanggal={tanggal} zona={ZONA} lokasiMadrasah={pengaturan?.lat != null && pengaturan.lng != null
               ? { lat: pengaturan.lat, lng: pengaturan.lng, radius: pengaturan.radiusMeter } : null} />
           )}
         </div>

@@ -26,8 +26,8 @@ export default function JadwalHP({ hari, namaHari, baris, hariAwal, hapusJadwal 
 
   return (
     <section aria-label="Jadwal versi ponsel" className="min-w-0 space-y-3">
-      <div className="min-w-0 overflow-x-auto rounded-xl border border-slate-200 bg-white px-3 py-3">
-        <div role="group" aria-label="Pilih hari" className="flex w-max gap-2">
+      <div className="min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-3">
+        <div role="group" aria-label="Pilih hari" className="flex flex-wrap gap-2">
           {hari.map((h) => {
             const aktif = h === terpilih;
             return (

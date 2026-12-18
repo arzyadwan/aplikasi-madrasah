@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { GalatApi, penggunaApi, tangani } from "@/lib/api";
+import { GalatApi, penggunaApiIsian, tangani } from "@/lib/api";
 import { bolehIsi, jamBuka, sudahBuka } from "@/lib/aturan-isi";
 import { pilihanPengganti } from "@/lib/data-guru";
 import { mapelPertemuan } from "@/lib/mapel-pengganti";
@@ -30,7 +30,7 @@ const skema = z.object({
 
 /** Simpan absen siswa + jurnal untuk satu jadwal pada satu tanggal */
 export const POST = tangani(async (req: Request) => {
-  const u = await penggunaApi(req);
+  const u = await penggunaApiIsian(req);
   const hasil = skema.safeParse(await req.json().catch(() => null));
   if (!hasil.success) throw new GalatApi(400, hasil.error.issues[0]?.message ?? "Data tidak valid.");
   const d = hasil.data;

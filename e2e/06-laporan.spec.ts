@@ -29,7 +29,7 @@ test("kepala mengunduh tiga jenis laporan Excel", async ({ page }) => {
   expect(wbGuru.worksheets.map((w) => w.name)).toEqual(["Rekap", "Harian"]);
   const rekap = wbGuru.getWorksheet("Rekap")!;
   const isiRekap = rekap.getSheetValues().flat().map(String).join(" ");
-  expect(isiRekap).toContain("Rekap Kehadiran Guru");
+  expect(isiRekap).toContain("Rekap Kehadiran Pegawai");
 
   const jurnal = await page.request.get(`/api/laporan?jenis=jurnal&dari=${dari}&sampai=${sampai}`);
   const wbJurnal = await bukaExcel(await jurnal.body());
@@ -40,7 +40,7 @@ test("kepala mengunduh tiga jenis laporan Excel", async ({ page }) => {
 
 test("wali kelas hanya bisa mengunduh rekap kelasnya sendiri", async ({ page }) => {
   await masuk(page, "guru01");
-  await page.getByRole("link", { name: "Kelas Saya" }).click();
+  await page.getByRole("navigation", { name: "Menu utama" }).getByRole("link", { name: /^Kelas / }).click();
   await expect(page.getByRole("heading", { name: /^Kelas / })).toBeVisible();
   const href = await page.getByRole("link", { name: "Unduh Excel" }).getAttribute("href");
   const milikSendiri = await page.request.get(href!);

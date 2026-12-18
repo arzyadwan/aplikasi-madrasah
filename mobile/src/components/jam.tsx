@@ -24,14 +24,17 @@ export function Ket({ jenis, teks }: { jenis: JenisKet; teks: string }) {
   </View>;
 }
 
-export type BlokJam = { id: string; mulai: number; selesai: number; teks: string; keadaan: KeadaanJadwal };
-const BLOK: Record<KeadaanJadwal, { latar: string; teks: string; garis: string }> = {
+export type KeadaanBlok = KeadaanJadwal | "MENUNGGU" | "DITOLAK";
+export type BlokJam = { id: string; mulai: number; selesai: number; teks: string; keadaan: KeadaanBlok };
+const BLOK: Record<KeadaanBlok, { latar: string; teks: string; garis: string }> = {
   TERISI: { latar: "#CBEBDC", teks: W.utama, garis: "#CBEBDC" },
   BERJALAN: { latar: W.emas, teks: "#3D2600", garis: W.emas },
   LEWAT: { latar: "#FFD9D4", teks: "#8E1B12", garis: "#FFD9D4" },
   NANTI: { latar: "transparent", teks: W.putih, garis: "#8CC3AE" },
+  MENUNGGU: { latar: W.kuningMuda, teks: W.kuning, garis: W.kuning },
+  DITOLAK: { latar: W.merahMuda, teks: W.merah, garis: W.merah },
 };
-const NAMA_KEADAAN: Record<KeadaanJadwal, string> = { TERISI: "sudah diisi", BERJALAN: "sedang berjalan", LEWAT: "lewat, belum diisi", NANTI: "nanti" };
+const NAMA_KEADAAN: Record<KeadaanBlok, string> = { TERISI: "terkirim", BERJALAN: "sedang berjalan", LEWAT: "lewat, belum diisi", NANTI: "nanti", MENUNGGU: "menunggu dikirim", DITOLAK: "perlu diperbaiki" };
 
 /** Pita jam pelajaran milik satu guru, diletakkan di atas blok hijau. */
 export function PitaJam({ jumlah, blok }: { jumlah: number; blok: BlokJam[] }) {

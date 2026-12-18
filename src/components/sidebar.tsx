@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Ikon, type NamaIkon } from "./ikon";
 import { itemAktif } from "@/lib/menu";
 
@@ -57,10 +57,24 @@ export function KerangkaSidebar({ grup, lainnya = [], merek, logo, profil, profi
   // Panel HP terbuka hanya untuk halaman tempat ia dibuka: pindah halaman = otomatis tertutup
   const [bukaDi, setBukaDi] = useState<string | null>(null);
   const bukaHp = bukaDi === path;
+  const panelHp = useRef<HTMLDialogElement>(null);
+  const pembukaHp = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!bukaHp) panelHp.current?.close();
+  }, [bukaHp]);
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const tutupDiDesktop = () => { if (desktop.matches) panelHp.current?.close(); };
+    desktop.addEventListener("change", tutupDiDesktop);
+    return () => desktop.removeEventListener("change", tutupDiDesktop);
+  }, []);
   const semuaItem = [...grup.flatMap((g) => g.item), ...lainnya];
   const aktif = itemAktif(path, semuaItem);
   const judulAktif = semuaItem.find((i) => i.href === aktif)?.label ?? "";
-  const setBukaHp = (b: boolean) => setBukaDi(b ? path : null);
+  function bukaMenuHp() {
+    panelHp.current?.showModal();
+    setBukaDi(path);
+  }
   const ubahLipat = () => { localStorage.setItem("sidebar_lipat", lipat ? "0" : "1"); window.dispatchEvent(new Event("sidebar_lipat")); };
 
   const ikonPanel = (buka: boolean) => (
@@ -91,26 +105,29 @@ export function KerangkaSidebar({ grup, lainnya = [], merek, logo, profil, profi
 
       {/* HP: bar atas tipis (hamburger · nama halaman · status) + panel menu dari kiri */}
       <div className="sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-slate-200/80 bg-white pr-3 pl-1.5 lg:hidden">
-        <button type="button" onClick={() => setBukaHp(true)} aria-label="Buka menu" aria-expanded={bukaHp}
+        <button ref={pembukaHp} type="button" onClick={bukaMenuHp} aria-label="Buka menu" aria-expanded={bukaHp} aria-controls="menu-ponsel"
           className="grid size-10 shrink-0 place-items-center rounded-lg text-slate-700 hover:bg-slate-100">
           <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
         <p className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{judulAktif}</p>
         {status}
       </div>
-      <aside aria-label="Menu" aria-hidden={!bukaHp} inert={!bukaHp}
-        className={`fixed inset-y-0 left-0 z-40 flex w-[280px] max-w-[85vw] flex-col bg-white shadow-xl transition-transform duration-200 lg:hidden ${bukaHp ? "translate-x-0" : "-translate-x-full"}`}>
-        <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-100 pr-2 pl-4">
-          {merek}
-          <button type="button" onClick={() => setBukaHp(false)} aria-label="Tutup menu"
-            className="grid size-9 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800">
-            <Ikon nama="tutup" className="size-5" />
-          </button>
+      <dialog id="menu-ponsel" ref={panelHp} aria-label="Menu utama"
+        onClose={() => { setBukaDi(null); pembukaHp.current?.focus(); }}
+        onClick={(e) => { if (e.target === e.currentTarget) panelHp.current?.close(); }}
+        className="fixed inset-y-0 right-auto left-0 m-0 h-dvh max-h-none w-[280px] max-w-[85vw] bg-white p-0 shadow-xl backdrop:bg-slate-900/30 lg:hidden">
+        <div className="flex h-full flex-col">
+          <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-100 pr-2 pl-4">
+            {merek}
+            <button type="button" onClick={() => panelHp.current?.close()} aria-label="Tutup menu"
+              className="grid size-9 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800">
+              <Ikon nama="tutup" className="size-5" />
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4"><NavSidebar grup={grup} aktif={aktif} onPilih={() => panelHp.current?.close()} /></div>
+          {profil}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4"><NavSidebar grup={grup} aktif={aktif} onPilih={() => setBukaHp(false)} /></div>
-        {profil}
-      </aside>
-      {bukaHp && <div className="fixed inset-0 z-30 bg-slate-900/30 lg:hidden" onClick={() => setBukaHp(false)} aria-hidden="true" />}
+      </dialog>
 
       {children}
     </div>

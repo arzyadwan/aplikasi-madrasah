@@ -11,8 +11,9 @@ import type { DataHariIni } from "@/lib/tipe";
 /** Daftar jadwal mengajar hari ini. Data disimpan di HP agar bisa dipakai saat offline. */
 export function DaftarHariIni({ data: dataServer, zona }: { data: DataHariIni; zona: string }) {
   const hariIni = useTanggalHariIni(zona);
-  const cache = useCache<DataHariIni>("hari-ini");
-  const antrean = useAntrean();
+  const kunciCache = `hari-ini:${dataServer.penggunaId}`;
+  const cache = useCache<DataHariIni>(kunciCache);
+  const antrean = useAntrean(dataServer.penggunaId);
   const kini = useJamKini(zona);
 
   // Halaman dari cache offline bisa berisi data lama; pakai salinan terbaru di HP bila lebih baru.
@@ -20,14 +21,14 @@ export function DaftarHariIni({ data: dataServer, zona }: { data: DataHariIni; z
   const kedaluwarsa = hariIni !== null && data.tanggal !== hariIni;
 
   useEffect(() => {
-    if (hariIni && dataServer.tanggal === hariIni) simpanCache("hari-ini", dataServer);
-  }, [dataServer, hariIni]);
+    if (hariIni && dataServer.tanggal === hariIni) simpanCache(kunciCache, dataServer);
+  }, [dataServer, hariIni, kunciCache]);
 
   const menunggu = useMemo(() => {
     const s = new Set<string>();
     for (const x of antrean ?? []) {
       const b = x.body as { jadwalId?: string; tanggal?: string };
-      if (x.url === "/api/pertemuan" && b.jadwalId && b.tanggal === data.tanggal) s.add(b.jadwalId);
+      if (!x.galat && x.url === "/api/pertemuan" && b.jadwalId && b.tanggal === data.tanggal) s.add(b.jadwalId);
     }
     return s;
   }, [antrean, data.tanggal]);

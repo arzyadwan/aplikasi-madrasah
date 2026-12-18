@@ -3,16 +3,16 @@
 import { Ikon } from "./ikon";
 import { bacaAntrean } from "@/lib/antrean";
 
-/** Keluar: hapus salinan data di HP agar tidak terlihat oleh pengguna berikutnya. */
-export function TombolKeluar({ aksi }: { aksi: () => Promise<void> }) {
+/** Isian tertunda tetap tersedia saat pemiliknya masuk kembali. */
+export function TombolKeluar({ aksi, penggunaId }: { aksi: () => Promise<void>; penggunaId: string }) {
   return (
     <form action={aksi} onSubmit={(e) => {
-      const n = bacaAntrean().length;
-      if (n > 0 && !confirm(`Ada ${n} data yang belum terkirim. Jika keluar sekarang, data itu akan terhapus dari HP. Tetap keluar?`)) {
+      const n = bacaAntrean(penggunaId).length;
+      if (n > 0 && !confirm(`Ada ${n} isian belum terkirim. Masuk kembali dengan akun ini untuk melanjutkan pengiriman. Tetap keluar?`)) {
         e.preventDefault();
         return;
       }
-      Object.keys(localStorage).filter((k) => k.startsWith("cache_") || k.startsWith("antrean_")).forEach((k) => localStorage.removeItem(k));
+      Object.keys(localStorage).filter((k) => k.startsWith("cache_")).forEach((k) => localStorage.removeItem(k));
       navigator.serviceWorker?.controller?.postMessage("hapus-cache");
     }}>
       <button type="submit" aria-label="Keluar" title="Keluar"

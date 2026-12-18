@@ -35,6 +35,19 @@ export async function penggunaApi(req: Request, peran?: Peran[]): Promise<Penggu
   return u;
 }
 
+/** Isian web harus tetap terikat ke akun yang membuatnya, termasuk setelah masuk ulang. */
+export async function penggunaApiIsian(req: Request): Promise<PenggunaAktif> {
+  const u = await penggunaApi(req);
+  const pemilik = req.headers.get("X-Madrasah-Pemilik");
+  if (pemilik !== null && pemilik !== u.id) throw new GalatApi(401, "Masuk kembali dengan akun pemilik isian.");
+  const auth = req.headers.get("Authorization");
+  const pakaiToken = auth?.startsWith("Bearer ") && auth.slice(7).trim();
+  if (pemilik === null && !pakaiToken) {
+    throw new GalatApi(428, "Muat ulang halaman untuk mengirim isian dari akun ini.");
+  }
+  return u;
+}
+
 /** Bungkus handler agar GalatApi menjadi respons JSON yang rapi */
 export function tangani<A extends unknown[]>(fn: (...a: A) => Promise<Response>) {
   return async (...a: A): Promise<Response> => {
