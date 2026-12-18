@@ -64,13 +64,16 @@ function urut<T>(kerja: () => Promise<T>) {
 }
 
 let buktiAbsen: string | null = null;
-let terakhir = "";
+type BuktiKirim = { id: string; label: string };
+let terakhir: BuktiKirim | null = null;
+const terkirim = new Map<string, BuktiKirim>();
 export function useBuktiAbsen() {
   return useSyncExternalStore(langganan, () => buktiAbsen, () => buktiAbsen);
 }
 function langganan(cb: () => void) { pendengar.add(cb); return () => { pendengar.delete(cb); }; }
-export function useTerkirim() {
-  return useSyncExternalStore(langganan, () => terakhir, () => terakhir);
+export function useTerkirim(id?: string) {
+  const baca = () => id ? terkirim.get(id) ?? null : terakhir;
+  return useSyncExternalStore(langganan, baca, baca);
 }
 export function hapusDariAntrean(id: string) {
   return urut(() => simpan(daftar.filter(x => x.id !== id)));
@@ -79,7 +82,8 @@ export function kosongkanAntrean() {
   return urut(async () => {
     await simpanJson("bukti_absen_v1", null);
     buktiAbsen = null;
-    terakhir = "";
+    terakhir = null;
+    terkirim.clear();
     await simpan([]);
   });
 }
@@ -90,7 +94,8 @@ export function titipAntrean(akun: string) {
     if (daftar.length || buktiAbsen) await simpanJson(akun, { daftar, buktiAbsen });
     await simpanJson("bukti_absen_v1", null);
     buktiAbsen = null;
-    terakhir = "";
+    terakhir = null;
+    terkirim.clear();
     await simpan([]);
   });
 }
@@ -107,7 +112,7 @@ export function pulihkanAntrean(akun: string) {
 
 export type HasilKirim =
   | { status: "terkirim"; data: Record<string, unknown> }
-  | { status: "diantre"; pesan: string }
+  | { status: "diantre"; pesan: string; id: string }
   | { status: "ditolak"; pesan: string };
 
 async function kirim(item: ItemAntrean): Promise<HasilKirim> {
@@ -118,7 +123,7 @@ async function kirim(item: ItemAntrean): Promise<HasilKirim> {
     const pesan = e instanceof Error ? e.message : "Gagal mengirim.";
     if ((e instanceof GalatServer && e.status === 401) || e instanceof GalatJaringan || (e instanceof GalatServer && e.status >= 500)) {
       await simpan(daftar.map(x => x.id === item.id ? { ...item, alasanTunda: pesan } : x));
-      return { status: "diantre", pesan };
+      return { status: "diantre", pesan, id: item.id };
     }
     await simpan(daftar.map(x => x.id === item.id ? { ...item, galat: pesan } : x));
     return { status: "ditolak", pesan };
@@ -135,7 +140,8 @@ async function kirim(item: ItemAntrean): Promise<HasilKirim> {
       buktiAbsen = tanggal;
     }
   }
-  terakhir = item.label;
+  terakhir = { id: item.id, label: item.label };
+  terkirim.set(item.id, terakhir);
   await simpan(daftar.filter(x => x.id !== item.id));
   return { status: "terkirim", data };
 }

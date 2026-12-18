@@ -1,9 +1,7 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import { EVENT_ANTREAN, type ItemAntrean } from "./antrean";
-
-const KUNCI_ANTREAN = "antrean_madrasah_v1";
+import { adaAntreanLama, bacaAntreanMentah, EVENT_ANTREAN, uraikanAntrean, type ItemAntrean } from "./antrean";
 
 function langganan(event: string) {
   return (cb: () => void) => {
@@ -19,16 +17,17 @@ function langganan(event: string) {
 const langgananAntrean = langganan(EVENT_ANTREAN);
 
 /** Isi antrean offline (null saat render di server / sebelum hidrasi) */
-export function useAntrean(): ItemAntrean[] | null {
+export function useAntrean(penggunaId: string | null): ItemAntrean[] | null {
   const raw = useSyncExternalStore(
     langgananAntrean,
-    () => localStorage.getItem(KUNCI_ANTREAN) ?? "[]",
+    () => penggunaId ? bacaAntreanMentah(penggunaId) : null,
     () => null,
   );
-  return useMemo(() => {
-    if (raw === null) return null;
-    try { return JSON.parse(raw) as ItemAntrean[]; } catch { return []; }
-  }, [raw]);
+  return useMemo(() => raw === null ? null : uraikanAntrean(raw), [raw]);
+}
+
+export function useAdaAntreanLama(): boolean {
+  return useSyncExternalStore(langgananAntrean, adaAntreanLama, () => false);
 }
 
 const langgananCache = langganan("cache-berubah");

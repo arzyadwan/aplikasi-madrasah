@@ -39,16 +39,20 @@ test("koreksi entri 1.0.1 mempertahankan identitas, waktu, dan payload server", 
   });
   const hasil = await api.kirimAtauAntre(lama.path, { ...lama.body, idKlien: "baru", materi: "koreksi" }, lama.label, lama.id);
   assert.equal(hasil.status, "diantre");
+  assert.equal(hasil.id, lama.id);
+  assert.equal(api.useTerkirim(lama.id), null);
   assert.equal(db.get("antrean_v1").length, 1);
   assert.deepEqual(kiriman, { ...lama.body, materi: "koreksi" });
   status = 422;
   await api.sinkronkan();
   assert.equal(api.isiAntrean()[0].galat, "alasan server");
+  assert.equal(api.useTerkirim(lama.id), null);
   status = 0;
   await api.sinkronkan();
   assert.equal(api.isiAntrean().length, 1);
   await api.kirimAtauAntre(lama.path, kiriman, lama.label, lama.id);
   assert.equal(api.isiAntrean().length, 0);
+  assert.deepEqual(api.useTerkirim(lama.id), { id: lama.id, label: lama.label });
 });
 
 test("bukti absen bertahan dan buang hanya menghapus isian terpilih", async () => {

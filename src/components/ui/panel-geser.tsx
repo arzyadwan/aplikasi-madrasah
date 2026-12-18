@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Ikon, type NamaIkon } from "../ikon";
 import { type VarianTombol, kelasTombol } from "./tombol";
 
@@ -24,6 +24,7 @@ type Props = {
 /** Panel form yang bergeser dari kanan, memakai <dialog> agar fokus dan tombol Esc tertangani browser. */
 export function PanelGeser({ tombol, ikon = "tambah", varian = "utama", judul, label, keterangan, terbuka, tutupKe, kaki, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const idJudul = useId();
   const router = useRouter();
 
   useEffect(() => {
@@ -41,14 +42,14 @@ export function PanelGeser({ tombol, ikon = "tambah", varian = "utama", judul, l
           <Ikon nama={ikon} className="size-4" />{tombol}
         </button>
       )}
-      <dialog ref={ref} onClose={() => { if (tutupKe) router.replace(tutupKe, { scroll: false }); }}
+      <dialog ref={ref} aria-labelledby={idJudul} onClose={() => { if (tutupKe) router.replace(tutupKe, { scroll: false }); }}
         onClick={(e) => { if (e.target === e.currentTarget) tutup(); }}
         className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-[460px] border-l border-slate-200 bg-white p-0 text-slate-800 backdrop:bg-slate-900/30">
         <div className="flex h-full flex-col">
           <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
             <div className="min-w-0">
               {label && <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</p>}
-              <h2 className="mt-0.5 font-display text-[17px] font-bold text-slate-900">{judul}</h2>
+              <h2 id={idJudul} className="mt-0.5 font-display text-[17px] font-bold text-slate-900">{judul}</h2>
               {keterangan && <p className="mt-0.5 text-[12.5px] text-slate-500">{keterangan}</p>}
             </div>
             <button type="button" onClick={tutup} aria-label="Tutup panel" className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900">

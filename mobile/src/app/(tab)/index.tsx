@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Ket, PitaJam, type JenisKet } from "@/components/jam";
+import { Ket, PitaJam, type JenisKet, type KeadaanBlok } from "@/components/jam";
 import { LayarPapan } from "@/components/layar-papan";
 import { Judul, Kartu, Layar, Pesan, T, Tombol, W } from "@/components/ui";
 import { BarisDaftar, Hero, KartuDaftar, Kerangka } from "@/components/v2";
@@ -62,10 +62,13 @@ function BerandaGuru() {
   const pagi = lokal.find(x => x.path === "/api/absen-guru");
   const isian = new Map(lokal.filter(x => x.path === "/api/pertemuan").map(x => [String(x.body.jadwalId), x]));
   const absen = segar ? data?.absenSaya : null;
-  const pagiSelesai = !!absen || (!!tanggal && bukti === tanggal) || (!!pagi && !pagi.galat);
+  const pagiTerkirim = !!absen || (!!tanggal && bukti === tanggal);
+  const pagiSelesai = pagiTerkirim || (!!pagi && !pagi.galat);
   const jadwal = (data?.data.jadwal ?? []).filter(j => j.milikSaya).sort((a, b) => a.jamMulai - b.jamMulai).map(j => {
     const antre = isian.get(j.id);
-    return { ...j, antre, keadaan: keadaanJadwal(!!j.pertemuan || (!!antre && !antre.galat), j.waktu, segar ? kini : "00:00") };
+    const keadaan = keadaanJadwal(!!j.pertemuan, j.waktu, segar ? kini : "00:00");
+    const keadaanBlok: KeadaanBlok = antre ? (antre.galat ? "DITOLAK" : "MENUNGGU") : keadaan;
+    return { ...j, antre, keadaan, keadaanBlok };
   });
   // Isian yang ditolak server tampil sebagai "Perbaiki" di daftar, bukan sebagai tugas berikutnya
   const belum = jadwal.filter(j => j.keadaan !== "TERISI" && !j.antre);
@@ -73,7 +76,8 @@ function BerandaGuru() {
   const bukaUtama = utama && jamBuka(utama.waktu);
   const belumBuka = !!bukaUtama && kini < bukaUtama;
   const daftar = jadwal.filter(j => j.id !== utama?.id);
-  const semuaTerisi = jadwal.length > 0 && jadwal.every(j => j.keadaan === "TERISI");
+  const semuaTerisi = jadwal.length > 0 && jadwal.every(j => j.keadaanBlok === "TERISI");
+  const menunggu = jadwal.filter(j => j.keadaanBlok === "MENUNGGU").length + (pagi && !pagi.galat ? 1 : 0);
 
   const perluAbsen = segar && !offline && !galat && !memuat && jadwal.length > 0 && !pagiSelesai && !pagi;
   useEffect(() => {
@@ -85,7 +89,7 @@ function BerandaGuru() {
   const buka = (j: (typeof jadwal)[number]) => router.push({ pathname: "/isi/[jadwalId]", params: j.antre?.galat ? { jadwalId: j.id, antreanId: j.antre.id } : { jadwalId: j.id } });
   const keAbsen = () => router.push("/absen");
   const judul = !data ? "Jadwal hari ini" : !segar ? "Jadwal tersimpan" : !jadwal.length ? "Tidak ada kelas hari ini"
-    : semuaTerisi ? "Semua kelas sudah diisi" : `${jadwal.length} kelas hari ini`;
+    : semuaTerisi ? "Semua absen kelas terkirim" : `${jadwal.length} kelas hari ini`;
 
   return <Layar segarkan={muat} memuat={memuat}>
     <Hero style={[s.hero, segar && { paddingBottom: 76 }]}>
@@ -99,7 +103,7 @@ function BerandaGuru() {
         </Pressable>
       </View>
       {jadwal.length > 0 && <PitaJam jumlah={Math.max(9, ...jadwal.map(j => j.jamSelesai))}
-        blok={jadwal.map(j => ({ id: j.id, mulai: j.jamMulai, selesai: j.jamSelesai, teks: j.kelas.nama, keadaan: j.keadaan }))} />}
+        blok={jadwal.map(j => ({ id: j.id, mulai: j.jamMulai, selesai: j.jamSelesai, teks: j.kelas.nama, keadaan: j.keadaanBlok }))} />}
     </Hero>
 
     {segar && <View style={{ marginTop: -68 }}>{
@@ -109,7 +113,9 @@ function BerandaGuru() {
       : utama ? <KartuUtama ket={ketWaktu(utama, utama.keadaan, kini)} judul={`${singkatMapel(utama.mapel.nama)} di kelas ${utama.kelas.nama}`}
           sub={`Jam ${teksJam(utama.jamMulai, utama.jamSelesai)}, ${utama.siswa.length} siswa`} tombol={<Tombol judul={belumBuka ? `Absen siswa dibuka ${jamTitik(bukaUtama)}` : "Absen siswa"} nonaktif={belumBuka} onPress={() => buka(utama)} />} />
       : jadwal.some(j => j.antre?.galat) ? <KartuUtama ket={{ jenis: "merah", teks: "Perlu diperbaiki" }} judul="Ada absen yang ditolak" sub="Buka yang bertanda Perbaiki di bawah." />
-      : jadwal.length ? <KartuUtama ket={{ jenis: "ok", teks: "Selesai" }} judul="Tugas hari ini beres" sub={`${jadwal.length} kelas sudah diisi. Terima kasih.`} />
+      : menunggu > 0 ? <KartuUtama ket={{ jenis: "emas", teks: "Menunggu dikirim" }} judul="Isian tersimpan di HP" sub={`${menunggu} isian akan dikirim otomatis saat koneksi tersedia.`} />
+      : semuaTerisi && pagiTerkirim ? <KartuUtama ket={{ jenis: "ok", teks: "Selesai" }} judul="Tugas hari ini beres" sub={`${jadwal.length} absen kelas sudah diterima server.`} />
+      : jadwal.length ? <KartuUtama ket={{ jenis: "abu", teks: "Memeriksa status" }} judul="Status pengiriman sedang dimuat" sub="Tarik layar ke bawah untuk memuat ulang." />
       : <KartuUtama ket={{ jenis: "abu", teks: "Tidak ada kelas" }} judul="Kehadiran sudah tercatat" sub="Anda tidak punya jadwal mengajar hari ini." />}
     </View>}
 
@@ -123,7 +129,7 @@ function BerandaGuru() {
       <KartuDaftar>{daftar.map((j, i) => {
         const mulai = jamTitik(rentangWaktu(j.waktu)[0]);
         const ket = j.antre?.galat ? <Ket jenis="merah" teks="Perbaiki" /> : j.antre ? <Ket jenis="emas" teks="Di HP" />
-          : j.keadaan === "TERISI" ? <Ket jenis="ok" teks="Terisi" /> : j.keadaan === "LEWAT" ? <Ket jenis="merah" teks="Belum diisi" />
+          : j.keadaan === "TERISI" ? <Ket jenis="ok" teks="Terkirim" /> : j.keadaan === "LEWAT" ? <Ket jenis="merah" teks="Belum diisi" />
           : j.keadaan === "BERJALAN" ? <Ket jenis="emas" teks="Berjalan" />
           : <Ionicons name="chevron-forward" size={20} color={W.redup} />;
         const status = j.antre?.galat ? "perlu diperbaiki" : j.antre ? "tersimpan di HP" : ketWaktu(j, j.keadaan, kini).teks;

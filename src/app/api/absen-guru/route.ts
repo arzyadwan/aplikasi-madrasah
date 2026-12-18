@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { GalatApi, penggunaApi, tangani } from "@/lib/api";
+import { GalatApi, penggunaApiIsian, tangani } from "@/lib/api";
 import { bolehIsi } from "@/lib/aturan-isi";
 import { dicatatOperator } from "@/lib/catat-absen";
-import { jarakMeter } from "@/lib/geo";
+import { dalamRadiusAbsen, jarakMeter } from "@/lib/geo";
 import { LABEL_STATUS_GURU } from "@/lib/tipe";
 import { simpanFotoJpeg } from "@/lib/simpan-foto";
 import { keDbDate, validTanggal } from "@/lib/waktu";
@@ -23,7 +23,7 @@ const skema = z.object({
 
 /** Absen harian guru: Hadir (wajib GPS + selfie) atau Izin/Sakit/Dinas (wajib keterangan) */
 export const POST = tangani(async (req: Request) => {
-  const u = await penggunaApi(req);
+  const u = await penggunaApiIsian(req);
   const hasil = skema.safeParse(await req.json().catch(() => null));
   if (!hasil.success) throw new GalatApi(400, hasil.error.issues[0]?.message ?? "Data tidak valid.");
   const d = hasil.data;
@@ -50,7 +50,7 @@ export const POST = tangani(async (req: Request) => {
     if (!d.foto) throw new GalatApi(400, "Foto selfie wajib untuk absen hadir.");
     if (pengaturan?.lat != null && pengaturan?.lng != null) {
       jarak = jarakMeter(d.lat, d.lng, pengaturan.lat, pengaturan.lng);
-      dalamRadius = jarak <= pengaturan.radiusMeter + Math.min(d.akurasi ?? 0, 100);
+      dalamRadius = dalamRadiusAbsen(jarak, pengaturan.radiusMeter, d.akurasi);
       if (!dalamRadius && pengaturan.tolakLuarRadius) {
         throw new GalatApi(422, `Anda berada ${jarak} m dari madrasah (batas ${pengaturan.radiusMeter} m).`);
       }

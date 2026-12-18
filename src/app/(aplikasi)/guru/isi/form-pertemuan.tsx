@@ -23,7 +23,7 @@ export function FormPertemuan({ data, zona, bolehPengganti }: { data: DataHariIn
   const router = useRouter();
   const jadwalId = useSearchParams().get("jadwal") ?? "";
   const hariIni = useTanggalHariIni(zona);
-  const cache = useCache<DataHariIni>("hari-ini");
+  const cache = useCache<DataHariIni>(`hari-ini:${data.penggunaId}`);
   const kini = useJamKini(zona);
 
   // Saat offline, halaman ini bisa dibuka dari cache untuk jadwal lain: cari di salinan data di HP.
@@ -97,7 +97,7 @@ function IsiForm({
       diisiDiPerangkat: new Date().toISOString(),
       absensi: Object.entries(isian).map(([siswaId, x]) => ({ siswaId, status: x.status, keterangan: x.keterangan.trim() || null })),
     };
-    const hasil = await kirimAtauAntre("/api/pertemuan", body, `${mapel.nama}, ${item.kelas.nama} (${tanggal})`);
+    const hasil = await kirimAtauAntre(penggunaId, "/api/pertemuan", body, `${mapel.nama}, ${item.kelas.nama} (${tanggal})`);
     setProses(false);
     if (hasil.status === "terkirim") {
       setPesan({ jenis: "ok", teks: "Tersimpan. Terima kasih!" });

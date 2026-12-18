@@ -487,7 +487,7 @@ function FormAbsen({
       ? jarakMeter(lokasi.lat, lokasi.lng, madrasah.lat, madrasah.lng)
       : null;
 
-  const diLuar = jarak != null && jarak > madrasah.radiusMeter;
+  const diLuar = jarak != null && jarak > madrasah.radiusMeter + Math.min(lokasi?.akurasi ?? 0, 100);
   const statusLokasi: StatusLokasi = mencari
     ? "mencari"
     : galatLokasi
@@ -507,7 +507,9 @@ function FormAbsen({
         ? "Lokasi belum ditemukan"
         : statusLokasi === "izin"
           ? "Lokasi belum diizinkan"
-          : diLuar
+          : jarak === null
+            ? "Koordinat didapat"
+            : diLuar
             ? "Anda di luar area madrasah"
             : "Anda di area madrasah";
 
@@ -586,7 +588,7 @@ function FormAbsen({
                     {teksBantuanLokasi}
                   </T>
                 </View>
-                {statusLokasi === "siap" && (
+                {statusLokasi === "siap" && jarak !== null && (
                   <Ket jenis="ok" teks="Siap" />
                 )}
                 {statusLokasi === "luar" && (
@@ -594,10 +596,10 @@ function FormAbsen({
                 )}
               </View>
 
-              {(statusLokasi === "galat" || statusLokasi === "izin") && (
+              {(statusLokasi === "galat" || statusLokasi === "izin" || statusLokasi === "luar") && (
                 <Tombol
                   jenis="garis"
-                  judul={statusLokasi === "izin" && izinLokasi === "permanen" ? "Buka pengaturan" : statusLokasi === "izin" ? "Izinkan lokasi" : "Coba lagi"}
+                  judul={statusLokasi === "izin" && izinLokasi === "permanen" ? "Buka pengaturan" : statusLokasi === "izin" ? "Izinkan lokasi" : statusLokasi === "luar" ? "Perbarui lokasi" : "Coba lagi"}
                   onPress={mintaLokasi}
                   memuat={mencari}
                 />

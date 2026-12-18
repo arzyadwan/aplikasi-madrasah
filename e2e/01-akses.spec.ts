@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { masuk } from "./bantuan";
+import { NAMA_APLIKASI, NAMA_SEKOLAH } from "../src/lib/merek";
 
 test("halaman awal mengarah ke login", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/login/);
-  await expect(page.getByRole("heading", { name: "MTs Al-Ikhlas Amberi" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: NAMA_APLIKASI })).toBeVisible();
+  await expect(page.getByText(NAMA_SEKOLAH, { exact: false })).toBeVisible();
 });
 
 test("kata sandi salah ditolak", async ({ page }) => {
@@ -42,4 +44,6 @@ test("API menolak permintaan tanpa login dan dari situs lain", async ({ request,
   await masuk(page, "guru02");
   const situsLain = await page.request.post("/api/absen-guru", { data: {}, headers: { Origin: "https://jahat.example" } });
   expect(situsLain.status()).toBe(403);
+  const tanpaPemilik = await page.request.post("/api/absen-guru", { data: {} });
+  expect(tanpaPemilik.status()).toBe(428);
 });

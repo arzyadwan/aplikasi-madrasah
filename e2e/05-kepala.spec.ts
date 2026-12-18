@@ -15,11 +15,11 @@ test("beranda menampilkan ringkasan hari ini", async ({ page }) => {
 test("kepala memeriksa jurnal, guru melihat catatan, jurnal terkunci", async ({ page, browser }) => {
   await masuk(page, "kepala");
   await page.goto("/kepala/jurnal");
-  const kartu = page.locator("li.kartu").filter({ hasText: "mad wajib" });
+  const kartu = page.getByRole("article").filter({ hasText: "mad wajib" });
   await expect(kartu).toBeVisible();
-  await kartu.getByPlaceholder("Catatan untuk guru (opsional)").fill("Bagus, lanjutkan latihan tajwid.");
-  await kartu.getByRole("button", { name: "Sudah diperiksa" }).click();
-  await expect(page.locator("li.kartu").filter({ hasText: "mad wajib" }).getByText(/^Diperiksa/)).toBeVisible();
+  await kartu.getByLabel(/^Catatan untuk /).fill("Bagus, lanjutkan latihan tajwid.");
+  await kartu.getByRole("button", { name: "Periksa ✓" }).click();
+  await expect(kartu.getByText(/^Diperiksa/)).toBeVisible();
 
   const ctx = await browser.newContext();
   const guru = await ctx.newPage();
