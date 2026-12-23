@@ -70,6 +70,7 @@ model Kelas {
   siswa     Siswa[]
   jadwal    Jadwal[]
   pertemuan Pertemuan[]
+  nilaiSiswa NilaiSiswa[]
 }
 
 model Siswa {
@@ -83,6 +84,7 @@ model Siswa {
   aktif   Boolean      @default(true)
 
   absensi AbsensiSiswa[]
+  nilaiSiswa NilaiSiswa[]
 
   @@index([kelasId])
 }
@@ -95,6 +97,23 @@ model Mapel {
 
   jadwal    Jadwal[]
   pertemuan Pertemuan[]
+  nilaiSiswa NilaiSiswa[]
+}
+
+model NilaiSiswa {
+  kelasId  String
+  mapelId  String
+  semester String
+  siswaId  String
+  kolom    String
+  nilai    Decimal @db.Decimal(5, 2)
+  kelas    Kelas   @relation(fields: [kelasId], references: [id], onDelete: Restrict)
+  mapel    Mapel   @relation(fields: [mapelId], references: [id], onDelete: Restrict)
+  siswa    Siswa   @relation(fields: [siswaId], references: [id], onDelete: Restrict)
+
+  @@id([kelasId, mapelId, semester, siswaId, kolom])
+  @@index([siswaId])
+  @@index([mapelId])
 }
 
 /// Jam pelajaran ke-1, ke-2, dst. beserta waktunya (format "07:30")

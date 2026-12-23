@@ -1,9 +1,11 @@
+import { StatusBar } from "expo-status-bar";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { FotoAman } from "@/components/foto-aman";
-import { HeroSub, KartuDaftar, BarisDaftar, LatarStatus } from "@/components/v2";
+import { HeroSub, KartuDaftar, BarisDaftar } from "@/components/v2";
 import { Ket } from "@/components/jam";
 import { idBaru, kirimAtauAntre, useAntrean, useBuktiAbsen, type ItemAntrean } from "@/lib/antrean";
 import { useHariIni } from "@/lib/hari-ini";
@@ -12,9 +14,9 @@ import { useSegarkan } from "@/lib/muat";
 import { useSaya } from "@/lib/sesi";
 import { LABEL_STATUS_GURU, type StatusGuru } from "@/lib/tipe";
 import { formatTanggal, jamDiZona, jarakMeter, tanggalDiZona } from "@/lib/waktu";
-import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { AppState, Image, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState, BackHandler, Image, KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { Kartu, Layar, Masukan, Memuat, Pesan, T, Tombol, W, type JenisPesan } from "@/components/ui";
 
 type Lokasi = {
@@ -41,13 +43,6 @@ function jarakTeks(meter: number) {
   return meter >= 1000
     ? `${(meter / 1000).toLocaleString("id-ID", { maximumFractionDigits: 1 })} km`
     : `${meter} meter`;
-}
-
-function sapaan() {
-  const jam = new Date().getHours();
-  if (jam < 11) return "Selamat pagi";
-  if (jam < 15) return "Selamat siang";
-  return "Selamat sore";
 }
 
 export default function AbsenSaya() {
@@ -99,9 +94,8 @@ export default function AbsenSaya() {
   if (absen && tercatat) {
     return (
       <>
-        <LatarStatus />
         <ScrollView
-          style={{ flex: 1, backgroundColor: W.putih }}
+          style={{ flex: 1, backgroundColor: W.latar }}
           contentContainerStyle={g.hasil}
           refreshControl={
             <RefreshControl
@@ -111,13 +105,13 @@ export default function AbsenSaya() {
             />
           }
         >
-          <HeroSub
-            judul="Absen pagi"
+          <HeroSub terang
+            judul="Absen Pagi"
             sub={formatTanggal(tanggal)}
           />
           <View style={g.hasilIsi}>
             <View style={g.centang}>
-              <Ionicons name="checkmark" size={44} color={W.emas} />
+              <Ionicons name="checkmark" size={44} color={W.utama} />
             </View>
             <T accessibilityRole="header" tebal ukuran={22} style={g.tengah}>
               Absen tercatat
@@ -130,21 +124,24 @@ export default function AbsenSaya() {
               <BarisDaftar
                 judul="Status"
                 sub={LABEL_STATUS_GURU[absen.status]}
-                kanan={<Ket jenis="ok" teks="Tercatat" />}
+                kanan={<Ket jenis={absen.dalamRadius === false ? "emas" : "ok"} teks={absen.dalamRadius === false ? "Di luar area" : "Tercatat"} />}
               />
               <BarisDaftar
                 judul="Waktu"
+                akhir={absen.jarakMeter == null && !absen.keterangan}
                 sub={jamDiZona(zona, absen.waktuMasuk).replace(":", ".")}
               />
               {absen.jarakMeter != null && (
                 <BarisDaftar
                   judul="Jarak"
+                  akhir={!absen.keterangan}
                   sub={jarakTeks(absen.jarakMeter)}
                 />
               )}
               {!!absen.keterangan && (
                 <BarisDaftar
                   judul="Keterangan"
+                  akhir
                   sub={absen.keterangan}
                 />
               )}
@@ -159,7 +156,7 @@ export default function AbsenSaya() {
             )}
 
             <Tombol
-              judul="Ke Hari ini"
+              judul="Kembali ke Beranda"
               onPress={() => {
                 if (router.canGoBack()) router.back();
                 else router.replace("/");
@@ -173,10 +170,9 @@ export default function AbsenSaya() {
 
   return (
     <>
-      <LatarStatus />
-      <Layar segarkan={muat} memuat={memuat}>
-        <HeroSub
-          judul="Absen pagi"
+      <Layar penuh segarkan={muat} memuat={memuat}>
+        <HeroSub terang
+          judul="Absen Pagi"
           sub={formatTanggal(tanggal)}
         />
         {bukti === tanggal ? (
@@ -185,10 +181,12 @@ export default function AbsenSaya() {
             teks="Terkirim, menunggu pembaruan status server."
           />
         ) : lokal && !lokal.galat ? (
-          <Pesan
-            jenis="antre"
-            teks="Tersimpan di HP, menunggu dikirim."
-          />
+          <Kartu style={g.kartu}>
+            <T accessibilityRole="header" berat={700}>Menunggu dikirim</T>
+            <T>Tersimpan di HP dan belum tercatat di server.</T>
+            <T redup>{lokal.body.foto ? "Lokasi dan selfie ikut tersimpan. " : ""}Absen akan dikirim dari akun ini saat koneksi tersedia.</T>
+            <Tombol jenis="garis" judul="Kembali ke Beranda" onPress={() => router.navigate("/")} />
+          </Kartu>
         ) : (
           <>
             {!!offline && (
@@ -222,6 +220,10 @@ function FormAbsen({
   onSelesai: () => void;
 }) {
   const { madrasah, zona, pengguna } = useSaya();
+  const { bottom } = useSafeAreaInsets();
+  const [lihatGps, setLihatGps] = useState(false);
+  const [jamGps, setJamGps] = useState<number | null>(null);
+  const [jamFoto, setJamFoto] = useState<number | null>(null);
   const [status, setStatus] = useState<StatusGuru>(
     (lokal?.body.status as StatusGuru) ?? "HADIR",
   );
@@ -264,6 +266,8 @@ function FormAbsen({
           hasil.assets?.[0]
         ) {
           setFoto(await siapkanFoto(hasil.assets[0].uri));
+          setJamFoto(Date.now());
+          setLihatGps(false);
         }
       })
       .catch(() => {});
@@ -315,6 +319,7 @@ function FormAbsen({
         });
 
         if (aktif) {
+          setJamGps(posisi.timestamp);
           setLokasi({
             lat: posisi.coords.latitude,
             lng: posisi.coords.longitude,
@@ -358,7 +363,7 @@ function FormAbsen({
           jenis: "galat",
           teks: "Izin kamera ditolak.",
         });
-        if (Platform.OS !== "web") void Linking.openSettings();
+        if (!izin.canAskAgain && Platform.OS !== "web") void Linking.openSettings();
         return;
       }
 
@@ -370,6 +375,8 @@ function FormAbsen({
 
       if (!hasil.canceled && hasil.assets[0]) {
         setFoto(await siapkanFoto(hasil.assets[0].uri));
+        setJamFoto(Date.now());
+        setLihatGps(false);
       }
     } catch {
       setPesan({
@@ -510,8 +517,8 @@ function FormAbsen({
           : jarak === null
             ? "Koordinat didapat"
             : diLuar
-            ? "Anda di luar area madrasah"
-            : "Anda di area madrasah";
+            ? "Di luar radius madrasah"
+            : "Dalam radius madrasah";
 
   const teksBantuanLokasi =
     statusLokasi === "mencari"
@@ -523,7 +530,7 @@ function FormAbsen({
             ? "Aktifkan izin lokasi untuk aplikasi ini di pengaturan HP."
             : "Dibutuhkan untuk memastikan Anda di madrasah."
           : jarak != null
-            ? `${jarakTeks(jarak)} dari titik absen`
+            ? `${jarakTeks(jarak)} dari titik pusat`
             : "Titik madrasah belum diatur.";
 
   const judulKeterangan =
@@ -535,125 +542,71 @@ function FormAbsen({
           ? "Cuti hari ini"
           : "Dinas luar hari ini";
 
+  const zonaSingkat = zona === "Asia/Makassar" ? "WITA" : zona === "Asia/Jayapura" ? "WIT" : "WIB";
+  const waktu = (timestamp: number) => `${jamDiZona(zona, new Date(timestamp))} ${zonaSingkat}`;
+  const sedangTinjau = status === "HADIR" && !!foto && !lihatGps;
+  const siapKirim = !!lokasi && !mencari;
+  const perbarui = statusLokasi === "izin"
+    ? izinLokasi === "permanen" ? "Buka pengaturan" : "Izinkan lokasi"
+    : lokasi ? "Perbarui lokasi" : "Coba lagi";
+
+  useFocusEffect(useCallback(() => {
+    if (!sedangTinjau) return;
+    const langganan = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (!proses) setLihatGps(true);
+      return true;
+    });
+    return () => langganan.remove();
+  }, [proses, sedangTinjau]));
+
   return (
-    <>
-      <LatarStatus />
-      <Layar segarkan={onSelesai} memuat={memuat}>
-        <HeroSub
-          judul={`${sapaan()}, ${namaPanggilan(pengguna.nama)}`}
-          sub={formatTanggal(tanggal).replace(/ \d{4}$/, "")}
-        >
-          {status === "HADIR" && <View style={{ height: 76 }} />}
-        </HeroSub>
+    <KeyboardAvoidingView style={g.form} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <StatusBar style="dark" />
+      <Layar penuh segarkan={onSelesai} memuat={memuat}>
+        <HeroSub terang
+          judul={sedangTinjau ? "Tinjau Bukti Hadir" : "Absen Pagi"}
+          sub={sedangTinjau ? undefined : `${formatTanggal(tanggal)} · ${zonaSingkat}`}
+          onKembali={sedangTinjau ? () => { if (!proses) setLihatGps(true); } : undefined}
+        />
+        {!sedangTinjau && <View accessibilityRole="tablist" style={g.tab}>
+          {([
+            ["HADIR", "Hadir"], ["IZIN", "Izin"], ["SAKIT", "Sakit"], ["DINAS", "Dinas"], ["CUTI", "Cuti"],
+          ] as const).map(([nilai, label]) => <Pressable key={nilai} accessibilityRole="tab" accessibilityLabel={label}
+            accessibilityState={{ selected: nilai === status, disabled: proses }} disabled={proses}
+            onPress={() => { setPesan(null); setStatus(nilai); }} style={[g.pilihan, nilai === status && g.pilihanAktif]}>
+            <T tebal={nilai === status} ukuran={13} style={{ color: nilai === status ? W.utamaTua : W.redup }}>{label}</T>
+          </Pressable>)}
+        </View>}
+        {!!lokal?.galat && <Pesan jenis="galat" teks={`Perlu diperbaiki. ${lokal.galat}`} />}
 
-        {status === "HADIR" && (
-          <View style={g.fotoWrap}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={foto ? "Lihat atau ulangi selfie" : "Buka kamera untuk mengambil selfie"}
-              onPress={ambilFoto}
-              style={g.fotoOval}
-            >
-              {foto ? (
-                <Image source={{ uri: foto }} style={g.foto} />
-              ) : (
-                <Ionicons name="person-outline" size={64} color={W.utama} />
-              )}
-              <View style={g.fotoKamera}>
-                <Ionicons name="camera" size={20} color={W.utamaTua} />
-              </View>
-            </Pressable>
-          </View>
-        )}
-
-        {!!lokal?.galat && (
-          <Pesan
-            jenis="galat"
-            teks={`Perlu diperbaiki. ${lokal.galat}`}
-          />
-        )}
-
-        {status === "HADIR" ? (
-          <>
-            <Kartu style={g.kartu}>
-              <View style={g.barisLokasi}>
-                <View style={g.ikonLokasi}>
-                  <Ionicons name="location" size={22} color={W.utama} />
-                </View>
-                <View style={{ flex: 1, gap: 4 }}>
-                  <T tebal ukuran={15}>
-                    {teksStatusLokasi}
-                  </T>
-                  <T redup ukuran={13}>
-                    {teksBantuanLokasi}
-                  </T>
-                </View>
-                {statusLokasi === "siap" && jarak !== null && (
-                  <Ket jenis="ok" teks="Siap" />
-                )}
-                {statusLokasi === "luar" && (
-                  <Ket jenis="emas" teks="Di luar" />
-                )}
-              </View>
-
-              {(statusLokasi === "galat" || statusLokasi === "izin" || statusLokasi === "luar") && (
-                <Tombol
-                  jenis="garis"
-                  judul={statusLokasi === "izin" && izinLokasi === "permanen" ? "Buka pengaturan" : statusLokasi === "izin" ? "Izinkan lokasi" : statusLokasi === "luar" ? "Perbarui lokasi" : "Coba lagi"}
-                  onPress={mintaLokasi}
-                  memuat={mencari}
-                />
-              )}
-            </Kartu>
-
-            {!foto && (
-              <T style={g.tengah} redup ukuran={13}>
-                Foto bisa dilihat dulu sebelum dikirim.
-              </T>
-            )}
-
-            <Tombol
-              judul={foto ? "Kirim absen" : "Ambil selfie"}
-              ikon={<Ionicons name={foto ? "send-outline" : "camera-outline"} size={20} color={W.putih} />}
-              onPress={foto ? kirim : ambilFoto}
-              memuat={proses}
-              nonaktif={!!foto && (!lokasi || mencari)}
-            />
-
-            {foto && (!lokasi || mencari) && (
-              <T style={g.tengah} redup ukuran={13}>
-                {!lokasi
-                  ? "Tombol aktif setelah lokasi ditemukan."
-                  : "Tunggu sampai pencarian lokasi selesai."}
-              </T>
-            )}
-
-            {foto && (
-              <Tombol
-                jenis="teks"
-                judul="Ulangi foto"
-                onPress={ambilFoto}
-              />
-            )}
-
-            <View style={g.tidakMasuk}>
-              <T tebal ukuran={15} style={g.tengah}>
-                Tidak masuk hari ini?
-              </T>
-              <View style={g.opsiTidakMasuk}>
-                {(["IZIN", "SAKIT", "DINAS", "CUTI"] as StatusGuru[]).map((nilai) => (
-                  <Tombol
-                    key={nilai}
-                    jenis="garis"
-                    judul={LABEL_STATUS_GURU[nilai]}
-                    onPress={() => {
-                      setPesan(null);
-                      setStatus(nilai);
-                    }}
-                  />
-                ))}
-              </View>
+        {sedangTinjau && foto ? <>
+          <Image accessibilityLabel="Pratinjau selfie" source={{ uri: foto }} style={g.foto} />
+          <View>
+            <View style={g.detail}>
+              <T>Status</T>
+              <Ket jenis={siapKirim ? "ok" : "emas"} teks={siapKirim ? "Siap dikirim" : teksStatusLokasi} />
             </View>
+            <View style={g.detail}>
+              <T>Waktu</T>
+              <T tebal>{jamFoto != null ? waktu(jamFoto) : "—"}</T>
+            </View>
+            <View style={g.detail}>
+              <T>Jarak</T>
+              <T tebal>{jarak == null ? "—" : `${jarakTeks(jarak)} (${diLuar ? "Di luar radius" : "Dalam radius"})`}</T>
+            </View>
+          </View>
+          <T redup ukuran={13}>Di luar radius ditandai atau ditolak sesuai aturan admin.</T>
+        </> : status === "HADIR" ? (
+          <>
+            <Kartu style={g.gps}>
+              <Ionicons name="location-outline" size={32} color={diLuar ? W.kuning : W.redup} />
+              <T accessibilityRole="header" berat={700} ukuran={18} style={g.tengah}>{teksStatusLokasi}</T>
+              <T style={g.tengah}>{teksBantuanLokasi}</T>
+              {lokasi && (statusLokasi === "siap" || statusLokasi === "luar") && <T redup ukuran={13} style={g.tengah}>
+                {lokasi.akurasi > 0 ? `Akurasi GPS ±${lokasi.akurasi} m` : "GPS tersedia"}{jamGps != null ? ` · ${waktu(jamGps)}` : ""}
+              </T>}
+            </Kartu>
+            {diLuar && <Pesan jenis="antre" teks="Di luar radius ditandai atau ditolak sesuai aturan admin." />}
           </>
         ) : (
           <>
@@ -666,7 +619,7 @@ function FormAbsen({
                 {judulKeterangan}
               </T>
               <Masukan
-                label="Keterangan"
+                label="Keterangan (wajib)"
                 value={keterangan}
                 onChangeText={setKeterangan}
                 multiline
@@ -682,54 +635,43 @@ function FormAbsen({
               />
             </Kartu>
 
-            <Tombol
-              judul={
-                status === "IZIN"
-                  ? "Kirim izin"
-                  : status === "SAKIT"
-                    ? "Kirim sakit"
-                    : status === "CUTI"
-                      ? "Kirim cuti"
-                      : "Kirim dinas luar"
-              }
-              onPress={kirim}
-              memuat={proses}
-              nonaktif={!keterangan.trim()}
-            />
-
-            <Tombol
-              jenis="teks"
-              judul="Saya hadir"
-              onPress={() => {
-                setStatus("HADIR");
-                setPesan(null);
-              }}
-            />
           </>
         )}
 
         {pesan && <Pesan jenis={pesan.jenis} teks={pesan.teks} />}
       </Layar>
-    </>
+      <View style={[g.footer, { paddingBottom: bottom + 10 }]}>
+        {sedangTinjau ? <View style={g.aksiReview}>
+          <View style={g.setengah}><Tombol jenis="garis" judul="Foto Ulang" onPress={ambilFoto} nonaktif={proses} /></View>
+          <View style={g.setengah}><Tombol judul="Kirim Absen" onPress={kirim} memuat={proses} nonaktif={!siapKirim} /></View>
+        </View> : status !== "HADIR"
+          ? <Tombol judul={`Kirim Status ${LABEL_STATUS_GURU[status]}`} onPress={kirim} memuat={proses} nonaktif={!keterangan.trim()} />
+          : !lokasi && !mencari
+            ? <Tombol judul={perbarui} ikon={<Ionicons name="location-outline" size={20} color={W.putih} />} onPress={mintaLokasi} />
+            : <View style={{ gap: 4 }}>
+              <Tombol judul={foto ? "Tinjau Bukti Hadir" : "Ambil Foto Selfie"} ikon={<Ionicons name="camera-outline" size={20} color={W.putih} />}
+                onPress={foto ? () => setLihatGps(false) : ambilFoto} nonaktif={!siapKirim || proses} />
+              {!mencari && <Tombol jenis="teks" judul={perbarui} onPress={mintaLokasi} />}
+            </View>}
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
 const g = StyleSheet.create({
   hasil: {
     flexGrow: 1,
-    backgroundColor: W.putih,
+    padding: 16,
   },
   hasilIsi: {
-    flex: 1,
-    alignItems: "center",
     gap: 14,
-    padding: 24,
     paddingTop: 34,
   },
   centang: {
     width: 84,
     minHeight: 84,
-    borderRadius: 26,
+    borderRadius: 42,
+    alignSelf: "center",
     backgroundColor: W.utamaLatar,
     alignItems: "center",
     justifyContent: "center",
@@ -737,70 +679,22 @@ const g = StyleSheet.create({
   tengah: {
     textAlign: "center",
   },
-  fotoWrap: {
-    alignItems: "center",
-    marginTop: -108,
-    marginBottom: 4,
-  },
-  fotoOval: {
-    width: 190,
-    height: 190,
-    borderRadius: 95,
-    borderWidth: 6,
-    borderColor: W.putih,
-    backgroundColor: W.utamaLatar,
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "visible",
-  },
-  foto: {
-    width: "100%",
-    height: "100%",
-    borderRadius: 89,
-  },
-  fotoKamera: {
-    position: "absolute",
-    right: 4,
-    bottom: 4,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: W.emas,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 3,
-    borderColor: W.putih,
-  },
-  kartu: {
-    gap: 14,
-  },
-  barisLokasi: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  ikonLokasi: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: W.utamaLatar,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  tidakMasuk: {
-    gap: 10,
-    marginTop: 8,
-  },
-  opsiTidakMasuk: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: 8,
-  },
+  form: { flex: 1, backgroundColor: W.latar },
+  foto: { width: "100%", aspectRatio: 1, borderRadius: 12, backgroundColor: W.garis },
+  kartu: { gap: 14 },
+  gps: { alignItems: "center", paddingVertical: 23, gap: 8 },
+  tab: { flexDirection: "row", borderBottomWidth: 1, borderColor: W.garis },
+  pilihan: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderBottomWidth: 2, borderColor: "transparent" },
+  pilihanAktif: { borderColor: W.utama },
+  detail: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 48, borderBottomWidth: 1, borderColor: W.garis },
+  footer: { paddingHorizontal: 16, paddingTop: 10, borderTopWidth: 1, borderColor: W.garis, backgroundColor: W.latar },
+  aksiReview: { flexDirection: "row", gap: 12 },
+  setengah: { flex: 1 },
   fotoHasil: {
     width: 140,
     height: 180,
-    borderRadius: 22,
+    borderRadius: 12,
+    alignSelf: "center",
     marginTop: 4,
   },
 });

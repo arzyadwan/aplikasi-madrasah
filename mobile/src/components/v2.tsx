@@ -17,14 +17,11 @@ export function Hero({ children, style }: PropsWithChildren<{ style?: StyleProp<
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: W.utama, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, padding: 16, gap: 8, overflow: "hidden" },
+  hero: { backgroundColor: W.utamaTua, padding: 16, gap: 8, overflow: "hidden" },
   simpul: { position: "absolute", right: -46, top: -50 },
-  segmen: { flexDirection: "row", backgroundColor: "#E3EBE7", borderRadius: 14, padding: 3 },
-  segmenItem: { flex: 1, minHeight: 42, borderRadius: 11, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
-  segmenAktif: { backgroundColor: W.putih, elevation: 2, shadowColor: "#0C3C2D", shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
-  kartuDaftar: { backgroundColor: W.putih, borderRadius: 18, paddingHorizontal: 14 },
+  kartuDaftar: { backgroundColor: W.putih, borderRadius: 12, borderWidth: 1, borderColor: W.garis, paddingHorizontal: 14 },
   baris: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 },
-  barisGaris: { borderBottomWidth: 1, borderBottomColor: "#EDF2EF" },
+  barisGaris: { borderBottomWidth: 1, borderBottomColor: W.garis },
   chip: { height: 40, minWidth: 48, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: "#D5E1DC", backgroundColor: W.putih, alignItems: "center", justifyContent: "center" },
   chipAktif: { backgroundColor: W.utama, borderColor: W.utama },
   kerangka: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: W.putih, borderRadius: 18, padding: 14 },
@@ -39,38 +36,26 @@ export function getar(jenis: "pilih" | "sukses" = "pilih") {
 }
 
 /** Hero untuk layar turunan: tombol kembali, judul, dan penanda antrean di dalam satu blok hijau. */
-export function HeroSub({ judul, sub, kanan, tanpaKembali, onKembali, children }: PropsWithChildren<{ onKembali?: () => void; judul: string; sub?: string; kanan?: ReactNode; tanpaKembali?: boolean }>) {
+export function HeroSub({ judul, sub, kanan, tanpaKembali, onKembali, children, terang = false }: PropsWithChildren<{ onKembali?: () => void; judul: string; sub?: string; kanan?: ReactNode; tanpaKembali?: boolean; terang?: boolean }>) {
   const { top } = useSafeAreaInsets();
-  return <Hero style={{ marginHorizontal: -16, marginTop: -16, paddingTop: top + 14, paddingBottom: 18, gap: 14, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }}>
+  const Permukaan = terang ? View : Hero;
+  return <Permukaan style={{ marginHorizontal: -16, marginTop: -16, paddingHorizontal: 16, paddingTop: top + 14, paddingBottom: 16, gap: 12,
+    ...(terang ? { backgroundColor: W.putih, borderBottomWidth: 1, borderColor: W.garis } : { borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }) }}>
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
       {!tanpaKembali && <Pressable accessibilityRole="button" accessibilityLabel="Kembali" hitSlop={4}
         onPress={onKembali ?? (() => router.canGoBack() ? router.back() : router.navigate("/"))}
-        style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: "#1B7258", alignItems: "center", justifyContent: "center" }}>
-        <Ionicons name="chevron-back" size={22} color={W.putih} />
+        style={{ width: 44, height: 44, marginLeft: -10, marginRight: -6, alignItems: "center", justifyContent: "center" }}>
+        <Ionicons name="arrow-back" size={22} color={terang ? W.teks : W.putih} />
       </Pressable>}
       <View style={{ flex: 1 }}>
-        <T ringkas berat={800} ukuran={tanpaKembali ? 24 : 18} style={{ color: W.putih, letterSpacing: -0.3 }}>{judul}</T>
-        {!!sub && <T ringkas ukuran={14} style={{ color: "#D3EBE0" }}>{sub}</T>}
+        <T accessibilityRole="header" ringkas berat={800} ukuran={terang || tanpaKembali ? 24 : 18} style={{ color: terang ? W.teks : W.putih, letterSpacing: -0.3 }}>{judul}</T>
+        {!!sub && <T ringkas ukuran={13} style={{ color: terang ? W.redup : "#D3EBE0" }}>{sub}</T>}
       </View>
       {kanan}
-      <StatusSinkron />
+      <StatusSinkron terang={terang} />
     </View>
     {children}
-  </Hero>;
-}
-
-/** Kontrol segmen: pilihan tunggal dalam satu jalur abu. */
-export function Segmen<K extends string>({ pilihan, nilai, onUbah }: { pilihan: { kunci: K; label: string }[]; nilai: K; onUbah: (k: K) => void }) {
-  return <View accessibilityRole="tablist" style={styles.segmen}>
-    {pilihan.map(p => {
-      const aktif = p.kunci === nilai;
-      return <Pressable key={p.kunci} accessibilityRole="tab" accessibilityState={{ selected: aktif }}
-        onPress={() => { if (!aktif) { getar(); onUbah(p.kunci); } }}
-        style={[styles.segmenItem, aktif && styles.segmenAktif]}>
-        <T ringkas tebal={aktif} ukuran={13} style={{ color: aktif ? W.teks : W.redup }}>{p.label}</T>
-      </Pressable>;
-    })}
-  </View>;
+  </Permukaan>;
 }
 
 /** Kartu putih berisi baris-baris padat dengan garis pemisah. */
@@ -78,13 +63,14 @@ export function KartuDaftar({ children }: PropsWithChildren) {
   return <View style={styles.kartuDaftar}>{children}</View>;
 }
 
-export function BarisDaftar({ kiri, judul, sub, subWarna, kanan, akhir, onPress, label }: {
-  kiri?: ReactNode; judul: string; sub?: string; subWarna?: string; kanan?: ReactNode; akhir?: boolean; onPress?: () => void; label?: string;
+export function BarisDaftar({ kiri, judul, status, sub, subWarna, kanan, akhir, onPress, label }: {
+  kiri?: ReactNode; judul: string; status?: { teks: string; warna: string }; sub?: string; subWarna?: string; kanan?: ReactNode; akhir?: boolean; onPress?: () => void; label?: string;
 }) {
   const isi = <>
     {kiri}
     <View style={{ flex: 1, minWidth: 0 }}>
       <T numberOfLines={2} berat={700} ukuran={15}>{judul}</T>
+      {status && <T ukuran={13} style={{ color: status.warna }}>● {status.teks}</T>}
       {!!sub && <T numberOfLines={2} ukuran={13} style={{ color: subWarna ?? W.redup }}>{sub}</T>}
     </View>
     {kanan}
@@ -115,12 +101,6 @@ export function Kerangka({ baris = 3 }: { baris?: number }) {
       </View>
     </Animated.View>)}
   </View>;
-}
-
-/** Penutup area status bar berwarna hijau, untuk layar tanpa header bawaan yang isinya digulir. */
-export function LatarStatus() {
-  const { top } = useSafeAreaInsets();
-  return <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: top, backgroundColor: W.utama, zIndex: 10 }} />;
 }
 
 /** Deretan chip pilihan (aktif gelap, lainnya bergaris), dapat digeser ke samping. */

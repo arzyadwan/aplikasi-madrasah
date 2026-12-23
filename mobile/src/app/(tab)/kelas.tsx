@@ -1,10 +1,12 @@
+import { StatusBar } from "expo-status-bar";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Ket, WARNA_SISWA, type JenisKet } from "@/components/jam";
 import { Judul, Kartu, Layar, NavTanggal, Pesan, T, Tombol, W } from "@/components/ui";
-import { BarisDaftar, Chip, Hero, KartuDaftar, Kerangka } from "@/components/v2";
+import { BarisDaftar, Chip, HeroSub, KartuDaftar, Kerangka } from "@/components/v2";
+import { TombolTanggal } from "@/components/ganti-tanggal";
 import { useMuat, useSegarkan } from "@/lib/muat";
 import { singkatMapel } from "@/lib/nama";
 import { useSaya } from "@/lib/sesi";
@@ -53,6 +55,7 @@ export default function KelasSaya() {
   const { pengguna: u, zona } = useSaya();
   const hariIni = tanggalDiZona(zona);
   const [tanggal, setTanggal] = useState(hariIni);
+  const [tanggalTerbuka, setTanggalTerbuka] = useState(false);
   const [kelasId, setKelasId] = useState(u.kelasWali[0]?.id ?? "");
   const [semua, setSemua] = useState(false);
   const { data, galat, memuat, muat } = useMuat<ResponsWali>(`/api/m/wali?kelas=${encodeURIComponent(kelasId)}&tanggal=${tanggal}`);
@@ -65,44 +68,56 @@ export default function KelasSaya() {
     const j = jadwal.find(y => y.jamMulai <= i + 1 && y.jamSelesai >= i + 1);
     return j ? data!.status[x.id]?.[j.id] ?? null : null;
   }) }));
-  const adaAbsen = siswa.some(x => x.jam.some(Boolean));
   const tidakHadir = siswa.filter(x => x.jam.some(y => y && y !== "H"));
   const jamKosong = Array.from({ length: jumlahJam }, (_, i) => i + 1).filter(jam => !jadwal.some(j => j.pertemuan && j.jamMulai <= jam && j.jamSelesai >= jam));
   const nama = data?.kelas.nama ?? u.kelasWali.find(k => k.id === kelasId)?.nama ?? "Kelas saya";
   const sepekan = (data?.sepekan ?? []).slice(-6);
 
-  return <Layar segarkan={muat} memuat={memuat}>
-    <Hero style={s.hero}>
-      <T ukuran={14} style={{ color: "#D3EBE0" }}>Wali kelas {nama}{jadwal.length ? `, ${jadwal.filter(j => j.pertemuan).length} dari ${jadwal.length} pelajaran terisi` : ""}</T>
-      <T accessibilityRole="header" berat={800} ukuran={24} style={{ color: W.putih, lineHeight: 30, letterSpacing: -0.3 }}>
-        {!data ? `Kelas ${nama}` : !jadwal.length ? "Tidak ada pelajaran" : !adaAbsen ? "Belum ada absen masuk" : tidakHadir.length ? `${siswa.length - tidakHadir.length} dari ${siswa.length} siswa hadir` : `Semua hadir, ${siswa.length} siswa`}
-      </T>
-    </Hero>
-    <NavTanggal style={{ marginTop: -44 }} tanggal={tanggal} teks={formatTanggal(tanggal)} maks={hariIni} onUbah={setTanggal} />
+  const belumDicatat = jadwal.filter(j => !j.pertemuan && keadaanJadwal(false, j.waktu, kini) !== "NANTI").length;
+  const persen = data?.sepekan?.find(h => h.tanggal === tanggal)?.persen;
+  return <Layar penuh segarkan={muat} memuat={memuat}>
+    <StatusBar style="dark" />
+    <HeroSub terang tanpaKembali={u.peran !== "GURU"} judul={`Pantauan Kelas ${nama}`} sub={`Wali Kelas · ${formatTanggal(tanggal)}`}
+      kanan={<TombolTanggal tanggal={tanggal} terbuka={tanggalTerbuka} onPress={() => setTanggalTerbuka(!tanggalTerbuka)} />} />
+    {tanggalTerbuka && <NavTanggal tanggal={tanggal} teks={formatTanggal(tanggal)} maks={hariIni} onUbah={setTanggal} />}
     {u.kelasWali.length > 1 && <Chip nilai={kelasId} onUbah={k => { setKelasId(k); setSemua(false); }} pilihan={u.kelasWali.map(k => ({ kunci: k.id, label: `Kelas ${k.nama}` }))} />}
     {memuat && !data && <Kerangka baris={4} />}
     {galat && <><Pesan jenis="galat" teks={galat} /><Tombol jenis="garis" judul="Coba lagi" onPress={muat} /></>}
 
     {data && <>
+      <View style={[s.ringkasan, belumDicatat > 0 && { backgroundColor: W.kuningMuda, borderColor: "#FDE68A" }]}>
+        <Ionicons name="information-circle-outline" color={belumDicatat ? W.kuning : W.utamaTua} size={17} />
+        <T ukuran={13} style={{ color: belumDicatat ? W.kuning : W.utamaTua }}>
+          {jadwal.length} pelajaran · {belumDicatat} kosong{persen != null ? ` · ${persen}% hadir` : ""}
+        </T>
+      </View>
+      <View style={s.bagian}>
+        {jadwal.length ? <KartuDaftar>{jadwal.map((j, i) => {
+          const keadaan = keadaanJadwal(!!j.pertemuan, j.waktu, kini);
+          const [jenis] = KET[keadaan];
+          const teks = j.pertemuan ? "Sudah dicatat" : keadaan === "NANTI" ? "Mendatang" : "Kosong";
+          const guru = j.pertemuan?.pengganti ? `${j.pertemuan.namaGuru.split(",")[0]}, pengganti` : j.guru.id === u.id ? "Anda" : j.guru.nama.split(",")[0];
+          const bisaIsi = tanggal === hariIni && !j.pertemuan && (j.guru.id === u.id || keadaan !== "NANTI");
+          const judul = `Jam ${teksJam(j.jamMulai, j.jamSelesai)} · ${singkatMapel((j.pertemuan?.mapel ?? j.mapel).nama)}`;
+          const rekap = { H: 0, S: 0, I: 0, A: 0 };
+          for (const s of siswa) {
+            const status = data.status[s.id]?.[j.id];
+            if (status) rekap[status]++;
+          }
+          const sub = j.pertemuan ? `${guru}. Hadir ${rekap.H} · Sakit ${rekap.S} · Izin ${rekap.I} · Alpa ${rekap.A}` : guru;
+          return <BarisDaftar key={j.id} akhir={i === jadwal.length - 1} judul={judul} sub={sub}
+            status={{ teks: `${teks}${bisaIsi ? " · Isi jadwal" : ""}`, warna: jenis === "ok" ? W.utamaTua : jenis === "abu" ? W.redup : W.kuning }} label={`${judul}, ${teks}, ${sub}`}
+            onPress={bisaIsi ? () => router.push({ pathname: "/isi/[jadwalId]", params: { jadwalId: j.id } }) : undefined}
+            kanan={bisaIsi ? <Ionicons name="chevron-forward" size={18} color={W.redup} /> : undefined} />;
+        })}</KartuDaftar> : <Kartu><T redup>Tidak ada jadwal pada tanggal ini.</T></Kartu>}
+      </View>
+
+      <T redup ukuran={13} style={{ textAlign: "center" }}>Rekap bulanan Excel tersedia di portal web.</T>
       {tidakHadir.length > 0 && <View style={s.bagian}>
         <Judul kecil>{tidakHadir.length} siswa tidak hadir</Judul>
         <KartuDaftar>{tidakHadir.map((x, i) => <BarisTidakHadir key={x.id} s={x} akhir={i === tidakHadir.length - 1} />)}</KartuDaftar>
         <T ukuran={13} redup>Angka menunjukkan jam pelajaran.{jamKosong.length ? ` Jam ${rentang(jamKosong)} belum diisi.` : ""}</T>
       </View>}
-
-      <View style={s.bagian}>
-        <Judul kecil>{tanggal === hariIni ? "Pelajaran hari ini" : "Pelajaran"}</Judul>
-        {jadwal.length ? <KartuDaftar>{jadwal.map((j, i) => {
-          const keadaan = keadaanJadwal(!!j.pertemuan, j.waktu, kini);
-          const [jenis, teks] = KET[keadaan];
-          const guru = j.pertemuan?.pengganti ? `${j.pertemuan.namaGuru.split(",")[0]}, pengganti` : j.guru.id === u.id ? "Anda" : j.guru.nama.split(",")[0];
-          const bisaIsi = tanggal === hariIni && !j.pertemuan && (j.guru.id === u.id || keadaan !== "NANTI");
-          const judul = `Jam ${teksJam(j.jamMulai, j.jamSelesai)}, ${singkatMapel((j.pertemuan?.mapel ?? j.mapel).nama)}`;
-          return <BarisDaftar key={j.id} akhir={i === jadwal.length - 1} judul={judul} sub={guru} label={`${judul}, ${guru}, ${teks}`}
-            onPress={bisaIsi ? () => router.push({ pathname: "/isi/[jadwalId]", params: { jadwalId: j.id } }) : undefined}
-            kanan={<View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><Ket jenis={jenis} teks={teks} />{bisaIsi && <Ionicons name="chevron-forward" size={18} color={W.redup} />}</View>} />;
-        })}</KartuDaftar> : <Kartu><T redup>Tidak ada jadwal pada tanggal ini.</T></Kartu>}
-      </View>
 
       {sepekan.some(h => h.persen != null) && <View style={s.bagian}>
         <Judul kecil>Kehadiran 6 hari terakhir</Judul>
@@ -122,13 +137,12 @@ export default function KelasSaya() {
           kanan={<Ionicons name={semua ? "chevron-up" : "chevron-down"} size={20} color={W.redup} />} />
         {semua && siswa.map((x, i) => <BarisDaftar key={x.id} akhir={i === siswa.length - 1} judul={x.nama} sub={ringkasan(x.jam)} kiri={<T ukuran={13} redup style={{ width: 22, textAlign: "center" }}>{i + 1}</T>} />)}
       </KartuDaftar></View>}
-      <T redup ukuran={13}>Rekap bulanan (Excel) bisa diunduh dari versi web, menu Kelas {nama}.</T>
     </>}
   </Layar>;
 }
 
 const s = StyleSheet.create({
-  hero: { marginHorizontal: -16, marginTop: -16, paddingTop: 10, paddingHorizontal: 18, paddingBottom: 50, gap: 2 },
+  ringkasan: { flexDirection: "row", alignItems: "center", gap: 7, padding: 10, borderRadius: 8, backgroundColor: W.utamaLatar, borderWidth: 1, borderColor: W.utamaMuda },
   bagian: { gap: 8, marginTop: 8 },
   tidakHadir: { paddingVertical: 12, gap: 8 },
   garis: { borderBottomWidth: 1, borderBottomColor: "#EDF2EF" },

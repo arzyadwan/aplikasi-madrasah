@@ -1,3 +1,5 @@
+import { StatusBar } from "expo-status-bar";
+import { useNetInfo } from "@react-native-community/netinfo";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -22,9 +24,9 @@ import { bacaJson, hapus, simpanJson } from "@/lib/penyimpanan";
 import { useSaya } from "@/lib/sesi";
 import { LABEL_STATUS_SISWA, type ItemJadwal, type ResponsHariIni, type StatusSiswa } from "@/lib/tipe";
 import { singkatMapel } from "@/lib/nama";
-import { jamBuka, jamDiZona, jamTitik, tambahHari, tanggalDiZona, teksJam } from "@/lib/waktu";
-import { getar, HeroSub, Kerangka, LatarStatus } from "@/components/v2";
-import { Daftar, Judul, Masukan, Pesan, T, Tombol, W, type JenisPesan } from "@/components/ui";
+import { formatTanggal, jamBuka, jamDiZona, jamTitik, tambahHari, tanggalDiZona, teksJam } from "@/lib/waktu";
+import { getar, HeroSub, Kerangka } from "@/components/v2";
+import { Daftar, Judul, Masukan, Pesan, T, TiraiStatus, Tombol, W, type JenisPesan } from "@/components/ui";
 import { Ket, WARNA_SISWA } from "@/components/jam";
 
 const URUTAN: StatusSiswa[] = ["H", "S", "I", "A"];
@@ -145,7 +147,6 @@ export default function IsiPertemuan() {
     return (
       <View style={{ flex: 1, backgroundColor: W.latar }}>
         <LayarMemuat />
-        <LatarStatus />
       </View>
     );
   }
@@ -154,7 +155,8 @@ export default function IsiPertemuan() {
     return (
       <View style={{ flex: 1, backgroundColor: W.latar }}>
         <ScrollView contentContainerStyle={gaya.layar}>
-          <HeroSub judul="Absen dan catatan" />
+          <StatusBar style="dark" />
+          <HeroSub terang judul="Absen dan Jurnal" />
           <Pesan
             jenis="galat"
             teks={
@@ -165,7 +167,6 @@ export default function IsiPertemuan() {
           />
           <Tombol jenis="garis" judul="Kembali" onPress={() => router.back()} />
         </ScrollView>
-        <LatarStatus />
       </View>
     );
   }
@@ -187,7 +188,8 @@ export default function IsiPertemuan() {
 function LayarMemuat() {
   return (
     <ScrollView contentContainerStyle={gaya.layar}>
-      <HeroSub judul="Absen dan catatan" sub="Memuat daftar siswa..." />
+      <StatusBar style="dark" />
+      <HeroSub terang judul="Absen dan Jurnal" sub="Memuat daftar siswa…" />
       <Kerangka baris={6} />
     </ScrollView>
   );
@@ -235,6 +237,9 @@ function Form({
     keterangan?: string | null;
   }[];
 
+  const jaringan = useNetInfo();
+  const keteranganJaringan = offline || jaringan.isConnected === false || jaringan.isInternetReachable === false
+    ? "Offline" : jaringan.isConnected ? "Terhubung" : "Memeriksa koneksi";
   const [langkah, setLangkah] = useState<"siswa" | "materi">("siswa");
   const [isian, setIsian] = useState<Draf["isian"]>(() => {
     const salinan = Object.fromEntries(absen.map(a => [a.siswaId, a]));
@@ -273,7 +278,6 @@ function Form({
   const [pesan, setPesan] = useState<{ jenis: JenisPesan; teks: string } | null>(null);
   const [siswaCatatan, setSiswaCatatan] = useState<ItemJadwal["siswa"][number] | null>(null);
   const [sebelum, setSebelum] = useState<Draf["isian"] | null>(null);
-  const [detail, setDetail] = useState(Boolean(kd || catatan));
   const [materiGalat, setMateriGalat] = useState(false);
 
   const nilai = useMemo(() => ({ mapelId, materi, kd, catatan, isian }), [catatan, isian, kd, mapelId, materi]);
@@ -455,6 +459,26 @@ function Form({
     }
   }
 
+  const judulPertemuan = `${item.kelas.nama} · ${namaMapel}`;
+  const subPertemuan = `${formatTanggal(tanggal).replace(/ \d{4}$/, "")} · Jam ${teksJam(item.jamMulai, item.jamSelesai)}`;
+  const indikatorLangkah = bolehIsi ? (
+    <View accessibilityLabel={langkah === "siswa" ? "Langkah 1 dari 2, Absen Siswa" : "Langkah 2 dari 2, Jurnal"} style={gaya.langkah}>
+      <View style={gaya.tahap}>
+        <View style={[gaya.lingkaran, gaya.lingkaranAktif]}>
+          {langkah === "materi" ? <Ionicons name="checkmark" size={18} color={W.putih} /> : <T tebal style={{ color: W.putih }}>1</T>}
+        </View>
+        <T tebal ukuran={13}>1. Absen Siswa</T>
+      </View>
+      <View style={[gaya.penghubung, langkah === "materi" && { backgroundColor: W.utama }]} />
+      <View style={gaya.tahap}>
+        <View style={[gaya.lingkaran, langkah === "materi" && gaya.lingkaranAktif]}>
+          <T tebal style={{ color: langkah === "materi" ? W.putih : W.redup }}>2</T>
+        </View>
+        <T tebal ukuran={13}>2. Jurnal</T>
+      </View>
+    </View>
+  ) : <T redup ukuran={13}>Rincian pertemuan</T>;
+
   function barisSiswa({
     item: siswa,
     index,
@@ -467,13 +491,11 @@ function Form({
 
     return (
       <View style={[gaya.barisSiswa, index < item.siswa.length - 1 && gaya.garis]}>
-        <T ukuran={13} tebal style={gaya.nomor}>
-          {index + 1}
-        </T>
         <View style={gaya.identitasSiswa}>
           <T numberOfLines={2} ukuran={15} tebal>
             {siswa.nama}
           </T>
+          {!!siswa.nis && <T redup ukuran={12}>NIS {siswa.nis}</T>}
           {tidakHadirSiswa ? (
             <Pressable
               accessibilityRole="button"
@@ -486,13 +508,13 @@ function Form({
               style={gaya.tautan}
             >
               <T ukuran={13} style={{ color: W.utama }}>
-                {nilaiSiswa.keterangan || "Tambah keterangan"}
+                {nilaiSiswa.keterangan || "+ Tambah keterangan"}
               </T>
             </Pressable>
           ) : null}
         </View>
         <View style={gaya.tombolStatus}>
-          {(["S", "I", "A"] as const).map(status => {
+          {URUTAN.map(status => {
             const aktifStatus = nilaiSiswa.status === status;
             return (
               <Pressable
@@ -503,13 +525,13 @@ function Form({
                 disabled={!editable}
                 onPress={() => gantiStatus(siswa.id, status)}
                 style={({ pressed }) => [
-                  gaya.tombolSIA,
-                  { backgroundColor: aktifStatus ? WARNA_SISWA[status].kuat : "#EDF2EF" },
+                  gaya.tombolStatusSiswa,
+                  { backgroundColor: aktifStatus ? status === "I" ? W.kuningMuda : WARNA_SISWA[status].kuat : W.putih },
                   pressed && editable ? { opacity: 0.72 } : null,
                   !editable ? { opacity: 0.62 } : null,
                 ]}
               >
-                <T tebal ukuran={14} style={{ color: aktifStatus ? W.putih : W.redup }}>
+                <T tebal ukuran={14} style={{ color: aktifStatus ? status === "I" ? W.kuning : W.putih : W.redup }}>
                   {status}
                 </T>
               </Pressable>
@@ -534,10 +556,9 @@ function Form({
           }
         >
             <View style={{ gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 }}>
-              <HeroSub
-                judul={`${item.kelas.nama}, tatap muka${tatapMukaKe ? ` ke-${tatapMukaKe}` : ""}`}
-                sub={`${namaMapel}, jam ${teksJam(item.jamMulai, item.jamSelesai)}`}
-              />
+              <HeroSub terang judul={judulPertemuan} sub={subPertemuan} />
+              {indikatorLangkah}
+              {!!tatapMukaKe && <T redup ukuran={12}>Tatap muka ke-{tatapMukaKe}</T>}
               <View style={{ gap: 8 }}>
                 {pengganti && (
                   <T tebal ukuran={14} style={{ color: W.kuning }}>
@@ -578,6 +599,7 @@ function Form({
               </View>
             </View>
         </Daftar>
+        {bolehIsi && <T redup ukuran={12} style={gaya.catatanPersen}>% Hadir dihitung dari pertemuan yang mencatat siswa ini.</T>}
         <View style={[gaya.kakiPutih, { paddingBottom: Math.max(12, bottom) }]}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <T tebal ukuran={15}>
@@ -586,12 +608,13 @@ function Form({
             <T redup ukuran={13}>{belumBuka && !p ? "Belum diabsen" : ringkas || "Semua siswa hadir"}</T>
           </View>
           <Tombol
-            judul={bolehIsi ? "Lanjut" : belumBuka ? `Dibuka ${jamTitik(buka)}` : "Lihat materi"}
+            judul={bolehIsi ? "Lanjut ke jurnal" : belumBuka ? `Dibuka ${jamTitik(buka)}` : "Lihat jurnal"}
             onPress={() => setLangkah("materi")}
             nonaktif={!item.siswa.length || (belumBuka && !p)}
           />
         </View>
-        <LatarStatus />
+        <TiraiStatus />
+        <StatusBar style="dark" />
         <Modal
           visible={!!siswaCatatan}
           transparent
@@ -642,11 +665,10 @@ function Form({
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[gaya.layar, { paddingBottom: 24 }]}
         >
-          <HeroSub onKembali={() => setLangkah("siswa")} judul="Materi hari ini"
-            sub={`${namaMapel}, ${item.kelas.nama}${tatapMukaKe ? `, tatap muka ke-${tatapMukaKe}` : ""}`} />
+          <HeroSub terang onKembali={() => setLangkah("siswa")} judul={judulPertemuan} sub={subPertemuan} />
+          {indikatorLangkah}
           {pesan && <Pesan jenis={pesan.jenis} teks={pesan.teks} />}
           {offline && <Pesan jenis="antre" teks="Mode offline. Isian akan dikirim saat internet tersedia." />}
-
           {ganti && ganti.pilihan.length > 1 && (
             <View style={gaya.kartuForm}>
               <Judul kecil>Mapel yang Anda ajarkan</Judul>
@@ -705,9 +727,9 @@ function Form({
             </Pressable>
           )}
 
-          <View style={gaya.kartuForm}>
+          <View style={gaya.formJurnal}>
             <Masukan
-              label="Materi yang diajarkan"
+              label="Materi Pertemuan"
               multiline
               editable={bolehIsi && !proses}
               value={materi}
@@ -716,44 +738,38 @@ function Form({
                 setMateriGalat(false);
               }}
               placeholder="Contoh: Pecahan senilai"
-              style={materiGalat ? { borderColor: W.merah } : undefined}
+              style={[gaya.masukanMateri, materiGalat && { borderColor: W.merah }]}
             />
             {materiGalat && (
               <T ukuran={13} style={{ color: W.merah }}>
                 Materi yang diajarkan wajib diisi.
               </T>
             )}
-            <Tombol
-              jenis="teks"
-              judul={detail ? "Sembunyikan KD atau catatan kejadian" : "Tambah KD atau catatan kejadian"}
-              onPress={() => setDetail(v => !v)}
+            <Masukan
+              label="KD / Tujuan Pembelajaran"
+              multiline
+              style={gaya.masukanPanjang}
+              editable={bolehIsi && !proses}
+              value={kd}
+              onChangeText={setKd}
+              placeholder="Contoh: 3.1"
             />
-            {detail && (
-              <>
-                <Masukan
-                  label="KD"
-                  multiline
-                  editable={bolehIsi && !proses}
-                  value={kd}
-                  onChangeText={setKd}
-                  placeholder="Contoh: 3.1"
-                />
-                <Masukan
-                  label="Catatan kejadian"
-                  multiline
-                  editable={bolehIsi && !proses}
-                  value={catatan}
-                  onChangeText={setCatatan}
-                  placeholder="Catatan untuk kepala madrasah"
-                />
-              </>
-            )}
+            <Masukan
+              label="Catatan Tambahan (opsional)"
+              multiline
+              style={gaya.masukanPanjang}
+              editable={bolehIsi && !proses}
+              value={catatan}
+              onChangeText={setCatatan}
+              placeholder="Catatan untuk kepala madrasah"
+            />
           </View>
 
           <View style={gaya.kartuForm}>
             <Judul kecil>
               {tidakHadir.length ? `${tidakHadir.length} siswa tidak hadir` : "Semua siswa hadir"}
             </Judul>
+            <T ukuran={14}>Hadir: {rekap.H}, Sakit: {rekap.S}, Izin: {rekap.I}, Alpa: {rekap.A}</T>
             {tidakHadir.map((siswa, i) => {
               const nilaiSiswa = isian[siswa.id];
               return (
@@ -772,15 +788,17 @@ function Form({
             })}
           </View>
         </ScrollView>
+        <TiraiStatus />
 
         <View style={[gaya.kakiMateri, { paddingBottom: Math.max(12, bottom) }]}>
           {bolehIsi ? (
-            <Tombol
-              judul={p ? "Simpan perubahan" : "Kirim absen dan materi"}
-              onPress={() => void simpan()}
-              memuat={proses}
-              nonaktif={!item.siswa.length}
-            />
+            <View style={gaya.aksiJurnal}>
+              <View style={{ flex: 1 }}>
+                <T redup ukuran={12}>● {keteranganJaringan}</T>
+                <T redup ukuran={12}>● Draf otomatis</T>
+              </View>
+              <Tombol judul="Kirim Pertemuan" onPress={() => void simpan()} memuat={proses} nonaktif={!item.siswa.length} />
+            </View>
           ) : (
             <Tombol
               jenis="garis"
@@ -790,12 +808,22 @@ function Form({
           )}
         </View>
       </KeyboardAvoidingView>
-      <LatarStatus />
+      <StatusBar style="dark" />
     </View>
   );
 }
 
 const gaya = StyleSheet.create({
+  langkah: { flexDirection: "row", alignItems: "flex-start", alignSelf: "center", marginVertical: 8 },
+  tahap: { minWidth: 82, alignItems: "center", gap: 6 },
+  lingkaran: { width: 34, height: 34, borderRadius: 17, backgroundColor: W.garis, alignItems: "center", justifyContent: "center" },
+  lingkaranAktif: { backgroundColor: W.utama },
+  penghubung: { height: 2, width: 68, backgroundColor: W.garis, marginTop: 16 },
+  aksiJurnal: { flexDirection: "row", alignItems: "center", gap: 8 },
+  formJurnal: { gap: 14 },
+  catatanPersen: { paddingHorizontal: 16, paddingVertical: 6, textAlign: "center" },
+  masukanMateri: { minHeight: 44, borderRadius: 8 },
+  masukanPanjang: { minHeight: 82, borderRadius: 8 },
   layar: { padding: 16, gap: 12, backgroundColor: W.latar, flexGrow: 1 },
   barisSiswa: {
     minHeight: 60,
@@ -807,14 +835,15 @@ const gaya = StyleSheet.create({
     gap: 8,
     backgroundColor: W.putih,
   },
-  nomor: { width: 34, textAlign: "center", color: W.redup },
   identitasSiswa: { flex: 1, minWidth: 0, justifyContent: "center" },
   tautan: { minHeight: 28, justifyContent: "center", alignSelf: "flex-start" },
   tombolStatus: { flexDirection: "row", gap: 4 },
-  tombolSIA: {
-    width: 44,
-    height: 48,
-    borderRadius: 12,
+  tombolStatusSiswa: {
+    width: 42,
+    height: 44,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: W.garis,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -853,7 +882,9 @@ const gaya = StyleSheet.create({
   kartuForm: {
     padding: 16,
     gap: 12,
-    borderRadius: 18,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: W.garis,
     backgroundColor: W.putih,
   },
   pilihanMapel: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

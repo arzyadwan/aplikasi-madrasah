@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { GalatApi, penggunaApi, tangani } from "@/lib/api";
-import { daftarJurnal } from "@/lib/data-mobile";
+import { daftarJurnal, jurnalMenunggu } from "@/lib/data-mobile";
 import { tanggalLokal, validTanggal } from "@/lib/waktu";
 
 export const GET = tangani(async (req: Request) => {
   await penggunaApi(req, ["KEPALA", "ADMIN"]);
   const q = new URL(req.url).searchParams;
+  if (q.get("tunggu") === "1") return NextResponse.json({ ok: true, ...await jurnalMenunggu(200) });
   const t = q.get("tanggal");
   const tanggal = validTanggal(t) ? t : tanggalLokal();
   const status = q.get("status");

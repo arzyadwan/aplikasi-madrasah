@@ -31,6 +31,18 @@ export function formatTanggal(tgl: string, denganHari = true): string {
   return denganHari ? `${HARI[d.getUTCDay()]}, ${s}` : s;
 }
 
+/** "2026-12" -> "Desember 2026" */
+export function formatBulan(bulan: string): string {
+  const [tahun, ke] = bulan.split("-").map(Number);
+  return `${BULAN[ke - 1]} ${tahun}`;
+}
+
+/** Bulan ini dan beberapa bulan sebelumnya, terbaru dulu ("YYYY-MM") */
+export function bulanTerakhir(tgl: string, jumlah: number): string[] {
+  const [tahun, ke] = tgl.split("-").map(Number);
+  return Array.from({ length: jumlah }, (_, i) => new Date(Date.UTC(tahun, ke - 1 - i, 1)).toISOString().slice(0, 7));
+}
+
 export function tambahHari(tgl: string, n: number): string {
   const d = new Date(`${tgl}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);

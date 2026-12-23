@@ -1,15 +1,17 @@
+import { NAMA_APLIKASI, NAMA_SEKOLAH } from "@/lib/merek";
+import { StatusSinkron } from "./status-sinkron";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Ket, type JenisKet } from "@/components/jam";
 import { Judul, Kartu, Layar, NavTanggal, Pesan, T, Tombol, W } from "@/components/ui";
-import { BarisDaftar, getar, Hero, KartuDaftar, Kerangka } from "@/components/v2";
+import { BarisDaftar, getar, KartuDaftar, Kerangka } from "@/components/v2";
 import { useAntrean, useBuktiAbsen } from "@/lib/antrean";
 import { useHariIni } from "@/lib/hari-ini";
 import { aturBelumDiperiksa } from "@/lib/lencana";
 import { useMuat, useSegarkan } from "@/lib/muat";
-import { inisialNama, kodeMapel, singkatMapel } from "@/lib/nama";
+import { kodeMapel, singkatMapel } from "@/lib/nama";
 import { useSaya } from "@/lib/sesi";
 import { LABEL_STATUS_GURU, type JadwalPapan, type KeadaanJadwal, type ResponsPantauan } from "@/lib/tipe";
 import { formatTanggal, jamDiZona, jamTitik, tanggalDiZona, teksJam } from "@/lib/waktu";
@@ -34,7 +36,8 @@ export function LayarPapan({ beranda = true }: { beranda?: boolean }) {
   const { data: p, galat, memuat, muat } = useMuat<ResponsPantauan>(`/api/m/pantauan?tanggal=${tanggal}`);
   useSegarkan(muat);
 
-  const belumDiperiksa = tanggal === hariIni ? p?.jadwal.belumDiperiksa : undefined;
+  // Server lama hanya menghitung tanggal yang dilihat
+  const belumDiperiksa = p?.jadwal.belumDiperiksaSemua ?? (tanggal === hariIni ? p?.jadwal.belumDiperiksa : undefined);
   useEffect(() => { if (belumDiperiksa != null) aturBelumDiperiksa(belumDiperiksa); }, [belumDiperiksa]);
 
   const keTab = (pathname: "/jurnal" | "/kehadiran-guru", catatan = "") => router.navigate({ pathname, params: { tanggal, catatan, akun: pengguna.id, buka: String(Date.now()) } });
@@ -45,28 +48,53 @@ export function LayarPapan({ beranda = true }: { beranda?: boolean }) {
   const tidakMasuk = p?.perKelas.flatMap(k => k.tidakHadir.map(x => ({ ...x, kelas: k.nama }))) ?? [];
   const terlambat = p?.belumAbsen.filter(g => g.berjadwal && g.sudahMulai).length ?? 0;
   const sekarang = tanggal === hariIni;
+  const absenAnda = pengguna.peran === "KEPALA" && sekarang;
   const judul = !p ? "Pantauan" : !p.jadwal.total ? "Tidak ada jadwal" : lewat ? `${lewat} pelajaran lewat belum diisi absennya`
     : p.jadwal.terisi === p.jadwal.total ? "Semua pelajaran sudah diisi" : p.jadwal.terisi ? "Semua yang lewat sudah diisi" : "Pelajaran belum dimulai";
 
   return <Layar segarkan={muat} memuat={memuat}>
-    <Hero style={[s.hero, !!papan.length && !pilihTanggal && { paddingBottom: 72 }]}>
+    <View style={s.hero}>
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
         <View style={{ flex: 1 }}>
+          {beranda && <><T accessibilityRole="header" berat={800} ukuran={20}>{NAMA_APLIKASI}</T><T redup ukuran={12}>{NAMA_SEKOLAH}</T></>}
           <Pressable accessibilityRole="button" accessibilityLabel={`Ganti tanggal, ${formatTanggal(tanggal)}`} accessibilityState={{ expanded: pilihTanggal }}
             onPress={() => setPilihTanggal(!pilihTanggal)} style={s.tanggal}>
-            <T ukuran={14} style={{ color: "#D3EBE0" }}>{formatTanggal(tanggal).replace(/ \d{4}$/, "")}{sekarang && p?.jamKini ? `, jam ke-${p.jamKini}` : ""}</T>
-            <Ionicons name={pilihTanggal ? "chevron-up" : "chevron-down"} size={18} color="#D3EBE0" />
+            <T ukuran={14} redup>{formatTanggal(tanggal).replace(/ \d{4}$/, "")}{sekarang && p?.jamKini ? `, jam ke-${p.jamKini}` : ""}</T>
+            <Ionicons name={pilihTanggal ? "chevron-up" : "chevron-down"} size={18} color={W.redup} />
           </Pressable>
-          <T accessibilityRole="header" berat={800} ukuran={24} style={{ color: W.putih, lineHeight: 30, letterSpacing: -0.3 }}>{judul}</T>
+          <T accessibilityRole="header" berat={800} ukuran={beranda ? 15 : 26}>Pantauan</T>
+          {p && <T redup ukuran={14}>{judul}</T>}
         </View>
         {beranda && <Pressable accessibilityRole="button" accessibilityLabel="Buka akun" hitSlop={4} onPress={() => router.navigate("/akun")} style={s.akun}>
-          <T berat={700} ukuran={15} style={{ color: "#3D2600" }}>{inisialNama(pengguna.nama)}</T>
+          <Ionicons name="person-circle-outline" size={23} color={W.teks} />
         </Pressable>}
       </View>
       {pilihTanggal && <NavTanggal tanggal={tanggal} teks={formatTanggal(tanggal)} maks={hariIni} onUbah={ubahTanggal} />}
-    </Hero>
+    </View>
 
-    {papan.length > 0 && <Kartu style={[s.papan, !pilihTanggal && { marginTop: -64 }]}>
+    {beranda && <StatusSinkron kartu />}
+
+    {beranda && p && <T tebal ukuran={12}>PRIORITAS TINDAK LANJUT</T>}
+    {p && <KartuDaftar>
+      <BarisDaftar judul={belumDiperiksa ? `${belumDiperiksa} jurnal perlu diperiksa` : "Periksa jurnal"} sub={belumDiperiksa ? "Dari semua tanggal" : "Tidak ada jurnal yang menunggu pemeriksaan"}
+        onPress={() => keTab("/jurnal")} kanan={<Ionicons name="chevron-forward" size={20} color={W.redup} />} />
+      <BarisDaftar akhir judul={beranda && p.guru.luarRadius ? `${p.guru.luarRadius} pegawai di luar radius` : "Kehadiran pegawai"} sub={`${p.guru.sudahAbsen} dari ${p.guru.total} guru sudah absen`}
+        status={terlambat ? { warna: W.merah, teks: sekarang ? `${terlambat} belum absen, padahal sudah jam mengajar` : `${terlambat} tidak absen, padahal ada jadwal` } : undefined}
+        onPress={() => keTab("/kehadiran-guru")} kanan={<Ionicons name="chevron-forward" size={20} color={W.redup} />} />
+    </KartuDaftar>}
+
+    {beranda && p && <>
+      <T tebal ukuran={12}>RINGKASAN KEHADIRAN</T>
+      <Kartu style={{ flexDirection: "row", paddingHorizontal: 8 }}>
+        {[[p.guru.hadir, "Pegawai hadir"], [p.guru.sudahAbsen - p.guru.hadir, "Status lain"], [p.siswa.persenHadir == null ? "—" : `${p.siswa.persenHadir}%`, "Kehadiran siswa"]].map(([nilai, label]) =>
+          <View key={label} style={{ flex: 1, alignItems: "center", gap: 4 }}>
+            <T berat={800} ukuran={22}>{nilai}</T><T ukuran={12} redup style={{ textAlign: "center" }}>{label}</T>
+          </View>)}
+      </Kartu>
+    </>}
+
+    {papan.length > 0 && <Kartu style={s.papan}>
+      <View><Judul kecil>Jadwal per kelas</Judul><T redup ukuran={13}>{p!.jadwal.terisi} dari {p!.jadwal.total} pelajaran sudah diisi</T></View>
       <Papan kelas={p!.perKelas} papan={papan} jamKe={p!.jamKe ?? []} jamKini={sekarang ? p!.jamKini ?? null : null} terpilih={terpilih?.id}
         onPilih={id => { getar(); setPilihan(id); }} />
       <View style={s.legenda}>{LEGENDA.map(([k, teks]) => <View key={k} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -82,23 +110,18 @@ export function LayarPapan({ beranda = true }: { beranda?: boolean }) {
     {p && !p.papan && <Pesan jenis="info" teks="Papan jam belum tersedia di server ini. Perbarui server lebih dulu." />}
 
     {p && <View style={{ gap: 8, marginTop: 8 }}>
-      <Judul kecil>Ringkasan</Judul>
+      <Judul kecil>{absenAnda ? "Siswa dan absen Anda" : "Siswa"}</Judul>
       <KartuDaftar>
-        <BarisDaftar judul={p.siswa.persenHadir == null ? "Kehadiran siswa belum ada" : `Siswa hadir ${p.siswa.persenHadir}%`}
-          sub={p.siswa.persenHadir == null ? "Tampil setelah ada absen yang diisi" : tidakMasuk.length ? `${tidakMasuk.length} siswa tidak masuk` : "Semua siswa hadir"}
+        <BarisDaftar akhir={!absenAnda && !bukaSiswa}
+          judul={p.siswa.persenHadir == null ? "Kehadiran siswa belum ada" : tidakMasuk.length ? `${tidakMasuk.length} siswa tidak masuk` : "Semua siswa hadir"}
+          sub={p.siswa.persenHadir == null ? "Tampil setelah ada absen yang diisi" : `${beranda ? "" : `Kehadiran ${p.siswa.persenHadir}%. `}${tidakMasuk.length ? bukaSiswa ? "Ketuk untuk menutup" : "Ketuk untuk melihat nama" : ""}`}
           onPress={tidakMasuk.length ? () => setBukaSiswa(!bukaSiswa) : undefined}
           kanan={tidakMasuk.length ? <Ionicons name={bukaSiswa ? "chevron-up" : "chevron-down"} size={20} color={W.redup} /> : undefined} />
         {bukaSiswa && <View style={s.siswa}>{p.perKelas.filter(k => k.tidakHadir.length).map(k => <View key={k.id} style={{ gap: 2 }}>
           <T tebal ukuran={14}>Kelas {k.nama}</T>
           {k.tidakHadir.map((x, i) => <T key={i} ukuran={14} redup>{x.nama}: {ringkasStatus(x.status)}</T>)}
         </View>)}</View>}
-        <BarisDaftar judul={`${p.guru.sudahAbsen} dari ${p.guru.total} guru sudah absen`} subWarna={terlambat ? W.merah : undefined}
-          sub={terlambat ? sekarang ? `${terlambat} belum absen, padahal sudah jam mengajar` : `${terlambat} tidak absen, padahal ada jadwal` : "Tidak ada yang terlambat absen"}
-          onPress={() => keTab("/kehadiran-guru")} kanan={<Ionicons name="chevron-forward" size={20} color={W.redup} />} />
-        <BarisDaftar akhir={pengguna.peran !== "KEPALA" || !sekarang} judul={p.jadwal.belumDiperiksa ? `${p.jadwal.belumDiperiksa} catatan belum diperiksa` : "Catatan mengajar"}
-          sub={`${p.jadwal.terisi} dari ${p.jadwal.total} pelajaran sudah diisi`}
-          onPress={() => keTab("/jurnal")} kanan={<Ionicons name="chevron-forward" size={20} color={W.redup} />} />
-        {pengguna.peran === "KEPALA" && sekarang && <KehadiranAnda />}
+        {absenAnda && <KehadiranAnda />}
       </KartuDaftar>
     </View>}
   </Layar>;
@@ -191,10 +214,10 @@ function KehadiranAnda() {
 }
 
 const s = StyleSheet.create({
-  hero: { marginHorizontal: -16, marginTop: -16, paddingTop: 4, paddingHorizontal: 18, paddingBottom: 22, gap: 12 },
+  hero: { marginHorizontal: -16, marginTop: -16, padding: 16, gap: 12, backgroundColor: W.putih, borderBottomWidth: 1, borderColor: W.garis },
   tanggal: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" },
-  akun: { width: 44, height: 44, borderRadius: 22, backgroundColor: W.emas, alignItems: "center", justifyContent: "center" },
-  papan: { marginHorizontal: -6, paddingHorizontal: 8, paddingVertical: 12, borderRadius: 20, gap: 10, elevation: 5 },
+  akun: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  papan: { marginHorizontal: -6, paddingHorizontal: 10, paddingVertical: 12, gap: 10 },
   baris: { flexDirection: "row", alignItems: "center", gap: 3, marginBottom: 3 },
   kelas: { width: 42 },
   jam: { flex: 1, height: 26, borderRadius: 7, alignItems: "center", justifyContent: "center" },

@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
+import { hitungStatus } from "./buku";
 import { jumlahTatapMuka } from "./data-buku";
 import { db } from "./db";
 import { materiTerakhir } from "./data-tambahan";
@@ -159,10 +160,4 @@ export async function semuaJadwalTanggal(tanggal: string, filter: Prisma.JadwalW
   }));
 }
 
-export function hitungStatus(list: string[]) {
-  const r = { H: 0, S: 0, I: 0, A: 0 };
-  for (const s of list) if (s in r) r[s as keyof typeof r]++;
-  return r;
-}
-
-export { dariDbDate };
+export { dariDbDate, hitungStatus };

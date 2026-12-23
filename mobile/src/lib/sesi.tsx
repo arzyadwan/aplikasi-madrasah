@@ -2,7 +2,7 @@ import Constants from "expo-constants";
 import { createContext, use, useCallback, useEffect, useMemo, useState, type PropsWithChildren } from "react";
 import { aturKoneksi, aturSaatTidakSah, GalatJaringan, GalatServer, minta, rapikanAlamat } from "./api";
 import { hapusAkunUji, simpanAkunUji, tokenAkunUji, type AkunUji } from "./akun-uji";
-import { kosongkanAntrean, muatAntrean, titipAntrean, pulihkanAntrean } from "./antrean";
+import { isiAntrean, kosongkanAntrean, muatAntrean, titipAntrean, pulihkanAntrean } from "./antrean";
 import { bacaJson, bacaRahasia, hapus, simpanJson, simpanRahasia } from "./penyimpanan";
 import type { Saya } from "./tipe";
 
@@ -15,6 +15,7 @@ type NilaiSesi = {
   alamat: string;
   token: string | null;
   saya: Saya | null;
+  pesanMasuk: string | null;
   masuk: (alamat: string, username: string, sandi: string) => Promise<void>;
   keluar: () => Promise<void>;
   perbaruiSaya: () => Promise<void>;
@@ -47,14 +48,17 @@ export function PenyediaSesi({ children }: PropsWithChildren) {
   const [alamat, setAlamat] = useState(ALAMAT_BAWAAN);
   const [token, setToken] = useState<string | null>(null);
   const [saya, setSaya] = useState<Saya | null>(null);
+  const [pesanMasuk, setPesanMasuk] = useState<string | null>(null);
 
   const keluar = useCallback(async () => {
+    const jumlah = isiAntrean().length;
     await simpanRahasia(KUNCI_TOKEN, null);
     await hapus(KUNCI_SAYA, "cache_hari_ini");
     await kosongkanAntrean();
     aturKoneksi(alamat, null);
     setToken(null);
     setSaya(null);
+    setPesanMasuk(jumlah ? `${jumlah} isian yang belum terkirim telah dihapus dari HP.` : null);
   }, [alamat]);
 
   const perbaruiSaya = useCallback(async () => {
@@ -94,8 +98,12 @@ export function PenyediaSesi({ children }: PropsWithChildren) {
       if (berjalan) return;
       berjalan = true;
       void (async () => {
+        const adaAntrean = isiAntrean().length > 0;
         await titipAntrean(`titipan/${alamat}/${saya.pengguna.id}`);
         await keluar();
+        setPesanMasuk(adaAntrean
+          ? "Sesi berakhir. Isian yang belum terkirim dapat dipulihkan dengan masuk kembali memakai akun pemilik."
+          : "Sesi berakhir. Silakan masuk kembali.");
       })().finally(() => { berjalan = false; });
     });
     return () => aturSaatTidakSah(null);
@@ -114,6 +122,7 @@ export function PenyediaSesi({ children }: PropsWithChildren) {
     setAlamat(al);
     setToken(r.token);
     setSaya(s);
+    setPesanMasuk(null);
   }, []);
 
   const pakaiAkunUji = useCallback(async (akun: AkunUji) => {
@@ -143,7 +152,7 @@ export function PenyediaSesi({ children }: PropsWithChildren) {
     setToken(t);
   }, [alamat]);
 
-  const nilai = useMemo(() => ({ memuat, alamat, token, saya, masuk, keluar, perbaruiSaya, gantiToken, pakaiAkunUji }),
-    [memuat, alamat, token, saya, masuk, keluar, perbaruiSaya, gantiToken, pakaiAkunUji]);
+  const nilai = useMemo(() => ({ memuat, alamat, token, saya, pesanMasuk, masuk, keluar, perbaruiSaya, gantiToken, pakaiAkunUji }),
+    [memuat, alamat, token, saya, pesanMasuk, masuk, keluar, perbaruiSaya, gantiToken, pakaiAkunUji]);
   return <KonteksSesi value={nilai}>{children}</KonteksSesi>;
 }

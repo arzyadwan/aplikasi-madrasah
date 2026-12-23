@@ -1,10 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useLocalSearchParams } from "expo-router";
 import { StyleSheet, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PitaJam, type KeadaanBlok } from "@/components/jam";
 import { Judul, Layar, T, Tombol, W } from "@/components/ui";
-import { BarisDaftar, Hero, KartuDaftar, LatarStatus } from "@/components/v2";
+import { BarisDaftar, KartuDaftar } from "@/components/v2";
 import { useAntrean, useTerkirim } from "@/lib/antrean";
 import { useHariIni } from "@/lib/hari-ini";
 import { singkatMapel } from "@/lib/nama";
@@ -37,21 +38,23 @@ export default function Terkirim() {
   const mulai = berikut && jamTitik(rentangWaktu(berikut.waktu)[0]);
   const adaDitolak = ditolak || jadwal.some(j => j.keadaan === "DITOLAK");
   const adaMenunggu = diantre || jadwal.some(j => j.keadaan === "MENUNGGU");
-  const judul = ditolak ? "Isian perlu diperbaiki" : diantre ? "Tersimpan di HP" : terkonfirmasi ? `Absen ${kelas} terkirim` : "Status pengiriman belum diketahui";
+  const judul = ditolak ? "Isian perlu diperbaiki" : diantre ? "Menunggu dikirim" : terkonfirmasi ? "Pertemuan tercatat" : "Status pengiriman belum diketahui";
 
   return <View style={{ flex: 1, backgroundColor: W.latar }}>
     <Layar>
-      <Hero style={[s.hero, { paddingTop: top + 28 }]}>
-        <View style={s.beres}><Ionicons name={ditolak ? "alert-circle-outline" : terkonfirmasi ? "checkmark" : "phone-portrait-outline"} size={40} color="#3D2600" /></View>
+      <StatusBar style="dark" />
+      <View style={{ paddingTop: top + 12, gap: 18 }}>
+        <View style={[s.beres, { backgroundColor: ditolak ? W.merahMuda : terkonfirmasi ? W.utamaLatar : W.kuningMuda }]}><Ionicons name={ditolak ? "alert-circle-outline" : terkonfirmasi ? "checkmark" : "phone-portrait-outline"} size={38} color={ditolak ? W.merah : terkonfirmasi ? W.utamaTua : W.kuning} /></View>
         <View>
           <T accessibilityRole="header" berat={800} ukuran={24} style={[s.tengah, { lineHeight: 30 }]}>{judul}</T>
-          <T ukuran={15} style={[s.tengah, { color: "#D3EBE0" }]}>{ringkas ? `${hadir} hadir, ${ringkas}` : `Semua hadir, ${hadir} siswa`}</T>
-          {diantre && <T ukuran={15} style={[s.tengah, { color: "#D3EBE0" }]}>Absen {kelas} dikirim otomatis saat ada internet.</T>}
-          {ditolak && <T ukuran={15} style={[s.tengah, { color: "#D3EBE0" }]}>{isian.galat}</T>}
+          <T ukuran={15} redup style={s.tengah}>Absen siswa dan jurnal · {kelas}</T>
+          <T ukuran={15} redup style={s.tengah}>{ringkas ? `${hadir} hadir, ${ringkas}` : `Semua hadir, ${hadir} siswa`}</T>
+          {diantre && <T ukuran={15} redup style={s.tengah}>Keduanya tersimpan sebagai satu isian di HP dan belum tercatat di server.</T>}
+          {ditolak && <T ukuran={15} redup style={s.tengah}>{isian.galat}</T>}
         </View>
         {jadwal.length > 0 && <PitaJam jumlah={Math.max(9, ...jadwal.map(j => j.jamSelesai))}
           blok={jadwal.map(j => ({ id: j.id, mulai: j.jamMulai, selesai: j.jamSelesai, teks: j.kelas.nama, keadaan: j.keadaan }))} />}
-      </Hero>
+      </View>
       {jadwal.length > 0 && <View style={{ gap: 8, marginTop: 8 }}>
         <Judul kecil>{berikut?.keadaan === "LEWAT" ? "Masih perlu diisi" : "Kelas berikutnya"}</Judul>
         <KartuDaftar>{berikut
@@ -61,16 +64,14 @@ export default function Terkirim() {
           : <BarisDaftar akhir judul="Semua absen kelas hari ini terkirim" />}</KartuDaftar>
       </View>}
       <View style={{ gap: 4, marginTop: 8 }}>
-        <Tombol judul="Kembali ke Hari ini" onPress={() => router.dismissTo("/")} />
+        <Tombol judul="Kembali ke Beranda" onPress={() => router.dismissTo("/")} />
         <View style={{ alignItems: "center" }}><Tombol jenis="teks" judul={`Ubah absen ${kelas}`} onPress={() => router.replace({ pathname: "/isi/[jadwalId]", params: { jadwalId, ...(isian ? { antreanId: isian.id } : {}) } })} /></View>
       </View>
     </Layar>
-    <LatarStatus />
   </View>;
 }
 
 const s = StyleSheet.create({
-  hero: { marginHorizontal: -16, marginTop: -16, paddingHorizontal: 18, paddingBottom: 24, gap: 18 },
-  beres: { width: 76, height: 76, borderRadius: 24, alignSelf: "center", alignItems: "center", justifyContent: "center", backgroundColor: W.emas },
-  tengah: { textAlign: "center", color: W.putih },
+  beres: { width: 72, height: 72, borderRadius: 36, alignSelf: "center", alignItems: "center", justifyContent: "center" },
+  tengah: { textAlign: "center" },
 });

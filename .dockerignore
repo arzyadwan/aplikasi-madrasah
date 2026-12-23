@@ -8,3 +8,5 @@ playwright-report
 .env.*
 !.env.example
 mobile
+# Rumus Buku Nilai dipakai bersama oleh web dan aplikasi HP
+!mobile/src/lib/nilai.ts

@@ -37,7 +37,6 @@ function Navigasi() {
       <Stack.Protected guard={login}>
         <Stack.Screen name="(tab)" options={{ headerShown: false }} />
         <Stack.Screen name="isi/[jadwalId]" options={{ title: "Absen & Catatan", headerShown: false }} />
-        <Stack.Screen name="pengganti" options={{ title: "Guru Pengganti", headerShown: false }} />
         <Stack.Screen name="absen" options={{ title: "Absen Pagi", headerShown: false }} />
         <Stack.Screen name="terkirim" options={{ title: "Terkirim", headerShown: false, gestureEnabled: false, animation: "fade" }} />
       </Stack.Protected>
