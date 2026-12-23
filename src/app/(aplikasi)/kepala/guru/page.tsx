@@ -95,7 +95,7 @@ export default async function HalamanKehadiranGuru({ searchParams }: PageProps<"
             return (
               <article key={g.id} className="min-w-0 space-y-3 p-4">
                 <div className="flex min-w-0 items-start justify-between gap-3">
-                  <NamaAvatar nama={g.nama} />
+                  <NamaAvatar nama={g.nama} href={`/pegawai/${g.id}`} />
                   {a ? (
                     <Lencana nada={a.status === "HADIR" ? "hijau" : a.status === "IZIN" ? "kuning" : "biru"}>
                       {LABEL_STATUS_GURU[a.status]}
@@ -145,7 +145,7 @@ export default async function HalamanKehadiranGuru({ searchParams }: PageProps<"
               const j = petaJadwal.get(g.id) ?? 0;
               return (
                 <tr key={g.id}>
-                  <td><NamaAvatar nama={g.nama} /></td>
+                  <td><NamaAvatar nama={g.nama} href={`/pegawai/${g.id}`} /></td>
                   <td>
                     {a ? (
                       <Lencana nada={a.status === "HADIR" ? "hijau" : a.status === "IZIN" ? "kuning" : "biru"}>

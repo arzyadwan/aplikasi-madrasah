@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 
 export function Tabel({ className = "", lengket = false, ...props }: ComponentProps<"table"> & { lengket?: boolean }) {
@@ -19,10 +20,11 @@ export function Avatar({ nama, besar = false }: { nama: string; besar?: boolean 
   return <span aria-hidden="true" className={`grid shrink-0 place-items-center rounded-full font-semibold ring-1 ${nada} ${besar ? "size-14 text-lg" : "size-8 text-[11.5px]"}`}>{ini}</span>;
 }
 
-export function NamaAvatar({ nama, keterangan }: { nama: string; keterangan?: ReactNode }) {
+/** `href` menjadikan namanya tautan ke halaman detail. */
+export function NamaAvatar({ nama, keterangan, href }: { nama: string; keterangan?: ReactNode; href?: string }) {
   return <span className="inline-flex min-w-0 items-center gap-3">
     <Avatar nama={nama} />
-    <span className="min-w-0 break-words"><span className="font-semibold text-slate-900">{nama}</span>{keterangan && <span className="block text-xs text-slate-500">{keterangan}</span>}</span>
+    <span className="min-w-0 break-words">{href ? <Link href={href} className="font-semibold text-slate-900 hover:text-utama-700 hover:underline">{nama}</Link> : <span className="font-semibold text-slate-900">{nama}</span>}{keterangan && <span className="block text-xs text-slate-500">{keterangan}</span>}</span>
   </span>;
 }
 

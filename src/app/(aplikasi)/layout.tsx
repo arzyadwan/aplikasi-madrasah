@@ -21,18 +21,18 @@ export default async function LayoutAplikasi({ children }: LayoutProps<"/">) {
   if (pimpinanAtauTU(u)) hariIni.item.push({ href: "/beranda", label: "Beranda", ikon: "beranda" });
   if (u.peran === "GURU" || u.mengajar) hariIni.item.push({ href: "/guru", label: "Jadwal saya", ikon: "jadwal" });
   if (u.peran === "GURU") hariIni.item.push({ href: "/guru/absen", label: "Absen saya", ikon: "absen" });
-  if (u.peran === "GURU" || u.mengajar) hariIni.item.push({ href: "/guru/riwayat", label: "Riwayat mengajar", ikon: "riwayat" });
-  if (u.kelasWali.length > 0) hariIni.item.push({ href: "/wali", label: `Kelas ${u.kelasWali.map((k) => k.nama).join(", ")}`, ikon: "kelas" });
+  if (u.peran === "GURU" || u.mengajar) hariIni.item.push({ href: "/guru/riwayat", label: "Riwayat mengajar", ikon: "riwayat", ...(u.peran === "GURU" && { cocok: ["/jurnal"] }) });
+  if (u.kelasWali.length > 0) hariIni.item.push({ href: "/wali", label: `Kelas ${u.kelasWali.map((k) => k.nama).join(", ")}`, ikon: "kelas", ...(u.peran !== "ADMIN" && { cocok: ["/siswa"] }) });
   if (pimpinanAtauTU(u)) {
-    hariIni.item.push({ href: "/kepala/jurnal", label: "Jurnal mengajar", ikon: "jurnal", jumlah: jurnalBelumDiperiksa, ketJumlah: "belum diperiksa" });
-    hariIni.item.push({ href: "/kepala/guru", label: "Kehadiran pegawai", ikon: "guru" });
+    hariIni.item.push({ href: "/kepala/jurnal", label: "Jurnal mengajar", ikon: "jurnal", jumlah: jurnalBelumDiperiksa, ketJumlah: "belum diperiksa", cocok: ["/jurnal"] });
+    hariIni.item.push({ href: "/kepala/guru", label: "Kehadiran pegawai", ikon: "guru", ...(!admin && { cocok: ["/pegawai"] }) });
   }
 
   const grup: GrupSidebar[] = [hariIni];
   if (admin) {
     grup.push({ judul: "Data madrasah", item: [
-      { href: "/admin/pengguna", label: "Pegawai", ikon: "pengguna" },
-      { href: "/admin/siswa", label: "Siswa & kelas", ikon: "siswa", cocok: ["/admin/kelas"] },
+      { href: "/admin/pengguna", label: "Pegawai", ikon: "pengguna", cocok: ["/pegawai"] },
+      { href: "/admin/siswa", label: "Siswa & kelas", ikon: "siswa", cocok: ["/admin/kelas", "/siswa"] },
       { href: "/admin/jadwal", label: "Jadwal & mapel", ikon: "jadwal", cocok: ["/admin/mapel"] },
     ] });
   }
@@ -42,6 +42,7 @@ export default async function LayoutAplikasi({ children }: LayoutProps<"/">) {
   ] });
   if (admin) grup.push({ judul: "Sistem", item: [{ href: "/admin/pengaturan", label: "Pengaturan", ikon: "pengaturan" }] });
   const lainnya: ItemSidebar[] = [{ href: "/akun", label: "Akun saya", ikon: "akun" }];
+  if (!admin && !u.kelasWali.length) lainnya.push({ href: "/siswa", label: "Detail siswa", ikon: "siswa" });
   if (u.peran !== "GURU") lainnya.push({ href: "/guru/absen", label: "Absen saya", ikon: "absen" });
 
   // eslint-disable-next-line @next/next/no-img-element

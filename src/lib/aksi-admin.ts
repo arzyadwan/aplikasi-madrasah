@@ -5,12 +5,16 @@ import type { HasilAksi } from "@/components/form-aksi";
 
 export class GalatAksi extends Error {}
 
-/** Bungkus server action admin: cek peran ADMIN dan ubah galat menjadi pesan. */
-export function aksiAdmin(fn: (form: FormData, u: PenggunaAktif) => Promise<HasilAksi | void>) {
+type IsiAksi = (form: FormData, u: PenggunaAktif) => Promise<HasilAksi | void>;
+
+export const aksiAdmin = (fn: IsiAksi) => aksiPeran(["ADMIN"], "Hanya operator/TU yang bisa mengubah data ini.", fn);
+
+/** Bungkus server action: cek peran dan ubah galat menjadi pesan. */
+export function aksiPeran(peran: readonly PenggunaAktif["peran"][], tolak: string, fn: IsiAksi) {
   return async (_: HasilAksi, form: FormData): Promise<HasilAksi> => {
     try {
       const u = await penggunaSaatIni();
-      if (!u || u.peran !== "ADMIN") return { pesan: "Hanya operator/TU yang bisa mengubah data ini." };
+      if (!u || !peran.includes(u.peran)) return { pesan: tolak };
       return (await fn(form, u)) ?? { ok: true, pesan: "Tersimpan." };
     } catch (e) {
       unstable_rethrow(e);

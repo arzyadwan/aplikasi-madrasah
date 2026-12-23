@@ -73,6 +73,7 @@ export default async function HalamanRiwayat() {
                   Catatan {p.diperiksaOleh?.nama ?? "kepala madrasah"}: {p.catatanKepala}
                 </p>
               )}
+              <TautanTombol href={`/jurnal/${p.id}`} varian="teks" className="-ml-3.5">Lihat detail</TautanTombol>
               {tgl === hariIni && !p.diperiksaPada && p.jadwalId && (
                 <TautanTombol href={`/guru/isi?jadwal=${p.jadwalId}`} varian="teks">Ubah</TautanTombol>
               )}

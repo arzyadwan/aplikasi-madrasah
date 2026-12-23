@@ -80,7 +80,7 @@ export default async function HalamanJamMengajar({ searchParams }: PageProps<"/k
             {!daftar.length && <KosongTenang>Tidak ada guru pada filter ini.</KosongTenang>}
             {daftar.map((g) => (
               <article key={g.id} className="min-w-0 space-y-3 p-4">
-                <NamaAvatar nama={g.nama} keterangan={g.jpPerMinggu ? `Jadwal ${g.jpPerMinggu} JP per pekan` : "Tanpa jadwal tetap"} />
+                <NamaAvatar nama={g.nama} href={`/pegawai/${g.id}`} keterangan={g.jpPerMinggu ? `Jadwal ${g.jpPerMinggu} JP per pekan` : "Tanpa jadwal tetap"} />
                 <Capaian g={g} />
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Lencana nada={STATUS[g.status].nada}>{STATUS[g.status].label}</Lencana>
@@ -95,7 +95,7 @@ export default async function HalamanJamMengajar({ searchParams }: PageProps<"/k
               <tbody>
                 {!daftar.length && <tr><td colSpan={5}><KosongTenang>Tidak ada guru pada filter ini.</KosongTenang></td></tr>}
                 {daftar.map((g) => <tr key={g.id}>
-                  <td><NamaAvatar nama={g.nama} /></td>
+                  <td><NamaAvatar nama={g.nama} href={`/pegawai/${g.id}`} /></td>
                   <td className="text-slate-600 tabular-nums">{g.jpPerMinggu ? <><b className="text-slate-900">{g.jpPerMinggu}</b> dari {atur.kuota} JP</> : "Tanpa jadwal tetap"}</td>
                   <td className="pr-10"><Capaian g={g} /></td>
                   <td className="text-slate-600 tabular-nums">{g.persen == null ? "–" : <><b className="text-slate-900">{g.persen}%</b> dari {target} JP</>}</td>

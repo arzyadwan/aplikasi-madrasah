@@ -1,5 +1,6 @@
 import { ChipFilter, DeretChip, KepalaHalaman, KosongTenang, Lencana, NamaAvatar, Panel, PemilihTanggal, Tabel, TautanTombol, TeksNada } from "@/components/ui";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { wajibLogin } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -64,7 +65,8 @@ export default async function HalamanWali({ searchParams }: PageProps<"/wali">) 
               <div className="text-sm">
                 {j.pertemuan ? (
                   <span className="text-xs">
-                    Diisi {j.pertemuan.namaGuru}{j.pertemuan.pengganti ? ` (pengganti${j.pertemuan.mapel.id === j.mapel.id ? "" : ` ${singkatMapel(j.mapel.nama)}`})` : ""} · H {j.pertemuan.rekap.H} · S {j.pertemuan.rekap.S} · I {j.pertemuan.rekap.I} · A {j.pertemuan.rekap.A}
+                    Diisi {j.pertemuan.namaGuru}{j.pertemuan.pengganti ? ` (pengganti${j.pertemuan.mapel.id === j.mapel.id ? "" : ` ${singkatMapel(j.mapel.nama)}`})` : ""} · H {j.pertemuan.rekap.H} · S {j.pertemuan.rekap.S} · I {j.pertemuan.rekap.I} · A {j.pertemuan.rekap.A}{" "}
+                    <Link href={`/jurnal/${j.pertemuan.id}`} className="font-semibold text-utama-700 hover:underline">Lihat jurnal</Link>
                   </span>
                 ) : tanggal === hariIni ? (
                   <TautanTombol href={`/guru/isi?jadwal=${j.id}`} varian="teks">Belum diisi · isi sebagai wali kelas</TautanTombol>
@@ -87,7 +89,8 @@ export default async function HalamanWali({ searchParams }: PageProps<"/wali">) 
                   {j.pertemuan ? (
                     <span className="text-xs">
                       Diisi {j.pertemuan.namaGuru}{j.pertemuan.pengganti ? ` (pengganti${j.pertemuan.mapel.id === j.mapel.id ? "" : ` ${singkatMapel(j.mapel.nama)}`})` : ""}<br />
-                      H {j.pertemuan.rekap.H} · S {j.pertemuan.rekap.S} · I {j.pertemuan.rekap.I} · A {j.pertemuan.rekap.A}
+                      H {j.pertemuan.rekap.H} · S {j.pertemuan.rekap.S} · I {j.pertemuan.rekap.I} · A {j.pertemuan.rekap.A}{" "}
+                    <Link href={`/jurnal/${j.pertemuan.id}`} className="font-semibold text-utama-700 hover:underline">Lihat jurnal</Link>
                     </span>
                   ) : tanggal === hariIni ? (
                     <TautanTombol href={`/guru/isi?jadwal=${j.id}`} varian="teks">Belum diisi · isi sebagai wali kelas</TautanTombol>
@@ -107,7 +110,7 @@ export default async function HalamanWali({ searchParams }: PageProps<"/wali">) 
             {siswa.length === 0 && <KosongTenang>Belum ada siswa di kelas ini.</KosongTenang>}
             {siswa.map((s) => (
               <article key={s.id} className="min-w-0 space-y-3 p-4">
-                <NamaAvatar nama={s.nama} keterangan={s.nis} />
+                <NamaAvatar nama={s.nama} keterangan={s.nis} href={`/siswa/${s.id}`} />
                 <div className="flex min-w-0 flex-wrap gap-2">
                   {jadwal.map((j) => {
                     const st = peta.get(`${s.id}|${j.id}`);
@@ -134,7 +137,7 @@ export default async function HalamanWali({ searchParams }: PageProps<"/wali">) 
               {siswa.length === 0 && <tr><td colSpan={jadwal.length + 1}><KosongTenang>Belum ada siswa di kelas ini.</KosongTenang></td></tr>}
               {siswa.map((s) => (
                 <tr key={s.id}>
-                  <td><NamaAvatar nama={s.nama} /></td>
+                  <td><NamaAvatar nama={s.nama} href={`/siswa/${s.id}`} /></td>
                   {jadwal.map((j) => {
                     const st = peta.get(`${s.id}|${j.id}`);
                     return <td key={j.id} className="text-center">{st ? <TeksNada nada={NADA[st]}>{st}</TeksNada> : "·"}</td>;
