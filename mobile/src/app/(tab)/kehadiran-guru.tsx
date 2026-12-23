@@ -79,7 +79,7 @@ function BarisGuru({ g, akhir }: { g: ItemKehadiranGuru; akhir: boolean }) {
   const a = g.absen;
   const nama = g.nama.split(",")[0];
   const jadwal = g.jadwal ? `${g.jadwal} pelajaran${g.mulaiMengajar ? `, mulai ${jamTitik(g.mulaiMengajar)}` : ""}` : "Tidak mengajar";
-  const jam = a ? jamDiZona(zona, a.waktuMasuk) : "";
+  const jam = a ? jamTitik(jamDiZona(zona, a.waktuMasuk)) : "";
   const status = !a ? jadwal : a.status !== "HADIR" ? LABEL_STATUS_GURU[a.status]
     : a.dalamRadius === false ? "Luar radius" : a.dalamRadius ? "Dalam radius" : "Hadir";
   const sub = !a ? jadwal : a.status === "HADIR"
@@ -123,6 +123,6 @@ const s = StyleSheet.create({
   lapisan: { flex: 1, justifyContent: "flex-end", backgroundColor: "#0006" },
   sheet: { maxHeight: "85%", backgroundColor: W.putih, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
   gagang: { alignSelf: "center", marginTop: 8, height: 4, width: 38, borderRadius: 2, backgroundColor: W.garis },
-  bukti: { width: "100%", aspectRatio: 1.65, borderRadius: 10 },
+  bukti: { height: 280, aspectRatio: 3 / 4, alignSelf: "center", borderRadius: 10 },
   detail: { minHeight: 47, borderBottomWidth: 1, borderColor: W.garis, flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
 });
