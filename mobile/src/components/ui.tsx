@@ -9,10 +9,10 @@ import {
 } from "react-native";
 
 export const W = {
-  utama: "#0F5C45", utamaTua: "#0F5C45", utamaTerang: "#1E7A5E", utamaMuda: "#DDF1E7", utamaLatar: "#E6F3ED",
-  teks: "#12211C", redup: "#52635D", garis: "#D6DFDB", latar: "#F2F5F3", putih: "#FFFFFF",
-  merah: "#B42318", merahMuda: "#FDE7E4", kuning: "#8A5300", kuningMuda: "#FFF1D2",
-  biru: "#2349B8", biruMuda: "#E3EBFF", ungu: "#6236B5", unguMuda: "#EEE6FF", hadir: "#11714F", emas: "#F2B544", izinMuda: "#FFF4D6",
+  utama: "#047857", utamaTua: "#065F46", utamaTerang: "#059669", utamaMuda: "#DCFCE7", utamaLatar: "#F0FDF4",
+  teks: "#18181B", redup: "#526174", garis: "#E4E4E7", latar: "#FAFAFA", putih: "#FFFFFF",
+  merah: "#B91C1C", merahMuda: "#FEE2E2", kuning: "#92400E", kuningMuda: "#FEF3C7",
+  biru: "#2349B8", biruMuda: "#E3EBFF", hadir: "#11714F", emas: "#F2B544", izinMuda: "#FFF4D6",
 };
 
 const keluarga = { 400: "Jakarta400", 500: "Jakarta500", 600: "Jakarta600", 700: "Jakarta700", 800: "Jakarta800" };
@@ -21,10 +21,17 @@ export function huruf(bobot: keyof typeof keluarga): TextStyle {
   return isLoaded(nama) ? { fontFamily: nama } : { fontWeight: bobot };
 }
 
-export function Layar({ children, segarkan, memuat, scrollRef }: PropsWithChildren<{ segarkan?: () => void; memuat?: boolean; scrollRef?: ComponentProps<typeof ScrollView>["ref"] }>) {
+/** Menutup area status bar supaya isi yang digulir tidak menimpa jam dan ikon HP. */
+export function TiraiStatus() {
+  const { top } = useSafeAreaInsets();
+  return <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: top, backgroundColor: W.putih }} />;
+}
+
+/** `penuh`: layar tanpa header bawaan. */
+export function Layar({ children, segarkan, memuat, scrollRef, penuh }: PropsWithChildren<{ penuh?: boolean; segarkan?: () => void; memuat?: boolean; scrollRef?: ComponentProps<typeof ScrollView>["ref"] }>) {
   const { bottom } = useSafeAreaInsets();
   const [grup] = useSegments();
-  return (
+  const gulir = (
     <ScrollView
       ref={scrollRef}
       style={{ flex: 1, backgroundColor: W.latar }}
@@ -35,6 +42,8 @@ export function Layar({ children, segarkan, memuat, scrollRef }: PropsWithChildr
       {children}
     </ScrollView>
   );
+  if (!penuh) return gulir;
+  return <View style={{ flex: 1 }}>{gulir}<TiraiStatus /></View>;
 }
 
 /** Satu permukaan gulir untuk formulir dan baris yang dirender sesuai kebutuhan. */
@@ -130,15 +139,15 @@ export function NavTanggal({ tanggal, teks, maks, onUbah, info, infoWarna, style
 }
 
 const s = StyleSheet.create({
-  kartu: { backgroundColor: W.putih, borderRadius: 18, elevation: 2, shadowColor: "#0C3C2D", padding: 14, gap: 8 },
+  kartu: { backgroundColor: W.putih, borderRadius: 12, borderWidth: 1, borderColor: W.garis, padding: 16, gap: 8 },
   judul: { fontSize: 20, color: W.teks },
   judulKecil: { flexShrink: 1, fontSize: 17, color: W.teks },
-  tombol: { minHeight: 48, minWidth: 48, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", borderRadius: 12, paddingVertical: 8, paddingHorizontal: 16 },
+  tombol: { minHeight: 48, minWidth: 48, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", borderRadius: 8, paddingVertical: 8, paddingHorizontal: 16 },
   tombolUtama: { backgroundColor: W.utama },
   tombolGaris: { backgroundColor: W.putih, borderWidth: 1, borderColor: W.garis },
-  tombolBahaya: { backgroundColor: W.putih, borderWidth: 1, borderColor: W.merahMuda },
+  tombolBahaya: { backgroundColor: W.putih, borderWidth: 1, borderColor: W.merah },
   tombolTeks: { backgroundColor: "transparent", paddingVertical: 6, paddingHorizontal: 0, justifyContent: "flex-start" },
-  masukan: { minHeight: 48, borderWidth: 1, borderColor: W.garis, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: W.teks, backgroundColor: W.putih },
-  navTanggal: { padding: 6, borderRadius: 20, elevation: 5, shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 5 } },
+  masukan: { minHeight: 48, borderWidth: 1, borderColor: W.garis, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: W.teks, backgroundColor: W.putih },
+  navTanggal: { padding: 6, borderRadius: 10 },
   panah: { width: 44, height: 44, borderRadius: 14, backgroundColor: W.latar, alignItems: "center", justifyContent: "center" },
 });

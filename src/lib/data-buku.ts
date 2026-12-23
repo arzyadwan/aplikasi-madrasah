@@ -1,12 +1,12 @@
 import "server-only";
-import { persenHadir, semesterDari } from "./buku";
+import { ABSENSI_BERNAMA, hitungStatus, persenHadir, semesterDari, siswaTidakHadir } from "./buku";
 import { db } from "./db";
 import { dariDbDate, keDbDate } from "./waktu";
 
 type Pilihan = { kelasId: string; kelas: string; mapelId: string; mapel: string };
 
 /** Kelas dan mapel yang diajar guru menurut jadwal tetap. */
-async function pilihanBuku(guruId: string): Promise<Pilihan[]> {
+export async function pilihanBuku(guruId: string): Promise<Pilihan[]> {
   const jadwal = await db.jadwal.findMany({
     where: { guruId },
     distinct: ["kelasId", "mapelId"],
@@ -30,7 +30,7 @@ export async function bukuAbsen(guruId: string, tanggal: string, kelasId: string
       where: { kelasId: aktif.kelasId, mapelId: aktif.mapelId, tanggal: { gte: keDbDate(semester.mulai), lte: keDbDate(tanggal) } },
       select: {
         id: true, tanggal: true, jamMulai: true, jamSelesai: true, materi: true, kd: true, catatan: true, pengganti: true, catatanKepala: true,
-        diperiksaPada: true, guru: { select: { nama: true } }, absensi: { select: { siswaId: true, status: true, keterangan: true } },
+        diperiksaPada: true, guru: { select: { nama: true } }, absensi: { select: { siswaId: true, ...ABSENSI_BERNAMA.select } },
       },
       orderBy: [{ tanggal: "asc" }, { jamMulai: "asc" }],
     }),
@@ -42,6 +42,7 @@ export async function bukuAbsen(guruId: string, tanggal: string, kelasId: string
     pertemuan: pertemuan.map((p, i) => ({
       id: p.id, ke: i + 1, tanggal: dariDbDate(p.tanggal), jamMulai: p.jamMulai, jamSelesai: p.jamSelesai, materi: p.materi, kd: p.kd,
       catatan: p.catatan, namaGuru: p.guru.nama, pengganti: p.pengganti, diperiksa: !!p.diperiksaPada, catatanKepala: p.catatanKepala,
+      kelas: aktif.kelas, mapel: aktif.mapel, rekap: hitungStatus(p.absensi.map((a) => a.status)), tidakHadir: siswaTidakHadir(p.absensi),
     })),
     siswa: siswa.map((s) => {
       const catatan = absensi.map((a) => a.get(s.id));

@@ -82,8 +82,8 @@ async function ujiGuru(browser) {
     await tugas.click();
     await page.getByRole("button", { name: /, Sakit$/ }).first().click();
     await tangkap(page, "4-siswa");
-    await page.getByRole("button", { name: "Lanjut", exact: true }).click();
-    const kirim = page.getByRole("button", { name: "Kirim absen dan materi" });
+    await page.getByRole("button", { name: "Lanjut ke jurnal", exact: true }).click();
+    const kirim = page.getByRole("button", { name: "Simpan absen & jurnal" });
     await kirim.click();
     await expect(page.getByText("Materi yang diajarkan wajib diisi.")).toBeVisible();
     await page.getByPlaceholder("Contoh: Pecahan senilai").fill("Uji aplikasi HP: pecahan senilai");
@@ -91,7 +91,7 @@ async function ujiGuru(browser) {
     // Putuskan API. Ekspor web masih perlu memuat bundel layar yang sudah terpasang di APK.
     await page.route("**/api/**", (route) => route.abort("internetdisconnected"));
     await kirim.click();
-    await expect(page.getByRole("heading", { name: "Tersimpan di HP", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Menunggu dikirim", exact: true })).toBeVisible();
     await expect(page.getByText("Masih ada isian yang menunggu dikirim")).toBeVisible();
     await page.getByRole("button", { name: "Kembali ke Hari ini" }).click();
     await expect(page.getByRole("heading", { name: "Isian tersimpan di HP" })).toBeVisible();

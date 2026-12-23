@@ -23,7 +23,7 @@ export function useTanggalTab() {
 
 export function TombolTanggal({ tanggal, terbuka, onPress }: { tanggal: string; terbuka: boolean; onPress: () => void }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={`Ganti tanggal, ${formatTanggal(tanggal)}`} accessibilityState={{ expanded: terbuka }} hitSlop={2} onPress={onPress}
-    style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: "#1B7258", alignItems: "center", justifyContent: "center" }}>
-    <Ionicons name="calendar-outline" size={20} color={W.putih} />
+    style={{ width: 44, height: 44, borderRadius: 8, borderWidth: 1, borderColor: W.garis, backgroundColor: W.putih, alignItems: "center", justifyContent: "center" }}>
+    <Ionicons name="calendar-outline" size={20} color={W.teks} />
   </Pressable>;
 }

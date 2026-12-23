@@ -22,3 +22,24 @@ export function persenHadir(status: (string | undefined)[]): number | null {
   const tercatat = status.filter((s) => s !== undefined);
   return tercatat.length ? Math.round((100 * tercatat.filter((s) => s === "H").length) / tercatat.length) : null;
 }
+
+export function hitungStatus(list: string[]) {
+  const r = { H: 0, S: 0, I: 0, A: 0 };
+  for (const s of list) if (s in r) r[s as keyof typeof r]++;
+  return r;
+}
+
+/** Kolom absensi untuk menampilkan nama siswa yang tidak hadir. */
+export const ABSENSI_BERNAMA = { select: { status: true, keterangan: true, siswa: { select: { nama: true } } } } as const;
+
+export function siswaTidakHadir<S extends string>(absensi: { status: S; keterangan: string | null; siswa: { nama: string } }[]) {
+  return absensi.filter((a) => a.status !== "H")
+    .map((a) => ({ nama: a.siswa.nama, status: a.status, keterangan: a.keterangan }))
+    .sort((a, b) => a.nama.localeCompare(b.nama));
+}
+
+/** Awal bulan "YYYY-MM" dan awal bulan sesudahnya. */
+export function rentangBulan(bulan: string): [string, string] {
+  const [tahun, ke] = bulan.split("-").map(Number);
+  return [`${bulan}-01`, ke === 12 ? `${tahun + 1}-01-01` : `${tahun}-${String(ke + 1).padStart(2, "0")}-01`];
+}

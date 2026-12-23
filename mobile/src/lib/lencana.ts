@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-// Jumlah catatan hari ini yang belum diperiksa, untuk angka di menu bawah
+// Jumlah jurnal dari semua tanggal yang belum diperiksa, untuk angka di menu bawah
 let jumlah = 0;
 const pendengar = new Set<() => void>();
 

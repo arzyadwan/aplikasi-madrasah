@@ -6,20 +6,21 @@ import { T, W } from "./ui";
 export const WARNA_SISWA: Record<StatusSiswa, { latar: string; teks: string; kuat: string }> = {
   H: { latar: W.utamaMuda, teks: W.utama, kuat: W.utama },
   S: { latar: W.biruMuda, teks: W.biru, kuat: W.biru },
-  I: { latar: W.unguMuda, teks: W.ungu, kuat: W.ungu },
+  I: { latar: W.kuningMuda, teks: W.kuning, kuat: "#B45309" },
   A: { latar: W.merahMuda, teks: W.merah, kuat: W.merah },
 };
 
 export type JenisKet = "ok" | "merah" | "emas" | "abu" | "S" | "I" | "A";
 const KET: Record<JenisKet, [string, string]> = {
   ok: [W.utamaMuda, W.utama], merah: [W.merahMuda, W.merah], emas: ["#FFEBC2", "#5E3B00"], abu: ["#E9EEEB", "#4C5E57"],
-  S: [W.biruMuda, W.biru], I: [W.unguMuda, W.ungu], A: [W.merahMuda, W.merah],
+  S: [W.biruMuda, W.biru], I: [W.kuningMuda, W.kuning], A: [W.merahMuda, W.merah],
 };
 
 /** Keterangan status singkat di ujung baris. */
 export function Ket({ jenis, teks }: { jenis: JenisKet; teks: string }) {
   const [latar, warna] = KET[jenis];
-  return <View style={{ backgroundColor: latar, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 4 }}>
+  return <View style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 4, paddingVertical: 4 }}>
+    <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: warna, borderWidth: 1, borderColor: latar }} />
     <T numberOfLines={1} berat={700} ukuran={13} style={{ color: warna }}>{teks}</T>
   </View>;
 }
@@ -28,15 +29,15 @@ export type KeadaanBlok = KeadaanJadwal | "MENUNGGU" | "DITOLAK";
 export type BlokJam = { id: string; mulai: number; selesai: number; teks: string; keadaan: KeadaanBlok };
 const BLOK: Record<KeadaanBlok, { latar: string; teks: string; garis: string }> = {
   TERISI: { latar: "#CBEBDC", teks: W.utama, garis: "#CBEBDC" },
-  BERJALAN: { latar: W.emas, teks: "#3D2600", garis: W.emas },
-  LEWAT: { latar: "#FFD9D4", teks: "#8E1B12", garis: "#FFD9D4" },
-  NANTI: { latar: "transparent", teks: W.putih, garis: "#8CC3AE" },
+  BERJALAN: { latar: W.putih, teks: W.utamaTua, garis: W.utama },
+  LEWAT: { latar: W.kuningMuda, teks: W.kuning, garis: W.kuningMuda },
+  NANTI: { latar: W.putih, teks: W.redup, garis: W.garis },
   MENUNGGU: { latar: W.kuningMuda, teks: W.kuning, garis: W.kuning },
   DITOLAK: { latar: W.merahMuda, teks: W.merah, garis: W.merah },
 };
 const NAMA_KEADAAN: Record<KeadaanBlok, string> = { TERISI: "terkirim", BERJALAN: "sedang berjalan", LEWAT: "lewat, belum diisi", NANTI: "nanti", MENUNGGU: "menunggu dikirim", DITOLAK: "perlu diperbaiki" };
 
-/** Pita jam pelajaran milik satu guru, diletakkan di atas blok hijau. */
+/** Pita jam pelajaran milik satu guru, untuk latar terang. */
 export function PitaJam({ jumlah, blok }: { jumlah: number; blok: BlokJam[] }) {
   const urut = [...blok].sort((a, b) => a.mulai - b.mulai);
   const isi: ({ jam: number } | BlokJam)[] = [];
@@ -65,6 +66,6 @@ export function PitaJam({ jumlah, blok }: { jumlah: number; blok: BlokJam[] }) {
 const g = StyleSheet.create({
   baris: { flexDirection: "row", gap: 4 },
   blok: { height: 46, borderRadius: 9, borderWidth: 1.5, alignItems: "center", justifyContent: "center", paddingHorizontal: 2 },
-  kosong: { flex: 1, backgroundColor: "#1B7258", borderColor: "#1B7258" },
-  angka: { flex: 1, textAlign: "center", color: "#D3EBE0" },
+  kosong: { flex: 1, backgroundColor: "#F1F2F2", borderColor: "#F1F2F2" },
+  angka: { flex: 1, textAlign: "center", color: W.redup },
 });

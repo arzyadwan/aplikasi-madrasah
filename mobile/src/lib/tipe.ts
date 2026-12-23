@@ -96,10 +96,11 @@ export type JadwalUmum = {
   pertemuan: { id: string; namaGuru: string; pengganti: boolean; mapel?: { id: string; nama: string }; diperiksa: boolean; rekap: Rekap } | null;
 };
 
-export type ItemRiwayat = {
-  id: string; tanggal: string; jamMulai: number; jamSelesai: number; jadwalId: string | null;
-  kelas: string; mapel: string; pengganti: boolean; materi: string; kd: string | null; catatan: string | null;
-  rekap: Rekap; diperiksa: boolean; diperiksaOleh: string | null; catatanKepala: string | null;
+/** Satu pertemuan yang sudah tercatat, untuk Riwayat dan Detail Pertemuan */
+export type Pertemuan = {
+  id: string; tanggal: string; jamMulai: number; jamSelesai: number; kelas: string; mapel: string; namaGuru: string; pengganti: boolean;
+  materi: string; kd: string | null; catatan: string | null; rekap: Rekap; tidakHadir: ItemJurnal["tidakHadir"];
+  diperiksa: boolean; catatanKepala: string | null;
 };
 
 export type ResponsWali = {
@@ -115,10 +116,7 @@ export type ResponsWali = {
 export type KeadaanJadwal = "TERISI" | "LEWAT" | "BERJALAN" | "NANTI";
 export type JadwalPapan = JadwalUmum & { keadaan: KeadaanJadwal; keteranganGuru: string | null };
 
-export type PertemuanBuku = {
-  id: string; ke: number; tanggal: string; jamMulai: number; jamSelesai: number; materi: string; kd: string | null; catatan: string | null;
-  namaGuru: string; pengganti: boolean; diperiksa: boolean; catatanKepala: string | null;
-};
+export type PertemuanBuku = Pertemuan & { ke: number };
 export type PilihanBuku = { kelasId: string; kelas: string; mapelId: string; mapel: string };
 export type ResponsBuku = {
   pilihan: PilihanBuku[]; aktif: PilihanBuku | null; semester: 1 | 2; tahunAjaran: string; pertemuan: PertemuanBuku[];
@@ -130,7 +128,7 @@ export type ResponsPantauan = {
   tanggal: string;
   guru: { total: number; sudahAbsen: number; hadir: number; luarRadius: number };
   belumAbsen: { id: string; nama: string; berjadwal: boolean; mulaiMengajar?: string | null; sudahMulai?: boolean }[];
-  jadwal: { total: number; terisi: number; belumDiperiksa: number };
+  jadwal: { total: number; terisi: number; belumDiperiksa: number; /** Dari semua tanggal; belum ada pada server lama */ belumDiperiksaSemua?: number };
   belumJurnal: (JadwalUmum & { lewat: boolean })[];
   /** Papan kelas x jam; belum ada pada server lama */
   papan?: JadwalPapan[];
@@ -142,7 +140,7 @@ export type ResponsPantauan = {
 };
 
 export type ItemJurnal = {
-  id: string; jamMulai: number; jamSelesai: number; kelas: string; mapel: string; guru: string; menggantikan: string | null; mapelSemula?: string | null;
+  id: string; tanggal: string; jamMulai: number; jamSelesai: number; kelas: string; mapel: string; guru: string; menggantikan: string | null; mapelSemula?: string | null;
   materi: string; kd: string | null; catatan: string | null; rekap: Rekap;
   tidakHadir: { nama: string; status: StatusSiswa; keterangan: string | null }[];
   diperiksa: boolean; diperiksaOleh: string | null; catatanKepala: string | null;

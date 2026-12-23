@@ -1,14 +1,14 @@
+import { StatusBar } from "expo-status-bar";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Linking, StyleSheet, View } from "react-native";
+import { Linking, Modal, ScrollView, StyleSheet, View } from "react-native";
 import { FotoAman } from "@/components/foto-aman";
 import { TombolTanggal, useTanggalTab } from "@/components/ganti-tanggal";
-import { Ket } from "@/components/jam";
 import { Judul, Kartu, Layar, NavTanggal, Pesan, T, Tombol, W } from "@/components/ui";
-import { BarisDaftar, HeroSub, KartuDaftar, Kerangka, LatarStatus } from "@/components/v2";
+import { BarisDaftar, HeroSub, KartuDaftar, Kerangka } from "@/components/v2";
 import { useMuat, useSegarkan } from "@/lib/muat";
-import { inisialNama } from "@/lib/nama";
 import { useSaya } from "@/lib/sesi";
 import { LABEL_STATUS_GURU, type ItemKehadiranGuru } from "@/lib/tipe";
 import { formatTanggal, jamDiZona, jamTitik } from "@/lib/waktu";
@@ -37,57 +37,92 @@ export default function KehadiranGuru() {
   const hadirTampil = semua || hadir.length <= ringkas + 1 ? hadir : hadir.slice(0, ringkas);
 
   return <View style={{ flex: 1, backgroundColor: W.latar }}>
-    <Layar segarkan={muat} memuat={memuat}>
-      <HeroSub tanpaKembali judul={data ? `${sudah.length} dari ${guru.length} sudah absen` : "Kehadiran guru"} sub={formatTanggal(tanggal).replace(/ \d{4}$/, "")}
-        kanan={<TombolTanggal tanggal={tanggal} terbuka={terbuka} onPress={() => setTerbuka(!terbuka)} />}>
-        {guru.length > 0 && <View style={s.progres} importantForAccessibility="no-hide-descendants"><View style={{ width: `${100 * sudah.length / guru.length}%`, height: 8, backgroundColor: W.emas }} /></View>}
-      </HeroSub>
+    <Layar penuh segarkan={muat} memuat={memuat}>
+      <HeroSub terang tanpaKembali={!pengguna.mengajar} judul="Kehadiran Pegawai" sub={`${pengguna.peran === "KEPALA" ? "Kepala Madrasah · " : ""}${formatTanggal(tanggal)}`}
+        kanan={<TombolTanggal tanggal={tanggal} terbuka={terbuka} onPress={() => setTerbuka(!terbuka)} />} />
+      {data && !!guru.length && <Kartu style={s.ringkasan}>{[
+        { label: "Hadir", jumlah: hadir.length - cekLokasi, warna: W.utamaTua },
+        { label: "Izin/Sakit", jumlah: berhalangan.filter(g => g.absen?.status === "IZIN" || g.absen?.status === "SAKIT").length, warna: W.kuning },
+        { label: "Luar radius", jumlah: cekLokasi, warna: W.merah },
+      ].map(({ label, jumlah, warna }, i) => <View key={label} style={[s.angka, i > 0 && { borderLeftWidth: 1 }]}>
+        <T berat={800} ukuran={22} style={{ color: warna }}>{jumlah}</T><T redup ukuran={12}>{label}</T>
+      </View>)}</Kartu>}
       {terbuka && <NavTanggal tanggal={tanggal} teks={formatTanggal(tanggal)} maks={hariIni} onUbah={t => { setTanggal(t); setSemua(false); }} />}
       {memuat && !data && <Kerangka baris={5} />}
       {galat && <><Pesan jenis="galat" teks={galat} /><Tombol jenis="garis" judul="Coba lagi" onPress={muat} /></>}
       {data && !guru.length && <Kartu><T redup>Belum ada data guru.</T></Kartu>}
 
-      <Kelompok judul={lampau ? "Tidak absen" : "Sudah jam mengajar, belum absen"} guru={terlambat} />
-      <Kelompok judul="Tidak masuk atau dinas luar" guru={berhalangan} />
-      {!lampau && pengguna.peran === "KEPALA" && berhalangan.some(g => g.jadwal > 0) &&
-        <Tombol jenis="garis" judul="Lihat kelas yang perlu pengganti" onPress={() => router.push("/pengganti")} />}
-      <Kelompok judul="Belum jamnya" guru={nanti} />
-      <Kelompok judul="Hadir" guru={hadirTampil} />
+      <Kelompok guru={[...hadirTampil, ...berhalangan]} />
       {hadirTampil.length < hadir.length && <Tombol jenis="garis" judul={`Lihat ${hadir.length - hadirTampil.length} guru lainnya`} onPress={() => setSemua(true)} />}
+      <Kelompok judul={lampau ? "Tidak absen" : "Sudah jam mengajar, belum absen"} guru={terlambat} />
+      {!lampau && pengguna.peran === "KEPALA" && berhalangan.some(g => g.jadwal > 0) &&
+        <Tombol jenis="garis" judul="Lihat kelas yang perlu pengganti" onPress={() => router.navigate("/pengganti")} />}
+      <Kelompok judul="Belum jamnya" guru={nanti} />
       <Kelompok judul="Tidak ada jadwal" guru={kosong} />
     </Layar>
-    <LatarStatus />
+    <StatusBar style="dark" />
   </View>;
 }
 
-function Kelompok({ judul, guru }: { judul: string; guru: ItemKehadiranGuru[] }) {
+function Kelompok({ judul, guru }: { judul?: string; guru: ItemKehadiranGuru[] }) {
   if (!guru.length) return null;
   return <View style={{ gap: 8, marginTop: 8 }}>
-    <Judul kecil>{judul}</Judul>
+    {!!judul && <Judul kecil>{judul}</Judul>}
     <KartuDaftar>{guru.map((g, i) => <BarisGuru key={g.id} g={g} akhir={i === guru.length - 1} />)}</KartuDaftar>
   </View>;
 }
 
 function BarisGuru({ g, akhir }: { g: ItemKehadiranGuru; akhir: boolean }) {
   const { zona } = useSaya();
+  const { bottom } = useSafeAreaInsets();
+  const [bukti, setBukti] = useState(false);
   const a = g.absen;
   const nama = g.nama.split(",")[0];
   const jadwal = g.jadwal ? `${g.jadwal} pelajaran${g.mulaiMengajar ? `, mulai ${jamTitik(g.mulaiMengajar)}` : ""}` : "Tidak mengajar";
-  const sub = !a ? jadwal : a.status !== "HADIR" ? `${a.keterangan ?? "Tanpa keterangan"}. ${jadwal}`
-    : `${jamTitik(jamDiZona(zona, a.waktuMasuk))}, ${a.dalamRadius === false && a.jarakMeter != null ? `${a.jarakMeter} meter dari titik absen` : a.dalamRadius ? "di area madrasah" : "lokasi tidak tercatat"}`;
-  const ket = !a ? g.sudahMulai ? ["merah", "Belum"] as const : ["abu", g.jadwal ? "Nanti" : "Libur"] as const
-    : a.status === "IZIN" ? ["I", "Izin"] as const : a.status === "SAKIT" ? ["S", "Sakit"] as const : a.status === "DINAS" || a.status === "CUTI" ? ["abu", LABEL_STATUS_GURU[a.status]] as const
-    : a.dalamRadius === false ? ["emas", "Cek lokasi"] as const : ["ok", "Hadir"] as const;
+  const jam = a ? jamDiZona(zona, a.waktuMasuk) : "";
+  const status = !a ? jadwal : a.status !== "HADIR" ? LABEL_STATUS_GURU[a.status]
+    : a.dalamRadius === false ? "Luar radius" : a.dalamRadius ? "Dalam radius" : "Hadir";
+  const sub = !a ? jadwal : a.status === "HADIR"
+    ? `${status}${a.jarakMeter == null ? "" : ` (${a.jarakMeter} m)`} · ${jam}`
+    : `${status}${a.keterangan ? ` · ${a.keterangan}` : ""}`;
+  const warna = !a ? W.redup : a.dalamRadius === false || a.status !== "HADIR" ? W.kuning : W.utamaTua;
+  const zonaWaktu = zona === "Asia/Makassar" ? "WITA" : zona === "Asia/Jayapura" ? "WIT" : "WIB";
   const peta = a?.dalamRadius === false && a.lat != null && a.lng != null ? `https://www.google.com/maps?q=${a.lat},${a.lng}` : null;
-  return <BarisDaftar akhir={akhir} judul={nama} sub={sub} label={`${nama}, ${ket[1]}. ${sub}${peta ? ". Ketuk untuk membuka peta" : ""}`}
-    onPress={peta ? () => { void Linking.openURL(peta); } : undefined}
-    kiri={a?.adaFoto ? <FotoAman absenId={a.id} label={`Foto ${nama}`} style={s.foto} />
-      : <View style={[s.foto, s.inisial]}><T berat={700} ukuran={14} style={{ color: W.utama }}>{inisialNama(g.nama)}</T></View>}
-    kanan={<View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><Ket jenis={ket[0]} teks={ket[1]} />{peta && <Ionicons name="chevron-forward" size={18} color={W.redup} />}</View>} />;
+  return <><BarisDaftar akhir={akhir} judul={nama} sub={a ? `● ${sub}` : sub} subWarna={warna}
+    label={`${nama}, ${sub}${a ? ". Lihat bukti kehadiran" : ""}`} onPress={a ? () => setBukti(true) : undefined}
+    kanan={a ? <View style={s.aksi}><T tebal ukuran={12} style={{ color: W.utamaTua }}>Bukti</T><Ionicons name="arrow-forward" size={16} color={W.utamaTua} /></View> : undefined} />
+    {bukti && a && <Modal visible transparent animationType="slide" onRequestClose={() => setBukti(false)} statusBarTranslucent>
+      <StatusBar style="dark" />
+      <View style={s.lapisan}>
+        <View accessibilityViewIsModal style={[s.sheet, { paddingBottom: bottom + 12 }]}>
+          <View style={s.gagang} />
+          <ScrollView contentContainerStyle={{ gap: 12, padding: 16 }} keyboardShouldPersistTaps="handled">
+            <T accessibilityRole="header" berat={800} ukuran={19}>Bukti Hadir · {nama}</T>
+            {a.adaFoto && <FotoAman absenId={a.id} label={`Selfie ${nama}`} style={s.bukti} />}
+            <View>
+              <View style={s.detail}><T redup ukuran={13}>Status</T><T tebal ukuran={13} style={{ color: warna }}>
+                {a.dalamRadius === false ? "Diterima dengan tanda (luar radius)" : status}
+              </T></View>
+              <View style={s.detail}><T redup ukuran={13}>Waktu</T><T>{jam} {zonaWaktu}</T></View>
+              <View style={s.detail}><T redup ukuran={13}>Jarak</T><T>{a.jarakMeter == null ? "—" : `${a.jarakMeter} m dari titik pusat madrasah`}</T></View>
+            </View>
+            {!!a.keterangan && <Pesan jenis="info" teks={a.keterangan} />}
+            {peta && <Tombol jenis="garis" judul="Buka lokasi di peta" onPress={() => { void Linking.openURL(peta); }} />}
+            <Tombol judul="Tutup" onPress={() => setBukti(false)} />
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>}
+  </>;
 }
 
 const s = StyleSheet.create({
-  progres: { height: 8, borderRadius: 4, overflow: "hidden", backgroundColor: "#1B7258" },
-  foto: { width: 42, height: 42, borderRadius: 21 },
-  inisial: { backgroundColor: W.utamaMuda, alignItems: "center", justifyContent: "center" },
+  ringkasan: { flexDirection: "row", paddingHorizontal: 6 },
+  angka: { flex: 1, alignItems: "center", gap: 4, borderColor: W.garis },
+  aksi: { flexDirection: "row", alignItems: "center", gap: 4 },
+  lapisan: { flex: 1, justifyContent: "flex-end", backgroundColor: "#0006" },
+  sheet: { maxHeight: "85%", backgroundColor: W.putih, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
+  gagang: { alignSelf: "center", marginTop: 8, height: 4, width: 38, borderRadius: 2, backgroundColor: W.garis },
+  bukti: { width: "100%", aspectRatio: 1.65, borderRadius: 10 },
+  detail: { minHeight: 47, borderBottomWidth: 1, borderColor: W.garis, flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
 });
