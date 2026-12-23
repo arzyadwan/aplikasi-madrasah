@@ -13,7 +13,7 @@ import { namaPanggilan } from "@/lib/nama";
 import { useSegarkan } from "@/lib/muat";
 import { useSaya } from "@/lib/sesi";
 import { LABEL_STATUS_GURU, type StatusGuru } from "@/lib/tipe";
-import { formatTanggal, jamDiZona, jarakMeter, tanggalDiZona } from "@/lib/waktu";
+import { formatTanggal, jamDiZona, jamTitik, jarakMeter, tanggalDiZona } from "@/lib/waktu";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, BackHandler, Image, KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
@@ -543,7 +543,7 @@ function FormAbsen({
           : "Dinas luar hari ini";
 
   const zonaSingkat = zona === "Asia/Makassar" ? "WITA" : zona === "Asia/Jayapura" ? "WIT" : "WIB";
-  const waktu = (timestamp: number) => `${jamDiZona(zona, new Date(timestamp))} ${zonaSingkat}`;
+  const waktu = (timestamp: number) => `${jamTitik(jamDiZona(zona, new Date(timestamp)))} ${zonaSingkat}`;
   const sedangTinjau = status === "HADIR" && !!foto && !lihatGps;
   const siapKirim = !!lokasi && !mencari;
   const perbarui = statusLokasi === "izin"
