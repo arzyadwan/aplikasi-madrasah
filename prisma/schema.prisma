@@ -58,6 +58,7 @@ model Pengguna {
   pertemuanDiperiksa Pertemuan[]   @relation("PemeriksaPertemuan")
   absensi            AbsensiGuru[]
   pegawai            Pegawai?
+  koreksiJurnal      KoreksiJurnal[] @relation("PengoreksiJurnal")
 }
 
 model Kelas {
@@ -176,11 +177,27 @@ model Pertemuan {
   catatanKepala   String?
 
   absensi AbsensiSiswa[]
+  koreksi KoreksiJurnal[]
 
   @@unique([jadwalId, tanggal])
   @@index([tanggal])
   @@index([kelasId, tanggal])
   @@index([guruId, tanggal])
+}
+
+model KoreksiJurnal {
+  id          String    @id @default(cuid())
+  pertemuanId String
+  pertemuan   Pertemuan @relation(fields: [pertemuanId], references: [id], onDelete: Cascade)
+  olehId      String?
+  oleh        Pengguna? @relation("PengoreksiJurnal", fields: [olehId], references: [id], onDelete: SetNull)
+  olehNama    String
+  alasan      String
+  /// Daftar { siswaId, nama, dari, menjadi }
+  perubahan   Json
+  dibuatPada  DateTime  @default(now())
+
+  @@index([pertemuanId])
 }
 
 model AbsensiSiswa {

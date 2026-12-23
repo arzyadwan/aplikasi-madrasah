@@ -165,7 +165,7 @@ export default async function HalamanPegawai({ searchParams }: PageProps<"/admin
               {!pilihan.baris.length && <tr><td colSpan={6}><KosongTenang>Tidak ada pegawai pada filter ini.</KosongTenang></td></tr>}
               {pilihan.baris.map((x) => (
                 <tr key={x.kunci}>
-                  <td><NamaAvatar nama={x.nama} keterangan={kontak(x)} /></td>
+                  <td><NamaAvatar nama={x.nama} keterangan={kontak(x)} href={`/pegawai/${x.kunci}`} /></td>
                   <td><Jabatan orang={x} /></td>
                   <td><Akun orang={x} /></td>
                   <td><Tugas orang={x} /></td>
@@ -183,7 +183,7 @@ export default async function HalamanPegawai({ searchParams }: PageProps<"/admin
           {!pilihan.baris.length && <KosongTenang>Tidak ada pegawai pada filter ini.</KosongTenang>}
           {pilihan.baris.map((x) => (
             <div key={x.kunci} className="min-w-0 space-y-3 px-4 py-4">
-              <div className="flex min-w-0 items-start justify-between gap-3"><NamaAvatar nama={x.nama} keterangan={kontak(x)} /><Status orang={x} /></div>
+              <div className="flex min-w-0 items-start justify-between gap-3"><NamaAvatar nama={x.nama} keterangan={kontak(x)} href={`/pegawai/${x.kunci}`} /><Status orang={x} /></div>
               <Jabatan orang={x} />
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5"><Akun orang={x} /><Tugas orang={x} /></div>
               <div className="flex flex-wrap gap-2">

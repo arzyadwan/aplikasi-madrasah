@@ -111,7 +111,7 @@ export default async function HalamanSiswa({ searchParams }: PageProps<"/admin/s
                 {siswa.map((s) => (
                   <tr key={s.id}>
                     <td><input type="checkbox" name="pilih" value={s.id} aria-label={`Pilih ${s.nama}`} className="size-4 accent-utama-700" /></td>
-                    <td><NamaAvatar nama={s.nama} /></td>
+                    <td><NamaAvatar nama={s.nama} href={`/siswa/${s.id}`} /></td>
                     <td className="font-mono text-[12.5px] text-slate-600">{s.nis || "—"}</td>
                     <td className="font-mono text-[12.5px] text-slate-600">{s.nisn || "—"}</td>
                     <td><Lencana kecil nada={s.jk === "L" ? "biru" : "merah"}>{s.jk}</Lencana></td>
@@ -130,7 +130,7 @@ export default async function HalamanSiswa({ searchParams }: PageProps<"/admin/s
                   <input type="checkbox" name="pilih" value={s.id} aria-label={`Pilih ${s.nama}`} className="mt-1 size-4 shrink-0 accent-utama-700" />
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-start justify-between gap-3">
-                      <NamaAvatar nama={s.nama} />
+                      <NamaAvatar nama={s.nama} href={`/siswa/${s.id}`} />
                       <Lencana kecil nada={s.jk === "L" ? "biru" : "merah"}>{s.jk}</Lencana>
                     </div>
                     <p className="mt-1 break-words text-xs text-slate-500">NIS {s.nis || "-"}, NISN {s.nisn || "-"}</p>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import type { Prisma } from "@prisma/client";
 import { wajibLogin } from "@/lib/auth";
@@ -158,7 +159,7 @@ export default async function HalamanJurnal({ searchParams }: PageProps<"/kepala
                       <div className="shrink-0"><Lencana kecil>{p.kelas.nama}</Lencana></div>
                       <div className="min-w-0 space-y-1">
                         <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm font-semibold text-slate-900">
-                          {p.mapel.nama}
+                          <Link href={`/jurnal/${p.id}`} className="hover:text-utama-700 hover:underline">{p.mapel.nama}</Link>
                           {p.kd && <span className="text-xs font-normal text-slate-400">{p.kd.length > 24 ? `${p.kd.slice(0, 24)}…` : p.kd}</span>}
                         </p>
                         <p className="text-[12.5px] text-slate-700 lg:line-clamp-2">{p.materi}</p>
