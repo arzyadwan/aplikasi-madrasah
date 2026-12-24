@@ -33,7 +33,8 @@ async function guruSatuKelas(request) {
     const hari = await request.get(BASE + "/api/m/hari-ini", { headers });
     expect(hari.status()).toBe(200);
     const { data, absenSaya } = await hari.json();
-    if (!absenSaya && data.jadwal.filter((j) => j.milikSaya).length === 1) {
+    const milik = data.jadwal.filter((j) => j.milikSaya);
+    if (!absenSaya && milik.length === 1 && !milik[0].pertemuan) {
       const profil = await request.get(BASE + "/api/m/saya", { headers });
       expect(profil.status()).toBe(200);
       return { username, madrasah: (await profil.json()).madrasah };
@@ -59,12 +60,14 @@ async function ujiGuru(browser) {
     await expect(page.getByText(/Nama pengguna atau kata sandi salah/)).toBeVisible();
 
     await masuk(page, username);
+    await expect(page.getByText("Mulai dari sini", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Ambil foto", exact: true }).click();
     await page.waitForURL("**/absen");
-    await expect(page.getByText(areaDiatur ? "Anda di area madrasah" : "Koordinat didapat", { exact: true })).toBeVisible();
+    await expect(page.getByText(areaDiatur ? "Anda di madrasah" : "Titik madrasah belum diatur.", { exact: true })).toBeVisible();
     await tangkap(page, "2-absen");
     const [pemilih] = await Promise.all([
       page.waitForEvent("filechooser"),
-      page.getByRole("button", { name: "Ambil selfie", exact: true }).click(),
+      page.getByRole("button", { name: "Ambil foto", exact: true }).last().click(),
     ]);
     const foto = await page.screenshot({ type: "jpeg", clip: { x: 0, y: 0, width: 200, height: 200 } });
     await pemilih.setFiles({ name: "selfie-contoh.jpg", mimeType: "image/jpeg", buffer: foto });
@@ -73,29 +76,23 @@ async function ujiGuru(browser) {
       page.getByRole("button", { name: "Kirim absen", exact: true }).click(),
     ]);
     expect(absen.status()).toBe(200);
-    await expect(page.getByRole("heading", { name: "Absen tercatat" })).toBeVisible();
+    await expect(page.getByText("Absen datang terkirim", { exact: true })).toBeVisible();
 
-    await page.goto(BASE);
     const tugas = page.getByRole("button", { name: "Absen siswa", exact: true });
     await expect(tugas).toBeVisible();
     await tangkap(page, "3-hari-ini");
     await tugas.click();
     await page.getByRole("button", { name: /, Sakit$/ }).first().click();
     await tangkap(page, "4-siswa");
-    await page.getByRole("button", { name: "Lanjut ke jurnal", exact: true }).click();
-    const kirim = page.getByRole("button", { name: "Simpan absen & jurnal" });
-    await kirim.click();
-    await expect(page.getByText("Materi yang diajarkan wajib diisi.")).toBeVisible();
-    await page.getByPlaceholder("Contoh: Pecahan senilai").fill("Uji aplikasi HP: pecahan senilai");
+    await page.getByRole("button", { name: "Isi materi", exact: true }).click();
+    await page.getByLabel("Materi yang diajarkan").fill("Uji aplikasi HP: pecahan senilai");
+    const kirim = page.getByRole("button", { name: "Kirim", exact: true });
 
     // Putuskan API. Ekspor web masih perlu memuat bundel layar yang sudah terpasang di APK.
     await page.route("**/api/**", (route) => route.abort("internetdisconnected"));
     await kirim.click();
-    await expect(page.getByRole("heading", { name: "Menunggu dikirim", exact: true })).toBeVisible();
-    await expect(page.getByText("Masih ada isian yang menunggu dikirim")).toBeVisible();
-    await page.getByRole("button", { name: "Kembali ke Hari ini" }).click();
-    await expect(page.getByRole("heading", { name: "Isian tersimpan di HP" })).toBeVisible();
-    await expect(page.getByText("Tugas hari ini beres")).toHaveCount(0);
+    await expect(page.getByText(/tersimpan, terkirim sendiri nanti$/)).toBeVisible();
+    await expect(page.getByRole("button", { name: /1 isian menunggu sinyal/ })).toBeVisible();
     await tangkap(page, "5-menunggu");
 
     await context.setOffline(true);
@@ -103,7 +100,8 @@ async function ujiGuru(browser) {
     const terkirim = responsPost(page, "/api/pertemuan");
     await context.setOffline(false);
     expect((await terkirim).status()).toBe(200);
-    await expect(page.getByRole("heading", { name: "Tugas hari ini beres" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /isian menunggu sinyal/ })).toHaveCount(0);
+    await expect(page.getByText("Selesai", { exact: true })).toBeVisible();
     await tangkap(page, "6-terkirim");
     console.log("Guru: login, GPS dan foto contoh, absen siswa, jurnal, status antre, dan sinkron ulang lulus.");
   } finally {
@@ -117,6 +115,12 @@ async function ujiKepala(browser) {
     await page.goto(BASE);
     await masuk(page, "kepala");
     await page.getByRole("tab", { name: /Periksa/ }).click();
+    await page.getByRole("button", { name: /1 tidak masuk/ }).first().waitFor();
+    for (const baris of await page.getByRole("button", { name: /1 tidak masuk/ }).all()) {
+      await baris.click();
+      if (await page.getByText("Uji aplikasi HP: pecahan senilai", { exact: true }).isVisible()) break;
+      await page.getByRole("button", { name: "Kembali", exact: true }).last().click();
+    }
     await expect(page.getByText("Uji aplikasi HP: pecahan senilai", { exact: true })).toBeVisible();
     await tangkap(page, "7-jurnal-kepala");
     console.log("Kepala: jurnal yang dikirim ulang terlihat.");

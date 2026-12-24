@@ -1,5 +1,6 @@
 import "server-only";
 import { ABSENSI_BERNAMA, hitungStatus, persenHadir, semesterDari, siswaTidakHadir } from "./buku";
+import { petaJam, teksWaktu } from "./data-guru";
 import { db } from "./db";
 import { dariDbDate, keDbDate } from "./waktu";
 
@@ -25,7 +26,8 @@ export async function bukuAbsen(guruId: string, tanggal: string, kelasId: string
   const info = { pilihan, aktif, semester: semester.ke, tahunAjaran: semester.tahunAjaran };
   if (!aktif) return { ...info, pertemuan: [], siswa: [] };
 
-  const [pertemuan, siswa] = await Promise.all([
+  const [peta, pertemuan, siswa] = await Promise.all([
+    petaJam(),
     db.pertemuan.findMany({
       where: { kelasId: aktif.kelasId, mapelId: aktif.mapelId, tanggal: { gte: keDbDate(semester.mulai), lte: keDbDate(tanggal) } },
       select: {
@@ -40,7 +42,7 @@ export async function bukuAbsen(guruId: string, tanggal: string, kelasId: string
   return {
     ...info,
     pertemuan: pertemuan.map((p, i) => ({
-      id: p.id, ke: i + 1, tanggal: dariDbDate(p.tanggal), jamMulai: p.jamMulai, jamSelesai: p.jamSelesai, materi: p.materi, kd: p.kd,
+      id: p.id, ke: i + 1, tanggal: dariDbDate(p.tanggal), jamMulai: p.jamMulai, jamSelesai: p.jamSelesai, waktu: teksWaktu(peta, p.jamMulai, p.jamSelesai), materi: p.materi, kd: p.kd,
       catatan: p.catatan, namaGuru: p.guru.nama, pengganti: p.pengganti, diperiksa: !!p.diperiksaPada, catatanKepala: p.catatanKepala,
       kelas: aktif.kelas, mapel: aktif.mapel, rekap: hitungStatus(p.absensi.map((a) => a.status)), tidakHadir: siswaTidakHadir(p.absensi),
     })),

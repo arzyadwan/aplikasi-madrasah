@@ -4,6 +4,7 @@ import { useTerkirim } from "./antrean";
 import { bacaJson, simpanJson } from "./penyimpanan";
 import { useSaya } from "./sesi";
 import type { ResponsHariIni } from "./tipe";
+import { tanggalDiZona } from "./waktu";
 
 const KUNCI = "cache_hari_ini";
 
@@ -29,7 +30,7 @@ let terakhir: ResponsHariIni | null = null;
 
 /** Data jadwal hari ini: dari server bila online, dari salinan di HP bila offline */
 export function useHariIni() {
-  const { pengguna } = useSaya();
+  const { pengguna, zona } = useSaya();
   const terkirim = useTerkirim();
   const [hasil, setHasil] = useState<Hasil>({ data: terakhir?.data.penggunaId === pengguna.id ? terakhir : null, offline: false, galat: null });
   const [memuat, setMemuat] = useState(true);
@@ -37,6 +38,11 @@ export function useHariIni() {
 
   useEffect(() => {
     let batal = false;
+    // Sinyal lemah: tampilkan salinan hari ini di HP sambil menunggu jawaban server
+    if (!terakhir) void cacheHariIni().then((c) => {
+      if (batal || c?.data.penggunaId !== pengguna.id || c.data.tanggal !== tanggalDiZona(zona)) return;
+      setHasil((lama) => lama.data ? lama : { ...lama, data: c });
+    });
     ambilHariIni().then((h) => {
       if (batal) return;
       const data = h.data?.data.penggunaId === pengguna.id ? h.data : null;
@@ -45,7 +51,7 @@ export function useHariIni() {
       setMemuat(false);
     });
     return () => { batal = true; };
-  }, [versi, terkirim, pengguna.id]);
+  }, [versi, terkirim, pengguna.id, zona]);
 
   const muat = useCallback(() => {
     setMemuat(true);

@@ -3,10 +3,11 @@ import type { Prisma } from "@prisma/client";
 import { hitungStatus } from "./buku";
 import { jumlahTatapMuka } from "./data-buku";
 import { db } from "./db";
-import { liburTanggal } from "./data-libur";
+import { daftarLibur, liburTanggal } from "./data-libur";
+import { liburPada } from "./libur";
 import { materiTerakhir } from "./data-tambahan";
 import { pilihanMapelPengganti } from "./mapel-pengganti";
-import { dariDbDate, formatTanggal, keDbDate, nomorHari } from "./waktu";
+import { dariDbDate, formatTanggal, keDbDate, nomorHari, pekanSekolah } from "./waktu";
 import type { DataHariIni, ItemJadwal } from "./tipe";
 
 const includeJadwal = (tanggal: string) =>
@@ -113,6 +114,24 @@ export async function dataHariIni(penggunaId: string, tanggal: string, tambahanJ
       };
     }),
   };
+}
+
+/** Jadwal mengajar sepekan, untuk tab Jadwal di aplikasi HP. */
+export async function jadwalSepekan(penggunaId: string, tanggal: string) {
+  const [peta, libur, jadwal] = await Promise.all([
+    petaJam(),
+    daftarLibur(),
+    db.jadwal.findMany({
+      where: { guruId: penggunaId }, orderBy: { jamMulai: "asc" },
+      select: { id: true, hari: true, jamMulai: true, jamSelesai: true, kelas: { select: { nama: true } }, mapel: { select: { nama: true } } },
+    }),
+  ]);
+  return pekanSekolah(tanggal).map((t) => ({
+    tanggal: t,
+    libur: liburPada(libur, t)?.nama ?? null,
+    jadwal: jadwal.filter((j) => j.hari === nomorHari(t))
+      .map((j) => ({ id: j.id, waktu: teksWaktu(peta, j.jamMulai, j.jamSelesai), kelas: j.kelas.nama, mapel: j.mapel.nama })),
+  }));
 }
 
 /** Mapel yang bisa diajarkan seorang guru saat menggantikan jadwal guru lain. */

@@ -6,6 +6,11 @@ export function inisialNama(nama: string): string {
   return kata.slice(0, 2).map(k => k[0]).join("").toUpperCase();
 }
 
+/** Nama lengkap tanpa gelar: "Drs. H. Abdul Gafur, M.Pd." -> "Abdul Gafur". */
+export function tanpaGelar(nama: string): string {
+  return nama.split(",")[0].trim().replace(GELAR_DEPAN, "");
+}
+
 /** Nama sapaan tanpa gelar dan singkatan: "Muh. Yusran" -> "Yusran". */
 export function namaPanggilan(nama: string): string {
   const kata = nama.split(",")[0].trim().replace(GELAR_DEPAN, "").split(/\s+/);

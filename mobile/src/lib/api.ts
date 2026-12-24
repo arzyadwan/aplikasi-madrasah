@@ -55,9 +55,9 @@ export async function minta<T>(path: string, opsi: { method?: string; body?: unk
   }
   if (!res.ok) {
     if (res.status === 401 && !opsi.tanpaToken && !opsi.tokenKhusus) saatTidakSah?.();
-    const jenis = res.status >= 500 ? "Server bermasalah" : "Permintaan ditolak";
-    throw new GalatServer(res.status, `${jenis} (${res.status}).${data?.pesan ? " " + data.pesan : ""}`);
-
+    // Penjelasan dari server sudah untuk dibaca guru; nomor galat hanya bila penjelasannya tidak ada
+    throw new GalatServer(res.status, data?.pesan
+      ?? `${res.status >= 500 ? "Server sedang bermasalah. Coba lagi nanti" : "Server menolak isian ini"} (${res.status}).`);
   }
   if (!data) throw new GalatServer(502, "Jawaban server tidak lengkap. Coba lagi.");
   return data as T;

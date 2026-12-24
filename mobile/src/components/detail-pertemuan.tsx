@@ -1,46 +1,52 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
-import { StyleSheet, View } from "react-native";
-import { Ket } from "@/components/jam";
-import { Judul, Kartu, Layar, T, W } from "@/components/ui";
-import { BarisDaftar, HeroSub, KartuDaftar } from "@/components/v2";
-import { singkatMapel } from "@/lib/nama";
-import { LABEL_STATUS_SISWA, type Pertemuan } from "@/lib/tipe";
+import { View } from "react-native";
+import { Cap, JudulBagian, Kepala, LayarBuku, Ruang, Tanda, TANDA } from "@/components/buku";
+import { T, W } from "@/components/ui";
+import { tanpaGelar } from "@/lib/nama";
+import { useSaya } from "@/lib/sesi";
+import { LABEL_STATUS_SISWA, teksRekap, type Pertemuan } from "@/lib/tipe";
 import { formatTanggal, teksJam } from "@/lib/waktu";
 
-export const teksRekap = ({ H, S, I, A }: Pertemuan["rekap"]) => `${H} H · ${S} S · ${I} I · ${A} A`;
-
-export function DetailPertemuan({ p, ke, onKembali }: { p: Pertemuan; ke?: number; onKembali: () => void }) {
-  const isi = [
-    ["Kehadiran", teksRekap(p.rekap)],
-    ["Materi", p.materi || "Belum diisi"],
-    ["KD / Tujuan Pembelajaran", p.kd],
-    ["Catatan guru", p.catatan],
-    ["Guru", p.pengganti ? `${p.namaGuru.split(",")[0]}, sebagai pengganti` : null],
-  ].filter(([, teks]) => teks);
-  return <Layar penuh>
-    <HeroSub terang judul="Detail Pertemuan" sub={`${p.kelas} · ${singkatMapel(p.mapel)}${ke ? ` · Pertemuan ${ke}` : ""}`} onKembali={onKembali} />
-    <T redup ukuran={13}>{formatTanggal(p.tanggal)}, jam {teksJam(p.jamMulai, p.jamSelesai)}</T>
-    {p.diperiksa && <View style={d.kunci}>
-      <Ionicons name="lock-closed-outline" size={15} color={W.redup} /><T ukuran={13}>Diperiksa kepala, tidak bisa diubah</T>
-    </View>}
-    <Kartu style={d.kartu}>{isi.map(([label, teks], i) => <View key={label} style={[d.isi, i < isi.length - 1 && d.garis]}>
-      <T redup ukuran={13}>{label}</T><T>{teks}</T>
-    </View>)}</Kartu>
-    {p.tidakHadir.length > 0 && <>
-      <Judul kecil>Tidak hadir</Judul>
-      <KartuDaftar>{p.tidakHadir.map((x, i) => <BarisDaftar key={i} akhir={i === p.tidakHadir.length - 1} judul={x.nama} sub={x.keterangan ?? "Tanpa keterangan"}
-        kanan={x.status === "H" ? undefined : <Ket jenis={x.status} teks={LABEL_STATUS_SISWA[x.status]} />} />)}</KartuDaftar>
-    </>}
-    {!!p.catatanKepala && <View style={d.catatan}>
-      <T tebal ukuran={13} style={{ color: W.utamaTua }}>Catatan kepala madrasah</T><T style={{ color: W.utamaTua }}>{p.catatanKepala}</T>
-    </View>}
-  </Layar>;
+/** Siapa yang mengajar, bila bukan guru yang tertera di jadwal. */
+export function teksPengganti(p: Pertemuan, saya: string) {
+  if (!p.pengganti) return "";
+  if (p.namaGuru !== saya) return `Diisi ${tanpaGelar(p.namaGuru)} sebagai pengganti`;
+  return p.menggantikan ? `Menggantikan ${tanpaGelar(p.menggantikan)}` : "Mengajar sebagai pengganti";
 }
 
-const d = StyleSheet.create({
-  kunci: { flexDirection: "row", alignItems: "center", gap: 7, borderRadius: 8, padding: 11, backgroundColor: "#F1F2F2" },
-  kartu: { paddingVertical: 2, gap: 0 },
-  isi: { paddingVertical: 11, gap: 3 },
-  garis: { borderBottomWidth: 1, borderColor: W.garis },
-  catatan: { borderRadius: 10, padding: 12, gap: 3, backgroundColor: W.utamaLatar, borderWidth: 1, borderColor: W.utamaMuda },
-});
+export function DetailPertemuan({ p, ke, onKembali }: { p: Pertemuan; ke?: number; onKembali: () => void }) {
+  const { pengguna } = useSaya();
+  const pengganti = teksPengganti(p, pengguna.nama);
+  const isi = [
+    ["Jam pelajaran", `${p.waktu ? `${p.waktu.replace(/:/g, ".")}, ` : ""}jam ke-${teksJam(p.jamMulai, p.jamSelesai)}`],
+    ["Materi", p.materi || "Belum diisi"],
+    ["Kehadiran", teksRekap(p.rekap)],
+    ["KD atau tujuan pembelajaran", p.kd],
+    ["Catatan guru", p.catatan],
+  ];
+  return <LayarBuku kepala={<Kepala judul={`${p.kelas}, ${p.mapel}`}
+    sub={`${ke == null ? "" : `Pertemuan ke-${ke}, `}${formatTanggal(p.tanggal).replace(/ \d{4}$/, "").replace(",", "")}`} onKembali={onKembali} />}>
+    <Ruang style={{ padding: 18, gap: 11 }}>
+      <Tanda {...(p.diperiksa ? TANDA.periksa : TANDA.kirim)} />
+      {!!pengganti && <Tanda nada="perhatian" teks={pengganti} />}
+      {isi.map(([label, teks]) => teks ? <View key={label} style={{ gap: 3 }}>
+        <T redup ukuran={14.5}>{label}</T><T berat={600} ukuran={17}>{teks}</T>
+      </View> : null)}
+      {!!p.catatanKepala && <View style={{ paddingVertical: 12, paddingHorizontal: 14, borderRadius: 13, backgroundColor: W.utamaMuda }}>
+        <T ukuran={14.5} style={{ color: W.utamaTua }}>Catatan kepala madrasah</T>
+        <T berat={600} style={{ color: W.utamaTua }}>{p.catatanKepala}</T>
+      </View>}
+    </Ruang>
+    {!!p.tidakHadir.length && <>
+      <JudulBagian>Siswa tidak masuk</JudulBagian>
+      <Ruang style={{ paddingHorizontal: 18, paddingTop: 0, gap: 10 }}>
+        {p.tidakHadir.map((x, i) => <View key={i} style={{ borderTopWidth: 1, borderColor: W.garis, paddingTop: 10, gap: 7 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <T berat={600} style={{ flex: 1 }}>{x.nama}</T>
+            {x.status !== "H" && <Cap status={x.status} teks={LABEL_STATUS_SISWA[x.status]} />}
+          </View>
+          <T redup ukuran={14.5}>{x.keterangan || "Tanpa keterangan"}</T>
+        </View>)}
+      </Ruang>
+    </>}
+  </LayarBuku>;
+}
