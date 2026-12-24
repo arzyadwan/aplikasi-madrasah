@@ -106,7 +106,7 @@ export default async function HalamanKehadiranGuru({ searchParams }: PageProps<"
                     <Lencana nada={a.status === "HADIR" ? "hijau" : a.status === "IZIN" ? "kuning" : "biru"}>
                       {LABEL_STATUS_GURU[a.status]}
                     </Lencana>
-                  ) : <Lencana nada={libur ? "netral" : "merah"}>{belumAbsen}</Lencana>}
+                  ) : <span className="whitespace-nowrap"><Lencana nada={libur ? "netral" : "merah"}>{belumAbsen}</Lencana></span>}
                 </div>
                 <div className="min-w-0 space-y-1 text-xs text-slate-500">
                   {a?.keterangan && <p className="break-words">{a.keterangan}</p>}
@@ -157,7 +157,7 @@ export default async function HalamanKehadiranGuru({ searchParams }: PageProps<"
                       <Lencana nada={a.status === "HADIR" ? "hijau" : a.status === "IZIN" ? "kuning" : "biru"}>
                         {LABEL_STATUS_GURU[a.status]}
                       </Lencana>
-                    ) : <Lencana nada={libur ? "netral" : "merah"}>{belumAbsen}</Lencana>}
+                    ) : <span className="whitespace-nowrap"><Lencana nada={libur ? "netral" : "merah"}>{belumAbsen}</Lencana></span>}
                     {a?.keterangan && <span className="block text-xs text-slate-500">{a.keterangan}</span>}
                   </td>
                   <td className="whitespace-nowrap">{a ? jam(a.waktuMasuk) : "–"}{a && dicatatOperator(a.idKlien) && <span className="block text-xs text-slate-500">dicatat operator</span>}{a?.diisiDiPerangkat && a.dibuatPada.getTime() - a.diisiDiPerangkat.getTime() > 10 * 60000 ? <span className="block text-xs text-slate-500">dikirim {jam(a.dibuatPada)} (tanpa sinyal)</span> : null}</td>

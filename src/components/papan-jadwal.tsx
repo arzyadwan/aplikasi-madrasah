@@ -23,17 +23,19 @@ function SelJadwal({ sel, jp, kelas, bolehTunjuk, kosong = "–" }: { sel: Sel |
   const g = GAYA_SEL[sel.status];
   const teks = sel.keterangan ?? (sel.tidakHadir ? `${sel.tidakHadir} tidak hadir` : "Hadir semua");
   const redup = sel.status === "nanti";
-  const bentuk = `flex min-h-16 flex-col gap-0.5 rounded-[10px] border px-2.5 py-2 ${g.kotak}`;
+  // Pelajaran 1 jam hanya selebar satu kolom: teksnya turun baris, tidak dipotong
+  const sempit = jp === 1;
+  const bentuk = `flex min-h-16 flex-col gap-0.5 rounded-[10px] border py-2 ${sempit ? "px-2" : "px-2.5"} ${g.kotak}`;
   const isi = (
     <>
       <p className={`flex items-start justify-between gap-1.5 text-[13px] font-semibold ${redup ? "text-slate-500" : "text-slate-900"}`}>
-        <span className="line-clamp-2 leading-snug">{sel.mapel}</span>{jp > 1 && <span className="shrink-0 text-xs font-normal text-slate-400 tabular-nums">{jp} jam</span>}
+        <span className={`min-w-0 leading-snug ${sempit ? "break-words" : "line-clamp-2"}`}>{sel.mapel}</span>{jp > 1 && <span className="shrink-0 text-xs font-normal text-slate-400 tabular-nums">{jp} jam</span>}
       </p>
-      <p className={`truncate text-xs ${redup ? "text-slate-500" : "text-slate-600"}`}>{sel.guru}</p>
+      <p className={`text-xs ${sempit ? "break-words" : "truncate"} ${redup ? "text-slate-500" : "text-slate-600"}`}>{sel.guru}</p>
       {sel.status === "pengganti" && sel.tidakHadir > 0 && <p className="text-xs text-slate-600">{sel.tidakHadir} siswa tidak hadir</p>}
       {!redup && (
         <p className={`mt-auto flex items-start gap-1.5 text-xs tabular-nums ${g.status}`}>
-          <span className={`mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full ${g.titik}`} /><span className="line-clamp-2 min-w-0" title={teks}>{teks}</span>
+          <span className={`mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full ${g.titik}`} /><span className={`min-w-0 ${sempit ? "break-words" : "line-clamp-2"}`} title={teks}>{teks}</span>
         </p>
       )}
     </>
@@ -86,7 +88,7 @@ export function PapanJadwal({ blok, papan, pilihan, bolehTunjuk = false }: { blo
               <tr>
                 <th scope="col" className="sticky left-0 w-[96px] border-y border-slate-200/80 bg-slate-50 py-2 pr-2.5 pl-4 text-left text-xs font-medium text-slate-600">Kelas</th>
                 {blok.map((k) => (
-                  <th key={k.jamMulai} className={`border-y border-l border-slate-200/80 px-2 py-2 text-left text-xs font-medium normal-case! tracking-normal! tabular-nums ${k.kini ? "bg-utama-50 text-utama-700" : "bg-slate-50/70 text-slate-600"}`}>
+                  <th key={k.jamMulai} className={`border-y border-l border-slate-200/80 px-2.5! py-2 text-left text-xs font-medium tabular-nums ${k.kini ? "bg-utama-50 text-utama-700" : "bg-slate-50/70 text-slate-600"}`}>
                     <span className={`block text-[13px] font-medium ${k.kini ? "text-utama-900" : "text-slate-900"}`}>Jam {k.jamMulai}{k.kini ? ", sekarang" : ""}</span>
                     <span className="text-xs font-normal text-slate-400">{titik(k.mulai)}–{titik(k.selesai)}</span>
                   </th>
@@ -104,7 +106,7 @@ export function PapanJadwal({ blok, papan, pilihan, bolehTunjuk = false }: { blo
                     const span = s.jamSelesai - s.jamMulai + 1;
                     const kini = blok.some((b) => b.kini && b.jamMulai >= s.jamMulai && b.jamMulai <= s.jamSelesai);
                     return (
-                      <td key={s.jamMulai} colSpan={span} className={`p-1.5 align-top ${i < baris.length - 1 ? "border-b border-slate-200/80" : ""} ${kini ? "bg-utama-50/40" : ""}`}>
+                      <td key={s.jamMulai} colSpan={span} className={`p-1.5! align-top ${i < baris.length - 1 ? "border-b border-slate-200/80" : ""} ${kini ? "bg-utama-50/40" : ""}`}>
                         <SelJadwal sel={s.isi && cocok(s.isi) ? s.isi : null} jp={s.isi ? span : 0} kelas={k.nama} bolehTunjuk={bolehTunjuk} />
                       </td>
                     );
@@ -120,7 +122,7 @@ export function PapanJadwal({ blok, papan, pilihan, bolehTunjuk = false }: { blo
             {blok.map((k) => (
               <ChipFilter key={k.jamMulai} aktif={jamTerpilih === k.jamMulai} onClick={() => setJamTerpilih(k.jamMulai)}>
                 <span className="whitespace-nowrap">Jam {k.jamMulai}</span>
-                <span className="text-xs font-normal text-slate-400">{titik(k.mulai)}</span>
+                <span className="text-xs font-normal opacity-80">{titik(k.mulai)}</span>
               </ChipFilter>
             ))}
           </DeretChip>

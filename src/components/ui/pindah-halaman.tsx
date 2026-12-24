@@ -6,7 +6,7 @@ export function PindahHalaman({ halaman, jumlah, alamat }: { halaman: number; ju
   const nomor = Array.from({ length: jumlah }, (_, i) => i + 1).filter((n) => n === 1 || n === jumlah || Math.abs(n - halaman) <= 1);
   const kotak = "grid h-9 min-w-9 place-items-center rounded-lg border px-2.5 text-[13px] font-medium tabular-nums";
   const tombol = (ke: number, teks: string) => ke < 1 || ke > jumlah
-    ? <span aria-hidden="true" className={`${kotak} border-slate-100 text-slate-300`}>{teks}</span>
+    ? null
     : <Link href={alamat(ke)} className={`${kotak} border-slate-200 bg-white text-slate-700 hover:bg-slate-50`}>{teks}</Link>;
   return (
     <nav aria-label="Pindah halaman" className="flex flex-wrap items-center gap-1.5">
