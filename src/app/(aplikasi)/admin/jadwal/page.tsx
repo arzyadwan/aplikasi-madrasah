@@ -8,19 +8,21 @@ import { db } from "@/lib/db";
 import { tanpaGelar } from "@/lib/data-beranda";
 import { HARI_SEKOLAH, NAMA_HARI, nomorHari, tanggalLokal } from "@/lib/waktu";
 import { FormAksi } from "@/components/form-aksi";
+import { jpPertemuan } from "@/lib/jam-mengajar";
+import { kodeMapel } from "@/lib/mapel-pengganti";
 import { hapusJadwal, tambahJadwal } from "./aksi";
 import JadwalHP, { type BarisHP } from "./jadwal-hp";
 
 export const metadata: Metadata = { title: "Jadwal Pelajaran" };
 
 const HARI = HARI_SEKOLAH;
-const kodeDari = (nama: string) => nama.split(/\s+/).filter((k) => /^[A-Za-z]/.test(k) && !["dan", "&"].includes(k.toLowerCase())).slice(0, 3).map((k) => k[0]).join("").toUpperCase();
+const jumlahJam = (daftar: readonly { jamMulai: number; jamSelesai: number }[]) => daftar.reduce((n, j) => n + jpPertemuan(j.jamMulai, j.jamSelesai), 0);
 
 export default async function HalamanJadwal({ searchParams }: PageProps<"/admin/jadwal">) {
   await wajibLogin(["ADMIN"]);
   const sp = await searchParams;
   const [kelas, mapel, guru, jam] = await Promise.all([
-    db.kelas.findMany({ select: { id: true, nama: true, _count: { select: { jadwal: true } }, waliKelas: { select: { nama: true } } }, orderBy: [{ tingkat: "asc" }, { nama: "asc" }] }),
+    db.kelas.findMany({ select: { id: true, nama: true, jadwal: { select: { jamMulai: true, jamSelesai: true } }, waliKelas: { select: { nama: true } } }, orderBy: [{ tingkat: "asc" }, { nama: "asc" }] }),
     db.mapel.findMany({ select: { id: true, nama: true }, orderBy: [{ urutan: "asc" }, { nama: "asc" }] }),
     db.pengguna.findMany({ where: { aktif: true, peran: { in: ["GURU", "KEPALA"] } }, select: { id: true, nama: true }, orderBy: { nama: "asc" } }),
     db.jamPelajaran.findMany({ orderBy: { jamKe: "asc" } }),
@@ -128,9 +130,9 @@ export default async function HalamanJadwal({ searchParams }: PageProps<"/admin/
 
       <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3.5 lg:flex-row lg:items-center lg:justify-between">
         <DeretChip label="Pilih kelas">
-          {kelas.map((k) => <ChipFilter key={k.id} href={`/admin/jadwal?kelas=${k.id}`} aktif={k.id === terpilih?.id} jumlah={k._count.jadwal}>{k.nama}</ChipFilter>)}
+          {kelas.map((k) => <ChipFilter key={k.id} href={`/admin/jadwal?kelas=${k.id}`} aktif={k.id === terpilih?.id} jumlah={jumlahJam(k.jadwal)}>{k.nama}</ChipFilter>)}
         </DeretChip>
-        {terpilih && <p className="text-[12.5px] text-slate-500">{jadwal.length} sesi per pekan, {new Set(jadwal.map((j) => j.guruId)).size} guru. {terpilih.waliKelas ? `Wali kelas ${terpilih.waliKelas.nama}.` : "Belum ada wali kelas."}</p>}
+        {terpilih && <p className="text-[12.5px] text-slate-500">{jumlahJam(jadwal)} jam pelajaran per pekan, {new Set(jadwal.map((j) => j.guruId)).size} guru. {terpilih.waliKelas ? `Wali kelas ${terpilih.waliKelas.nama}.` : "Belum ada wali kelas."}</p>}
       </section>
 
       {!terpilih && <div className="rounded-xl border border-slate-200 bg-white"><KosongTenang>Tambahkan kelas untuk mulai menyusun jadwal pelajaran.</KosongTenang></div>}
@@ -157,7 +159,7 @@ export default async function HalamanJadwal({ searchParams }: PageProps<"/admin/
                 {HARI.map((h) => (
                   <th key={h} className="border-l border-slate-100 px-3 py-3">
                     <span className="flex items-baseline justify-between text-[13px] font-semibold text-slate-900">{NAMA_HARI[h]}
-                      <span className="text-[11px] font-normal text-slate-400">{jadwal.filter((j) => j.hari === h).length} sesi</span></span>
+                      <span className="text-[11px] font-normal text-slate-400">{jumlahJam(jadwal.filter((j) => j.hari === h))} jam</span></span>
                   </th>
                 ))}
               </tr>
@@ -185,19 +187,19 @@ export default async function HalamanJadwal({ searchParams }: PageProps<"/admin/
                         {j ? (
                           <div className="group relative flex h-full min-h-12 flex-col rounded-lg border border-slate-200 bg-white p-2 transition-colors hover:border-slate-300">
                             <span className="flex items-center gap-1.5">
-                              <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-slate-600">{j.mapel.kode || kodeDari(j.mapel.nama)}</span>
-                              <span className="text-[11px] text-slate-400 tabular-nums">{j.jamSelesai - j.jamMulai + 1} JP</span>
+                              <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-slate-600">{j.mapel.kode || kodeMapel(j.mapel.nama)}</span>
+                              <span className="text-[11px] text-slate-400 tabular-nums">{jpPertemuan(j.jamMulai, j.jamSelesai)} jam</span>
                             </span>
                             <p className="mt-1.5 text-[12.5px] leading-snug font-semibold text-slate-900">{j.mapel.nama}</p>
                             <p className="truncate text-[11.5px] text-slate-500">{tanpaGelar(j.guru.nama)}</p>
-                            <FormAksi aksi={hapusJadwal} tombol="Hapus" varianTombol="teks" kecil gayaTombol="h-6 px-1.5 text-[11px] text-red-700! hover:bg-red-50"
+                            <FormAksi aksi={hapusJadwal} tombol="Hapus" varianTombol="teks" kecil gayaTombol="h-6 px-1.5 text-[11px] text-slate-600! hover:bg-slate-100"
                               konfirmasi={`Hapus ${j.mapel.nama} ${NAMA_HARI[h]} jam ${j.jamMulai}–${j.jamSelesai}?`}
                               className="absolute top-1.5 right-1.5 flex flex-col items-end opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                               <input type="hidden" name="id" value={j.id} />
                             </FormAksi>
                           </div>
                         ) : (
-                          <div className="grid h-full min-h-12 place-items-center rounded-lg border border-dashed border-slate-200 text-[11.5px] text-slate-300">Kosong</div>
+                          <div className="grid h-full min-h-12 place-items-center rounded-lg border border-dashed border-slate-200 text-[11.5px] text-slate-400">Kosong</div>
                         )}
                       </td>
                     );

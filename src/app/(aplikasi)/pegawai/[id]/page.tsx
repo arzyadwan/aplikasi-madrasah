@@ -127,7 +127,7 @@ export default async function HalamanDetailPegawai({ params, searchParams }: Pag
         <DeretKartuAngka>
           <KartuAngka label={`Hadir ${namaBulan(bulan)}`} nilai={hadir} satuan="hari" keterangan={lain.length ? lain.join(", ") : "Tanpa izin, sakit, dinas, atau cuti"} />
           <KartuAngka label="Tidak absen" nilai={tidakAbsen.length} satuan="hari" nadaNilai={tidakAbsen.length ? "merah" : undefined} keterangan="Hari sekolah tanpa catatan absen, tidak termasuk hari libur dan hari ini" />
-          <KartuAngka label="Jam mengajar semester ini" nilai={mengajar ? jam.terlaksana : "–"} penyebut={mengajar ? jam.jpSeharusnya : undefined} satuan={mengajar ? "JP" : undefined} keterangan={mengajar ? `Dibanding jadwalnya sejak ${formatTanggal(semester.dari, false)}` : "Tidak mengajar"} />
+          <KartuAngka label="Jam mengajar semester ini" nilai={mengajar ? jam.terlaksana : "–"} penyebut={mengajar ? jam.jpSeharusnya : undefined} satuan={mengajar ? "jam" : undefined} keterangan={mengajar ? `Dibanding jadwalnya sejak ${formatTanggal(semester.dari, false)}` : "Tidak mengajar"} />
           <KartuAngka label="Jurnal belum diisi" nilai={mengajar ? belumJurnal.length : "–"} nadaNilai={belumJurnal.length ? "merah" : undefined}
             keterangan={!mengajar ? "Tidak mengajar" : belumJurnal.length ? `${belumJurnal.slice(-3).map((b) => `${tglPendek(b.t)} ${b.kelas}`).join(", ")}${belumJurnal.length > 3 ? `, dan ${belumJurnal.length - 3} lagi` : ""}` : "Semua pelajaran bulan ini sudah diisi"} />
         </DeretKartuAngka>
@@ -164,7 +164,7 @@ export default async function HalamanDetailPegawai({ params, searchParams }: Pag
             </Panel>}
           </div>
           <div className="grid min-w-0 items-start gap-5 md:grid-cols-2 xl:grid-cols-1">
-            {akun.jadwal.length > 0 && <Panel judul="Jadwal per pekan" aksi={<span className="text-xs text-slate-500">{akun.jadwal.reduce((n, j) => n + jpPertemuan(j.jamMulai, j.jamSelesai), 0)} JP</span>} tanpaPadding>
+            {akun.jadwal.length > 0 && <Panel judul="Jadwal per pekan" aksi={<span className="text-xs text-slate-500">{akun.jadwal.reduce((n, j) => n + jpPertemuan(j.jamMulai, j.jamSelesai), 0)} jam</span>} tanpaPadding>
               <ul className="divide-y divide-slate-100">
                 {HARI_SEKOLAH.filter((h) => akun.jadwal.some((j) => j.hari === h)).map((h) => <li key={h} className="grid grid-cols-[64px_minmax(0,1fr)] gap-3 px-4 py-2.5 text-[13px]">
                   <b className="font-semibold text-slate-900">{NAMA_HARI[h]}</b>

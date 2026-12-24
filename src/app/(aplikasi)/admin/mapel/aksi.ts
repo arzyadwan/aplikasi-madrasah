@@ -3,11 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { kodeMapel } from "@/lib/mapel-pengganti";
 import { aksiAdmin, angka, GalatAksi, teks } from "@/lib/aksi-admin";
 
 export const simpanMapel = aksiAdmin(async (form) => {
   const id = teks(form, "id");
   const data = { nama: teks(form, "nama", true, 100), kode: teks(form, "kode", false, 20) || null, urutan: Math.round(angka(form, "urutan") ?? 0) };
+  const kode = (data.kode ?? kodeMapel(data.nama)).toLowerCase();
+  const kembar = (await db.mapel.findMany({ where: { id: { not: id } }, select: { nama: true, kode: true } })).find((m) => (m.kode ?? kodeMapel(m.nama)).toLowerCase() === kode);
+  if (kembar) throw new GalatAksi(`Singkatan ${data.kode ?? kodeMapel(data.nama)} sudah dipakai ${kembar.nama}. Isi singkatan lain.`);
   if (id) {
     await db.mapel.update({ where: { id }, data });
     revalidatePath("/admin/mapel");

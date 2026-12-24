@@ -2,6 +2,9 @@
 
 @theme {
   --color-canvas: #F8FAFC;
+  /* Abu-abu tulisan digelapkan: kontras minimal 4,5 di latar putih maupun abu-abu muda */
+  --color-slate-400: #5D6E87;
+  --color-slate-500: #4F5E75;
   --color-utama-50: #ECFDF5;
   --color-utama-100: #D1FAE5;
   --color-utama-500: #059669;

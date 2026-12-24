@@ -42,7 +42,9 @@ export default async function HalamanKehadiranGuru({ searchParams }: PageProps<"
     { id: "luar", label: "Luar area", cocok: (id: string) => petaAbsen.get(id)?.dalamRadius === false },
   ];
   const pilihan = saringan.find((f) => f.id === sp.status) ?? saringan[0];
-  const pengguna = semua.filter((g) => pilihan.cocok(g.id));
+  // Yang perlu ditindaklanjuti di atas: belum absen, lalu di luar area, lalu tidak masuk, terakhir yang hadir
+  const urutan = (id: string) => { const a = petaAbsen.get(id); return !a ? 0 : a.dalamRadius === false ? 1 : a.status !== "HADIR" ? 2 : 3; };
+  const pengguna = semua.filter((g) => pilihan.cocok(g.id)).sort((a, b) => urutan(a.id) - urutan(b.id));
   const sudahAbsen = semua.filter((g) => petaAbsen.has(g.id)).length;
   const alamat = (tambahan: Record<string, string> = {}) => `/kepala/guru?${new URLSearchParams({ tanggal, ...(pilihan.id && { status: pilihan.id }), ...tambahan })}`;
 

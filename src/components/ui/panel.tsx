@@ -12,18 +12,6 @@ export function PanelDaftar({ alat, kaki, children, className = "" }: { alat?: R
   );
 }
 
-/** Kotak pencarian kecil yang mengirim ?q= lewat GET; parameter lain dipertahankan dengan input tersembunyi. */
-export function KotakCari({ nilai, placeholder, tetap = {} }: { nilai: string; placeholder: string; tetap?: Record<string, string> }) {
-  return (
-    <form role="search" className="relative min-w-0 lg:w-72">
-      {Object.entries(tetap).filter(([, v]) => v).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-      <svg aria-hidden="true" viewBox="0 0 24 24" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round"><path d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4" /></svg>
-      <input name="q" defaultValue={nilai} aria-label={placeholder} placeholder={placeholder}
-        className="h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-utama-500 focus:ring-2 focus:ring-utama-100 focus:outline-none" />
-    </form>
-  );
-}
-
 type Props = { judul: ReactNode; jumlah?: number | string; keterangan?: ReactNode; aksi?: ReactNode; tanpaPadding?: boolean; children: ReactNode; className?: string; id?: string; terbuka?: boolean };
 
 export function Panel({ judul, jumlah, keterangan, aksi, tanpaPadding, children, className = "", id, terbuka }: Props) {

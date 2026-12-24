@@ -81,14 +81,14 @@ export default function JadwalHP({ hari, namaHari, baris, hariAwal, hapusJadwal 
                 <div className="min-w-0 flex-1">
                   <p className="text-[13px] leading-snug font-semibold text-slate-900">{r.nama}</p>
                   <p className="mt-0.5 truncate text-[11.5px] text-slate-500">{r.guru}</p>
-                  <p className="mt-1 text-[11px] font-medium text-slate-400">{r.jamSelesai - r.jamMulai + 1} JP</p>
+                  <p className="mt-1 text-[11px] font-medium text-slate-400">{r.jamSelesai - r.jamMulai + 1} jam</p>
                 </div>
                 <FormAksi
                   aksi={hapusJadwal}
                   tombol="Hapus"
                   varianTombol="teks"
                   kecil
-                  gayaTombol="h-8 px-2.5 text-xs text-red-700! hover:bg-red-50"
+                  gayaTombol="h-8 px-2.5 text-xs text-slate-600! hover:bg-slate-100"
                   konfirmasi={`Hapus ${r.nama} ${namaHari[terpilih]} jam ${r.jamMulai}–${r.jamSelesai}?`}
                   className="shrink-0"
                 >
