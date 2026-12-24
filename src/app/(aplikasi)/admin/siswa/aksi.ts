@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { JenisKelamin } from "@prisma/client";
+import { cocokkanSiswa, kolomTempelan, nisKembar, type BarisSiswa } from "@/lib/impor-siswa";
 import { db } from "@/lib/db";
 import { aksiAdmin, GalatAksi, teks } from "@/lib/aksi-admin";
 
@@ -44,15 +45,14 @@ export const imporSiswa = aksiAdmin(async (form) => {
   const isi = String(form.get("data") ?? "");
   const kelas = await db.kelas.findMany({ select: { id: true, nama: true } });
   const petaKelas = new Map(kelas.map((k) => [k.nama.replace(/\s+/g, "").toUpperCase(), k.id]));
-  const baris = isi.split(/\r?\n/).map((b) => b.trim()).filter(Boolean);
+  const baris = kolomTempelan(isi);
   if (baris.length === 0) throw new GalatAksi("Tempel data siswa terlebih dahulu.");
   if (baris.length > 1500) throw new GalatAksi("Maksimal 1.500 baris sekali impor.");
 
   const galat: string[] = [];
-  const data: { nis: string | null; nisn: string | null; nama: string; jk: JenisKelamin; kelasId: string | null }[] = [];
+  const data: BarisSiswa[] = [];
   baris.forEach((b, i) => {
-    const pemisah = b.includes("\t") ? "\t" : b.includes(";") ? ";" : ",";
-    const [nis = "", nisn = "", nama = "", jkTeks = "", namaKelas = ""] = b.split(pemisah).map((x) => x.trim());
+    const [nis = "", nisn = "", nama = "", jkTeks = "", namaKelas = ""] = b;
     if (i === 0 && /nama/i.test(nama)) return; // baris judul
     const j = jk(jkTeks);
     const kelasId = namaKelas ? petaKelas.get(namaKelas.replace(/\s+/g, "").toUpperCase()) : null;
@@ -63,17 +63,19 @@ export const imporSiswa = aksiAdmin(async (form) => {
   });
   if (galat.length) throw new GalatAksi(`Tidak ada yang diimpor. Perbaiki dulu: ${galat.slice(0, 5).join("; ")}${galat.length > 5 ? ` (+${galat.length - 5} lagi)` : ""}`);
 
-  // NIS yang sudah ada diperbarui, yang baru ditambahkan
+  const kembar = nisKembar(data);
+  if (kembar.length) throw new GalatAksi(`Tidak ada yang diimpor. NIS ini dipakai lebih dari satu baris: ${kembar.slice(0, 5).join(", ")}.`);
+
   let baru = 0;
   let diperbarui = 0;
   await db.$transaction(async (tx) => {
-    for (const s of data) {
-      if (s.nis) {
-        const ada = await tx.siswa.findUnique({ where: { nis: s.nis } });
-        if (ada) { await tx.siswa.update({ where: { id: ada.id }, data: { ...s, aktif: true } }); diperbarui++; continue; }
-      }
-      await tx.siswa.create({ data: s });
-      baru++;
+    const cocok = cocokkanSiswa(await tx.siswa.findMany({ select: { id: true, nis: true, nisn: true, nama: true, jk: true, kelasId: true }, orderBy: { id: "asc" } }), data);
+    for (const [i, s] of data.entries()) {
+      const id = cocok[i];
+      if (!id) { await tx.siswa.create({ data: s }); baru++; continue; }
+      // Kolom yang kosong di Excel tidak menghapus data yang sudah ada
+      await tx.siswa.update({ where: { id }, data: { nama: s.nama, jk: s.jk, aktif: true, ...(s.nis && { nis: s.nis }), ...(s.nisn && { nisn: s.nisn }), ...(s.kelasId && { kelasId: s.kelasId }) } });
+      diperbarui++;
     }
   }, { timeout: 60000 });
   revalidatePath("/admin/siswa");
