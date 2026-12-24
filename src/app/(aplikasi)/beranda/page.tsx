@@ -92,7 +92,7 @@ export default async function HalamanBeranda({ searchParams }: PageProps<"/beran
     : b.sekarang < b.blok[0].mulai ? `Pelajaran mulai pukul ${titik(b.blok[0].mulai)}`
     : b.sekarang >= b.blok.at(-1)!.selesai ? "Pelajaran sudah selesai" : "Waktu istirahat";
 
-  const adaTindakan = t.tanpaPengganti.length + t.ditunjuk.length + t.belumAbsen.length + t.belumJurnal.length + t.luarArea.length > 0;
+  const adaTindakan = t.tanpaPengganti.length + t.ditunjuk.length + t.belumAbsen.length + t.belumJurnal.length + t.luarArea.length + t.gantiSaatHadir.length > 0;
   const tombolPeriksa = !operator && a.belumDiperiksa > 0;
 
   return (
@@ -154,6 +154,9 @@ export default async function HalamanBeranda({ searchParams }: PageProps<"/beran
               {t.belumJurnal.length > 0 && <Tindakan nada="kuning" judul={`${t.belumJurnal.length} jurnal belum diisi`}
                 daftar={t.belumJurnal.map((j) => ({ id: j.id, utama: j.guru, rinci: `${j.kelas}, ${j.mapel}, ${j.jam}` }))}
                 href={`${urlJurnal}&status=kosong`} aksi="Lihat jurnal" />}
+              {t.gantiSaatHadir.length > 0 && <Tindakan nada="kuning" judul={`${t.gantiSaatHadir.length} pengganti, gurunya hadir`}
+                daftar={t.gantiSaatHadir.map((j) => ({ id: j.id, utama: `${j.kelas} ${j.jam}`, rinci: `diisi ${j.pengganti}, padahal ${j.guru} absen hadir` }))}
+                href={`${urlJurnal}&status=pengganti`} aksi="Periksa jurnalnya" />}
               {t.luarArea.length > 0 && <Tindakan nada="kuning" judul={`${t.luarArea.length} absen di luar area`}
                 daftar={t.luarArea.map((g) => ({ id: g.id, utama: g.nama, rinci: g.keterangan ?? "tanpa keterangan" }))}
                 href={urlPegawai + "&status=luar"} aksi="Periksa lokasinya" />}

@@ -41,7 +41,7 @@ export default async function HalamanRiwayat() {
 
   return (
     <div className="space-y-4">
-      <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: "Riwayat mengajar" }]} judul="Riwayat mengajar" keterangan={`30 hari terakhir · ${daftar.length} pertemuan`} />
+      <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: "Riwayat mengajar" }]} judul="Riwayat mengajar" keterangan={`30 hari terakhir, ${daftar.length} pertemuan`} />
       {(jamMengajar.jpPerMinggu > 0 || jamMengajar.terlaksana > 0) && <Panel judul="Jam mengajar semester ini" keterangan={`Dihitung sejak ${formatTanggal(semester.dari, false)}, jadwal ${jamMengajar.jpPerMinggu} JP per pekan`}>
         <div className="space-y-2">
           <div className="flex items-baseline justify-between gap-3">
@@ -63,14 +63,14 @@ export default async function HalamanRiwayat() {
           const tgl = dariDbDate(p.tanggal);
           return (
             <li key={p.id}>
-              <Panel judul={`${p.mapel.nama} · ${p.kelas.nama}${p.pengganti ? " (pengganti)" : ""}`} keterangan={`${formatTanggal(tgl)} · jam ke-${p.jamMulai}–${p.jamSelesai}`} aksi={p.diperiksaPada ? (
+              <Panel judul={`${p.mapel.nama}, ${p.kelas.nama}${p.pengganti ? " (pengganti)" : ""}`} keterangan={`${formatTanggal(tgl)}, jam ke-${p.jamMulai}–${p.jamSelesai}`} aksi={p.diperiksaPada ? (
                   <Lencana nada="hijau">Diperiksa</Lencana>
                 ) : (
                   <Lencana>Belum diperiksa</Lencana>
                 )}>
               <p className="mt-1 text-sm">{p.materi}</p>
               {p.kd && <p className="text-xs text-slate-500">KD: {p.kd}</p>}
-              <p className="mt-1 text-xs text-slate-500">H {r.H} · S {r.S} · I {r.I} · A {r.A}</p>
+              <p className="mt-1 text-xs text-slate-500">H {r.H}, S {r.S}, I {r.I}, A {r.A}</p>
               {p.catatanKepala && (
                 <p className="mt-2 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">
                   Catatan {p.diperiksaOleh?.nama ?? "kepala madrasah"}: {p.catatanKepala}

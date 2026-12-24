@@ -18,7 +18,7 @@ test("kepala memeriksa jurnal, guru melihat catatan, jurnal terkunci", async ({ 
   const kartu = page.getByRole("article").filter({ hasText: "mad wajib" });
   await expect(kartu).toBeVisible();
   await kartu.getByLabel(/^Catatan untuk /).fill("Bagus, lanjutkan latihan tajwid.");
-  await kartu.getByRole("button", { name: "Periksa ✓" }).click();
+  await kartu.getByRole("button", { name: "Periksa" }).click();
   await expect(kartu.getByText(/^Diperiksa/)).toBeVisible();
 
   const ctx = await browser.newContext();

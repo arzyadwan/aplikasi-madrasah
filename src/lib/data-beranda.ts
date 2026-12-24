@@ -83,7 +83,7 @@ export async function berandaHarian(tanggal: string) {
         const tidakHadir = r.S + r.I + r.A;
         if (j.pertemuan.pengganti) {
           const a = absen.get(j.guru.id);
-          const alasan = a && a.status !== "HADIR" ? ` · ${LABEL_GURU[a.status]}` : "";
+          const alasan = a && a.status !== "HADIR" ? `, ${LABEL_GURU[a.status]}` : "";
           const ganti = j.pertemuan.mapel.id === j.mapel.id ? "" : `, ${singkatMapel(mapel)}`;
           return { status: "pengganti", mapel: j.pertemuan.mapel.nama, guru: tanpaGelar(j.pertemuan.namaGuru), tidakHadir, keterangan: `Ganti ${panggilan(j.guru.nama)}${ganti}${alasan}` };
         }
@@ -144,6 +144,8 @@ export async function berandaHarian(tanggal: string) {
     tindakan: {
       tanpaPengganti,
       ditunjuk: jadwal.flatMap((j) => { const g = ditunjuk.get(j.id); return g && !selesai.includes(j) ? [{ ...ringkas(j), pengganti: tanpaGelar(g.nama) }] : []; }),
+      // Jamnya dihitung untuk pengganti, jadi TU perlu tahu bila guru aslinya sebenarnya ada
+      gantiSaatHadir: jadwal.flatMap((j) => j.pertemuan?.pengganti && absen.get(j.guru.id)?.status === "HADIR" ? [{ ...ringkas(j), pengganti: tanpaGelar(j.pertemuan.namaGuru) }] : []),
       belumAbsen: belumAbsen.map((g) => ({ id: g.id, nama: tanpaGelar(g.nama), mulai: jadwalGuru(g.id).map(mulaiPel).sort()[0] })),
       belumJurnal: selesai.filter((j) => !j.pertemuan && !idTanpaPengganti.has(j.id)).map((j) => { const g = ditunjuk.get(j.id); return { ...ringkas(j), ...(g && { guru: tanpaGelar(g.nama) }) }; }),
       luarArea: absenAktif.filter((a) => a.dalamRadius === false).map((a) => ({

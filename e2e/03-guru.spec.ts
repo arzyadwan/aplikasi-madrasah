@@ -94,7 +94,7 @@ test.describe("guru mengajar", () => {
     await radio.nth(1).getByRole("radio", { name: "A", exact: true }).click();
     await page.getByPlaceholder("Keterangan (opsional)").fill("tanpa kabar");
     await radio.nth(2).getByRole("radio", { name: "S", exact: true }).click();
-    await expect(page.getByText(/Hadir 22 · Sakit 1 · Izin 0 · Alpa 1/)).toBeVisible();
+    await expect(page.getByText(/Hadir 22, Sakit 1, Izin 0, Alpa 1/)).toBeVisible();
     await page.getByLabel("Materi yang diajarkan *").fill("Hukum bacaan mad thabi'i");
     await page.getByLabel(/KD \/ tujuan/).fill("3.1 Memahami hukum mad");
     await page.getByRole("button", { name: "Simpan absen & jurnal" }).click();

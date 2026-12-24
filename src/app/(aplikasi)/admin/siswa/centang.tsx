@@ -20,7 +20,7 @@ function useTercentang() {
 
 export function JumlahTercentang() {
   const { ref, n } = useTercentang();
-  return <span ref={ref} role="status" className={n ? "font-semibold text-slate-900" : ""}>{n ? `${n} siswa dicentang` : "Centang siswa untuk memindahkan kelas atau menonaktifkan"}</span>;
+  return <span ref={ref} aria-live="polite" className={n ? "font-semibold text-slate-900" : ""}>{n ? `${n} siswa dicentang` : "Centang siswa untuk memindahkan kelas atau menonaktifkan"}</span>;
 }
 
 export function CentangSemua() {

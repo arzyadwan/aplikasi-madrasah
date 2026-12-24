@@ -38,7 +38,7 @@ export function KartuPerhatian({ judul, jumlah, nada = "netral", lencana, childr
   return (
     <article className={`flex min-w-0 flex-col gap-3 rounded-xl border border-l-[3px] border-slate-200 bg-white p-4 ${warna[nada].garis}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-[11.5px] font-semibold tracking-wide text-slate-500 uppercase">{judul}{jumlah !== undefined && ` (${jumlah})`}</h3>
+        <h3 className="text-xs font-semibold text-slate-600">{judul}{jumlah !== undefined && ` (${jumlah})`}</h3>
         {lencana && <Lencana nada={lencana.nada}>{lencana.teks}</Lencana>}
       </div>
       <div className="min-w-0 text-[13px] text-slate-700">{children}</div>

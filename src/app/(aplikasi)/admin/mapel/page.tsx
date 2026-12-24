@@ -85,7 +85,7 @@ export default async function HalamanMapel({ searchParams }: PageProps<"/admin/m
         </div>
         <div className="hidden md:block">
           <Tabel lengket>
-          <thead><tr><th className="w-16">Urutan</th><th>Mata pelajaran</th><th>Singkatan</th><th>Guru pengampu</th><th className="w-44">Jam pelajaran</th><th className="text-right">Aksi</th></tr></thead>
+          <thead><tr><th className="w-16">Urutan</th><th>Mata pelajaran</th><th>Singkatan</th><th>Guru pengampu</th><th className="w-44">Jam pelajaran</th><th><span className="sr-only">Tindakan</span></th></tr></thead>
           <tbody>
             {!terlihat.length && <tr><td colSpan={6}><KosongTenang>Tidak ada mata pelajaran pada daftar ini.</KosongTenang></td></tr>}
             {terlihat.map((m) => {

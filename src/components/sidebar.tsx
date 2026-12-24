@@ -8,7 +8,7 @@ import { itemAktif } from "@/lib/menu";
 
 /** `jumlah` hanya untuk hal yang perlu ditindak (mis. jurnal belum diperiksa); `ketJumlah` menjelaskannya. */
 export type ItemSidebar = { href: string; label: string; ikon: NamaIkon; jumlah?: number; ketJumlah?: string; cocok?: readonly string[] };
-const labelLengkap = (i: ItemSidebar) => (i.jumlah ? `${i.label} · ${i.jumlah} ${i.ketJumlah ?? ""}`.trim() : i.label);
+const labelLengkap = (i: ItemSidebar) => (i.jumlah ? `${i.label}, ${i.jumlah} ${i.ketJumlah ?? ""}`.trim() : i.label);
 export type GrupSidebar = { judul: string; item: ItemSidebar[] };
 
 export function NavSidebar({ grup, aktif, ringkas = false, onPilih }: { grup: GrupSidebar[]; aktif?: string; ringkas?: boolean; onPilih?: () => void }) {
@@ -16,7 +16,7 @@ export function NavSidebar({ grup, aktif, ringkas = false, onPilih }: { grup: Gr
     <nav aria-label="Menu utama" className="flex flex-col gap-5">
       {grup.map((g) => (
         <div key={g.judul}>
-          {ringkas ? <hr className="mx-2 mb-2 border-slate-100" /> : <p className="mb-1.5 px-2.5 text-[10.5px] font-semibold tracking-wider text-slate-500 uppercase">{g.judul}</p>}
+          {ringkas ? <hr className="mx-2 mb-2 border-slate-100" /> : <p className="mb-1.5 px-2.5 text-xs font-semibold text-slate-500">{g.judul}</p>}
           <ul className="flex flex-col gap-0.5">
             {g.item.map((i) => (
               <li key={i.href}>
@@ -27,7 +27,7 @@ export function NavSidebar({ grup, aktif, ringkas = false, onPilih }: { grup: Gr
                   }`}>
                   <Ikon nama={i.ikon} className="size-4" />
                   {!ringkas && <span className="truncate">{i.label}</span>}
-                  {!ringkas && !!i.jumlah && <span className="ml-auto rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 tabular-nums">{i.jumlah}</span>}
+                  {!ringkas && !!i.jumlah && <span className="ml-auto rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800 tabular-nums">{i.jumlah}</span>}
                   {ringkas && !!i.jumlah && <span aria-hidden="true" className="absolute top-1.5 right-1.5 size-2 rounded-full bg-amber-500" />}
                 </Link>
               </li>
@@ -103,7 +103,7 @@ export function KerangkaSidebar({ grup, lainnya = [], merek, logo, profil, profi
         {ringkasDesktop ? profilRingkas : profil}
       </aside>
 
-      {/* HP: bar atas tipis (hamburger · nama halaman · status) + panel menu dari kiri */}
+      {/* HP: bar atas tipis (hamburger, nama halaman, status) + panel menu dari kiri */}
       <div className="sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-slate-200/80 bg-white pr-3 pl-1.5 lg:hidden">
         <button ref={pembukaHp} type="button" onClick={bukaMenuHp} aria-label="Buka menu" aria-expanded={bukaHp} aria-controls="menu-ponsel"
           className="grid size-10 shrink-0 place-items-center rounded-lg text-slate-700 hover:bg-slate-100">

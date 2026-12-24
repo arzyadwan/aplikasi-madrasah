@@ -27,6 +27,15 @@ body {
   @apply bg-canvas font-sans text-slate-800 antialiased;
 }
 
+@layer base {
+  a[href], button, select, summary, label:has(input[type="checkbox"], input[type="radio"]), input[type="checkbox"], input[type="radio"] {
+    cursor: pointer;
+  }
+  :disabled {
+    cursor: not-allowed;
+  }
+}
+
 @layer components {
   .masukan {
     @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-utama-500 focus:ring-2 focus:ring-utama-100 focus:outline-none sm:text-sm;
@@ -39,4 +48,12 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-utama-600);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }

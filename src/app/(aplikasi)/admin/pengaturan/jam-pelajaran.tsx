@@ -75,7 +75,7 @@ export function JamPelajaran({ jam }: { jam: Jam[] }) {
             {daftar.map((j, i) => {
               const jeda = jedaSebelum(daftar, i);
               return [
-                jeda > 0 && <span key={`jeda-${i}`} style={{ flex: `${jeda} 1 0` }} className="grid min-w-0 place-items-center overflow-hidden text-[11.5px] text-amber-800">{jeda >= 40 && <span className="max-sm:hidden">Istirahat</span>}</span>,
+                jeda > 0 && <span key={`jeda-${i}`} style={{ flex: `${jeda} 1 0` }} className="grid min-w-0 place-items-center overflow-hidden text-xs text-amber-800">{jeda >= 40 && <span className="max-sm:hidden">Istirahat</span>}</span>,
                 lama(j) > 0 && <span key={i} style={{ flex: `${lama(j)} 1 0` }} className="grid min-w-0 place-items-center border-r border-white/50 bg-utama-700 text-xs font-semibold text-white last:border-r-0">{i + 1}</span>,
               ];
             })}

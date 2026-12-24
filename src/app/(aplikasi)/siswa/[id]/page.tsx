@@ -86,9 +86,9 @@ export default async function HalamanDetailSiswa({ params, searchParams }: PageP
             <div className="min-w-0 border-t border-slate-100 p-5 lg:border-t-0 lg:border-l">
               <div className="grid grid-flow-col gap-[2px] sm:gap-1" style={{ gridTemplateRows: "18px repeat(6, auto)", gridTemplateColumns: "32px", gridAutoColumns: "minmax(0, 1fr)" }}>
                 <span />
-                {HARI_SEKOLAH.map((h) => <span key={h} className="self-center text-[11.5px] text-slate-500">{NAMA_HARI[h].slice(0, 3)}</span>)}
+                {HARI_SEKOLAH.map((h) => <span key={h} className="self-center text-xs text-slate-500">{NAMA_HARI[h].slice(0, 3)}</span>)}
                 {pekan.map((p, i) => [
-                  <span key={`b${i}`} className="text-[11.5px] whitespace-nowrap text-slate-500">{bulanPekan[i] !== bulanPekan[i - 1] ? NAMA_BULAN[bulanPekan[i] - 1].slice(0, 3) : ""}</span>,
+                  <span key={`b${i}`} className="text-xs whitespace-nowrap text-slate-500">{bulanPekan[i] !== bulanPekan[i - 1] ? NAMA_BULAN[bulanPekan[i] - 1].slice(0, 3) : ""}</span>,
                   ...p.map((t, j) => {
                     if (!t) return <span key={`${i}-${j}`} />;
                     const st = perHari.get(t), hariLibur = liburPada(libur, t);

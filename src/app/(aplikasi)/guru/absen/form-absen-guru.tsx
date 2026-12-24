@@ -123,7 +123,7 @@ export function FormAbsenGuru({
                 <button key={s} type="button" aria-pressed={aktif} onClick={() => { setStatus(s); if (s === "HADIR" && !lokasi && !mencari) ambilLokasi(); }}
                   className={`relative flex flex-col items-start gap-2 rounded-xl border p-3 text-left transition-colors ${aktif ? "border-utama-700 bg-utama-50/60 ring-1 ring-utama-700" : "border-slate-200 hover:border-slate-300"}`}>
                   <span className={`grid size-8 place-items-center rounded-lg ${aktif ? "bg-utama-700 text-white" : "bg-slate-100 text-slate-500"}`}><Ikon nama={IKON_STATUS[s]} className="size-4" /></span>
-                  <span><span className="block text-[13px] font-semibold text-slate-900">{LABEL_STATUS_GURU[s]}</span><span className="block text-[11.5px] text-slate-500">{KET_STATUS[s]}</span></span>
+                  <span><span className="block text-[13px] font-semibold text-slate-900">{LABEL_STATUS_GURU[s]}</span><span className="block text-xs text-slate-500">{KET_STATUS[s]}</span></span>
                   {aktif && <span className="absolute top-3 right-3 size-2 rounded-full bg-emerald-500" />}
                 </button>
               );
@@ -133,11 +133,11 @@ export function FormAbsenGuru({
 
         {status === "HADIR" ? (
           <>
-            <Langkah nomor={1} judul="Verifikasi lokasi (GPS)" samping={lokasi && <span role="status" className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${luarArea || jarak === null ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"}`}>{jarak === null ? "Area belum diatur" : luarArea ? "Di luar area" : "Dalam area"}{jarak != null && ` (${jarak} m)`}</span>}>
+            <Langkah nomor={1} judul="Verifikasi lokasi (GPS)" samping={lokasi && <span role="status" className={`rounded-md px-2 py-0.5 text-xs font-semibold ${luarArea || jarak === null ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"}`}>{jarak === null ? "Area belum diatur" : luarArea ? "Di luar area" : "Dalam area"}{jarak != null && ` (${jarak} m)`}</span>}>
               <IkonBulat nama="absen" />
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-semibold text-slate-900">{mencari ? "Mencari lokasi GPS…" : lokasi ? "Lokasi didapat" : "Lokasi belum diambil"}</p>
-                <p className="text-xs text-slate-500">{lokasi ? `Akurasi ±${lokasi.akurasi} m${jarak != null ? ` · jarak ke madrasah ±${jarak} m` : ""}` : "Diperlukan untuk memverifikasi jarak dari titik madrasah."}</p>
+                <p className="text-xs text-slate-500">{lokasi ? `Akurasi ±${lokasi.akurasi} m${jarak != null ? `, jarak ke madrasah ±${jarak} m` : ""}` : "Diperlukan untuk memverifikasi jarak dari titik madrasah."}</p>
                 {galatLokasi && <p className="mt-1 text-xs text-red-700">{galatLokasi}</p>}
               </div>
               <Tombol type="button" className="col-span-2 justify-self-start sm:col-span-1" varian={lokasi ? "garis" : "utama"} onClick={ambilLokasi} disabled={mencari}>{lokasi ? "Perbarui lokasi" : "Ambil lokasi sekarang"}</Tombol>

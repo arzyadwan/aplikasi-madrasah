@@ -113,7 +113,7 @@ function IsiForm({
     <form onSubmit={simpan} className="space-y-4 pb-24">
       <div>
         <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: "Jadwal saya", href: "/guru" }, { label: mapel?.nama ?? "Guru pengganti" }]} judul={mapel?.nama ?? "Guru pengganti"}
-          keterangan={`Kelas ${item.kelas.nama} · Jam ke-${item.jamMulai}${item.jamSelesai > item.jamMulai ? `–${item.jamSelesai}` : ""} · ${item.waktu}`} />
+          keterangan={`Kelas ${item.kelas.nama}, jam ke-${item.jamMulai}${item.jamSelesai > item.jamMulai ? `–${item.jamSelesai}` : ""}, ${item.waktu}`} />
         {pengganti && (
           <p className="mt-2 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">
             Jadwal {item.guru.nama}, {item.mapel.nama}. {bolehPengganti ? "Anda mengisi sebagai guru pengganti." : ""}
@@ -139,7 +139,7 @@ function IsiForm({
             </Tombol>
           )}>
         <p className="text-sm text-slate-600">
-          {belumBuka && !p ? "Belum diabsen" : `Hadir ${rekap.H} · Sakit ${rekap.S} · Izin ${rekap.I} · Alpa ${rekap.A}`}
+          {belumBuka && !p ? "Belum diabsen" : `Hadir ${rekap.H}, Sakit ${rekap.S}, Izin ${rekap.I}, Alpa ${rekap.A}`}
         </p>
         <ol className="divide-y divide-slate-100">
           {item.siswa.map((s, i) => (

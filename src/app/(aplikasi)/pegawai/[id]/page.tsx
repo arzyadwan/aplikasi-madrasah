@@ -147,7 +147,7 @@ export default async function HalamanDetailPegawai({ params, searchParams }: Pag
                   const hariLibur = liburPada(libur, t);
                   const isi = <><b className="block font-semibold text-slate-900">{Number(t.slice(8))}</b><span className="block leading-tight break-words">{a ? (a.status === "HADIR" ? pukul(a.waktuMasuk) : LABEL_STATUS_GURU[a.status]) : hariLibur ? "Libur" : alpa ? "Tidak absen" : t === hariIni ? "Belum absen" : ""}</span>
                     {a?.dalamRadius === false && <span className="block leading-tight text-red-700">Luar area</span>}</>;
-                  const gaya = `block min-h-[58px] min-w-0 rounded-lg border p-1.5 text-[11.5px] tabular-nums sm:px-2.5 sm:py-2 sm:text-[12.5px] ${a ? KOTAK[a.status] : hariLibur ? "border-amber-200 bg-amber-50 text-amber-800" : alpa ? "border-red-200 bg-red-50 text-red-700" : "border-dashed border-slate-200 text-slate-500"}`;
+                  const gaya = `block min-h-[58px] min-w-0 rounded-lg border p-1.5 text-xs tabular-nums sm:px-2.5 sm:py-2 sm:text-[12.5px] ${a ? KOTAK[a.status] : hariLibur ? "border-amber-200 bg-amber-50 text-amber-800" : alpa ? "border-red-200 bg-red-50 text-red-700" : "border-dashed border-slate-200 text-slate-500"}`;
                   return a ? <Link key={t} scroll={false} href={keAbsen(t)} aria-label={`${formatTanggal(t)}, ${LABEL_STATUS_GURU[a.status]}, lihat rincian`} className={`${gaya} hover:border-slate-400`}>{isi}</Link> : <div key={t} className={gaya} title={hariLibur?.nama}>{isi}</div>;
                 })}
               </div>

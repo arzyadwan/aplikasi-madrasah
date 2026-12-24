@@ -17,7 +17,7 @@ export default async function HalamanLogin() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo-madrasah.png" alt="Logo Al-Ikhlas" width={64} height={64} className="mx-auto mb-3 h-16 w-16" />
           <h1 className="font-display text-xl font-bold tracking-tight text-slate-900">{NAMA_APLIKASI}</h1>
-          <p className="mt-1 text-[12.5px] text-slate-500">{NAMA_SEKOLAH} · Kehadiran dan jurnal mengajar</p>
+          <p className="mt-1 text-[12.5px] text-slate-500">{NAMA_SEKOLAH}</p>
         </div>
         <Panel judul="Masuk">
           <FormLogin />

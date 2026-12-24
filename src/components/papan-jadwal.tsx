@@ -27,7 +27,7 @@ function SelJadwal({ sel, jp, kelas, bolehTunjuk, kosong = "–" }: { sel: Sel |
   const isi = (
     <>
       <p className={`flex items-start justify-between gap-1.5 text-[13px] font-semibold ${redup ? "text-slate-500" : "text-slate-900"}`}>
-        <span className="line-clamp-2 leading-snug">{sel.mapel}</span>{jp > 1 && <span className="shrink-0 text-[11px] font-normal text-slate-400 tabular-nums">{jp} jam</span>}
+        <span className="line-clamp-2 leading-snug">{sel.mapel}</span>{jp > 1 && <span className="shrink-0 text-xs font-normal text-slate-400 tabular-nums">{jp} jam</span>}
       </p>
       <p className={`truncate text-xs ${redup ? "text-slate-500" : "text-slate-600"}`}>{sel.guru}</p>
       {sel.status === "pengganti" && sel.tidakHadir > 0 && <p className="text-xs text-slate-600">{sel.tidakHadir} siswa tidak hadir</p>}
@@ -72,7 +72,7 @@ export function PapanJadwal({ blok, papan, pilihan, bolehTunjuk = false }: { blo
             onClick={() => setFilter(option.label)}>
             {option.warna && <span className={`size-1.5 rounded-full ${option.warna}`} />}
             {option.label}
-            <span className="text-slate-400">{seluruhSel.filter(option.cocok).length}</span>
+            <span className="opacity-80">{seluruhSel.filter(option.cocok).length}</span>
           </ChipFilter>
         ))}
       </DeretChip>}>
@@ -87,8 +87,8 @@ export function PapanJadwal({ blok, papan, pilihan, bolehTunjuk = false }: { blo
                 <th scope="col" className="sticky left-0 w-[96px] border-y border-slate-200/80 bg-slate-50 py-2 pr-2.5 pl-4 text-left text-xs font-medium text-slate-600">Kelas</th>
                 {blok.map((k) => (
                   <th key={k.jamMulai} className={`border-y border-l border-slate-200/80 px-2 py-2 text-left text-xs font-medium normal-case! tracking-normal! tabular-nums ${k.kini ? "bg-utama-50 text-utama-700" : "bg-slate-50/70 text-slate-600"}`}>
-                    <span className={`block text-[13px] font-medium ${k.kini ? "text-utama-900" : "text-slate-900"}`}>Jam {k.jamMulai}{k.kini ? " · kini" : ""}</span>
-                    <span className="text-[11.5px] font-normal text-slate-400">{titik(k.mulai)}–{titik(k.selesai)}</span>
+                    <span className={`block text-[13px] font-medium ${k.kini ? "text-utama-900" : "text-slate-900"}`}>Jam {k.jamMulai}{k.kini ? ", sekarang" : ""}</span>
+                    <span className="text-xs font-normal text-slate-400">{titik(k.mulai)}–{titik(k.selesai)}</span>
                   </th>
                 ))}
               </tr>
@@ -120,7 +120,7 @@ export function PapanJadwal({ blok, papan, pilihan, bolehTunjuk = false }: { blo
             {blok.map((k) => (
               <ChipFilter key={k.jamMulai} aktif={jamTerpilih === k.jamMulai} onClick={() => setJamTerpilih(k.jamMulai)}>
                 <span className="whitespace-nowrap">Jam {k.jamMulai}</span>
-                <span className="text-[11px] font-normal text-slate-400">{titik(k.mulai)}</span>
+                <span className="text-xs font-normal text-slate-400">{titik(k.mulai)}</span>
               </ChipFilter>
             ))}
           </DeretChip>

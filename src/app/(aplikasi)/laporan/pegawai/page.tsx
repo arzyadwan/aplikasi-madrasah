@@ -94,10 +94,10 @@ export default async function HalamanRekapPegawai({ searchParams }: PageProps<"/
           <FormAksi aksi={ambilDariAkun} tombol="Masukkan ke rekap" varianTombol="garis" className="grid gap-2" />
         </div>}
         <DeretKartuAngka>
-          <KartuAngka label="Total honor mengajar" ikon="dokumen" nilai={data.total.gaji == null ? "–" : rp(data.total.gaji)} keterangan={data.tarif == null ? "Tarif per jam belum diatur" : `${rp(data.tarif)} per jam pelajaran`} />
-          <KartuAngka label="Jam terlaksana" ikon="jam" nilai={data.total.jplTerlaksana} penyebut={data.total.jplSeharusnya} keterangan="Termasuk jam pengganti" />
-          <KartuAngka label="Jam pengganti" ikon="guru" nilai={data.total.jplPengganti} keterangan="Jam menggantikan guru lain" />
-          <KartuAngka label="Pegawai" ikon="pengguna" nilai={data.total.pegawai} keterangan={tanpaAkun ? `${tanpaAkun} tanpa akun, kehadiran diisi operator` : "Semua terhubung ke akun"} />
+          <KartuAngka label="Total honor mengajar" nilai={data.total.gaji == null ? "–" : rp(data.total.gaji)} keterangan={data.tarif == null ? "Tarif per jam belum diatur" : `${rp(data.tarif)} per jam pelajaran`} />
+          <KartuAngka label="Jam terlaksana" nilai={data.total.jplTerlaksana} penyebut={data.total.jplSeharusnya} keterangan="Termasuk jam pengganti" />
+          <KartuAngka label="Jam pengganti" nilai={data.total.jplPengganti} keterangan="Jam menggantikan guru lain" />
+          <KartuAngka label="Pegawai" nilai={data.total.pegawai} keterangan={tanpaAkun ? `${tanpaAkun} tanpa akun, kehadiran diisi operator` : "Semua terhubung ke akun"} />
         </DeretKartuAngka>
 
         <PanelDaftar
@@ -105,14 +105,14 @@ export default async function HalamanRekapPegawai({ searchParams }: PageProps<"/
             <div className="inline-flex items-center self-start rounded-lg border border-slate-200 bg-white p-0.5">
               <Link href={alamat(sebelum)} aria-label={`Bulan ${bulanPanjang(sebelum)}`} className={panah}>‹</Link>
               <strong className="min-w-36 text-center text-[13px] font-semibold text-slate-900">{bulanPanjang(bulan)}</strong>
-              {sesudah <= kini ? <Link href={alamat(sesudah)} aria-label={`Bulan ${bulanPanjang(sesudah)}`} className={panah}>›</Link> : <span aria-hidden="true" className="grid size-9 place-items-center text-lg text-slate-300">›</span>}
+              {sesudah <= kini ? <Link href={alamat(sesudah)} aria-label={`Bulan ${bulanPanjang(sesudah)}`} className={panah}>›</Link> : <span aria-hidden="true" className="size-9" />}
             </div>
             <span className="text-[12.5px] text-slate-500">{data.hariKerja} hari kerja, Sabtu sampai Kamis{data.hariLibur > 0 && `, tanpa ${data.hariLibur} hari libur`}{data.berjalan && `. Dihitung sampai ${formatTanggal(data.sampai, false)}`}</span>
           </>}
           kaki={<span>Terlaksana sudah termasuk jam pengganti.{data.tarif != null && ` Honor = jam terlaksana × ${rp(data.tarif)}.`} {ganda.length > 0 && `Jam yang tercatat di dua kelas sekaligus dihitung sekali: ${ganda.map((p) => `${p.nama} (${p.jplGanda} jam)`).join(", ")}. `}Persentase kehadiran dibagi {data.hariKerja} hari kerja. Guru dihitung alpa hanya pada hari mengajarnya.</span>}>
           <div className="hidden overflow-x-auto lg:block">
             <table className="w-full border-collapse text-[12.5px] tabular-nums">
-              <thead className="border-b border-slate-200 text-right text-[11.5px] font-semibold text-slate-500 [&_th]:px-2 [&_th]:font-semibold">
+              <thead className="border-b border-slate-200 text-right text-xs font-semibold text-slate-500 [&_th]:px-2 [&_th]:font-semibold">
                 <tr className="[&_th]:pt-3 [&_th]:pb-1">
                   <th rowSpan={2} className="w-9 align-bottom">No</th><th rowSpan={2} className="text-left align-bottom">Nama</th>
                   <th colSpan={4} className="text-center text-slate-700">Jam pelajaran</th><th rowSpan={2} className="align-bottom">Honor mengajar</th>
@@ -133,14 +133,14 @@ export default async function HalamanRekapPegawai({ searchParams }: PageProps<"/
                     {g.baris.map((p) => (
                       <tr key={p.id} className="border-t border-slate-100 text-slate-700 hover:bg-slate-50/60">
                         <td className="px-2 py-2 text-right text-slate-400">{p.no}</td>
-                        <td className="min-w-44 px-2 py-2"><span className="font-semibold text-slate-900">{p.nama}</span>{(p.jabatan || p.tugasTambahan) && <span className="block text-[11.5px] text-slate-500">{[p.jabatan, p.tugasTambahan].filter(Boolean).join(", ")}</span>}</td>
+                        <td className="min-w-44 px-2 py-2"><span className="font-semibold text-slate-900">{p.nama}</span>{(p.jabatan || p.tugasTambahan) && <span className="block text-xs text-slate-500">{[p.jabatan, p.tugasTambahan].filter(Boolean).join(", ")}</span>}</td>
                         {sel(p.jplPekan)}{sel(p.jplSeharusnya)}
                         {sel(p.jplTerlaksana, p.jplTerlaksana != null && p.jplTerlaksana < (p.jplSeharusnya ?? 0) ? "font-semibold text-amber-700" : "font-semibold text-slate-900")}
                         {sel(p.jplPengganti || null)}{sel(p.gaji == null ? null : p.gaji.toLocaleString("id-ID"), "font-semibold text-slate-900")}
                         {sel(p.kehadiran)}{sel(persen(p.persen))}
                         {ABSENSI.map(([n]) => <Fragment key={n}>{sel(p[n] || null, n === "alpa" ? "font-semibold text-red-700" : "")}</Fragment>)}
                         {kolomIsian.map(([n]) => <Fragment key={n}>{sel(p[n]?.toLocaleString("id-ID"))}</Fragment>)}
-                        {adaKet && <td className="max-w-40 px-2 py-2 text-[11.5px] break-words text-slate-500">{p.ket}</td>}
+                        {adaKet && <td className="max-w-40 px-2 py-2 text-xs break-words text-slate-500">{p.ket}</td>}
                         {admin && <td className="px-2 py-1.5 text-right"><TautanTombol kecil varian="garis" scroll={false} href={alamat(bulan, p.id)} aria-label={`Isi tambahan ${p.nama}`}>Isi tambahan</TautanTombol></td>}
                       </tr>
                     ))}

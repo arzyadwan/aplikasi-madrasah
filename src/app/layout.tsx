@@ -8,7 +8,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-jakarta", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: `${NAMA_APLIKASI} · ${NAMA_SEKOLAH}`, template: `%s · ${NAMA_APLIKASI}` },
+  title: { default: `${NAMA_APLIKASI}, ${NAMA_SEKOLAH}`, template: `%s - ${NAMA_APLIKASI}` },
   description: "Portal Tenaga Pengajar Pondok Pesantren Al-Ikhlas Lambuya",
   applicationName: NAMA_APLIKASI,
   appleWebApp: { capable: true, title: "Al-Ikhlas", statusBarStyle: "default" },

@@ -27,7 +27,7 @@ function Bagian({ judul, samping, children }: { judul: string; samping?: React.R
   );
 }
 
-const WARNA_KODE: Record<string, string> = { H: "text-emerald-700", S: "text-sky-700", I: "text-violet-700", A: "text-red-700 font-semibold", D: "text-amber-700", "-": "text-red-700 font-semibold" };
+const WARNA_KODE: Record<string, string> = { H: "text-emerald-700", S: "text-sky-700", I: "text-amber-700", A: "text-red-700 font-semibold", D: "text-slate-700", "-": "text-red-700 font-semibold" };
 type Hasil = { alamat: string; lembar?: LembarPratinjau[]; galat?: string };
 
 /** Baris pertama dari berkas yang akan diunduh, dibuat server dengan kode yang sama dengan unduhannya. */
@@ -115,7 +115,7 @@ export function FormLaporan({ kelas, preset, jumlahPegawai, ringkasan }: {
                   className={`flex gap-3 rounded-xl border p-3.5 text-left transition-colors ${aktif ? "border-utama-700 bg-utama-50/60 ring-1 ring-utama-700" : "border-slate-200 hover:border-slate-300"}`}>
                   <span className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border ${aktif ? "border-utama-700" : "border-slate-300"}`}>{aktif && <span className="size-2 rounded-full bg-utama-700" />}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-baseline justify-between gap-x-2"><span className="text-[13px] font-semibold text-slate-900">{j.label}</span><span className="text-[11.5px] text-slate-500">{keterangan[j.nilai]}</span></span>
+                    <span className="flex flex-wrap items-baseline justify-between gap-x-2"><span className="text-[13px] font-semibold text-slate-900">{j.label}</span><span className="text-xs text-slate-500">{keterangan[j.nilai]}</span></span>
                     <span className="mt-0.5 block text-xs text-slate-500">{j.ket}</span>
                   </span>
                 </button>
@@ -124,7 +124,7 @@ export function FormLaporan({ kelas, preset, jumlahPegawai, ringkasan }: {
           </div>
         </Bagian>
 
-        <Bagian judul="2. Periode waktu" samping={!presetAktif && <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">Kustom</span>}>
+        <Bagian judul="2. Periode waktu" samping={!presetAktif && <span className="rounded-md bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">Kustom</span>}>
           <div className="flex flex-wrap gap-1.5">
             {preset.map((p) => {
               const aktif = presetAktif === p;

@@ -3,7 +3,7 @@ import { NAMA_APLIKASI, NAMA_SEKOLAH } from "@/lib/merek";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `${NAMA_APLIKASI} · ${NAMA_SEKOLAH}`,
+    name: `${NAMA_APLIKASI}, ${NAMA_SEKOLAH}`,
     short_name: "Al-Ikhlas",
     description: "Kehadiran dan jurnal mengajar MTs Al-Ikhlas Lambuya",
     start_url: "/",

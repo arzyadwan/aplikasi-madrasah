@@ -37,8 +37,8 @@ export default async function HalamanAbsenSaya() {
 
   return (
     <div className="min-w-0 space-y-5">
-      <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: "Absen saya" }]} judul="Absen saya" keterangan={`${formatTanggal(tanggal)} · Status kehadiran hari ini`}
-        samping={absen ? <Lencana nada={NADA[absen.status]}>● {LABEL_STATUS_GURU[absen.status]} · {jam(absen.waktuMasuk)} WITA</Lencana> : <Lencana nada="kuning">● {libur ? `Libur: ${libur.nama}, tidak wajib absen` : "Belum absen hari ini"}</Lencana>} />
+      <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: "Absen saya" }]} judul="Absen saya" keterangan={`${formatTanggal(tanggal)}`}
+        samping={absen ? <Lencana nada={NADA[absen.status]}>{LABEL_STATUS_GURU[absen.status]}, {jam(absen.waktuMasuk)} WITA</Lencana> : <Lencana nada="kuning">{libur ? `Libur: ${libur.nama}, tidak wajib absen` : "Belum absen hari ini"}</Lencana>} />
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <div className="min-w-0">
           {absen ? (
@@ -76,13 +76,13 @@ export default async function HalamanAbsenSaya() {
               <dl className="grid grid-cols-4 gap-2 text-center">
                 {(Object.keys(LABEL_STATUS_GURU) as StatusGuru[]).map((s) => (
                   <div key={s} className={`rounded-lg border px-1 py-2.5 ${warna[NADA[s]].latar}`}>
-                    <dt className={`text-[11.5px] ${warna[NADA[s]].teks}`}>{s === "DINAS" ? "Dinas" : LABEL_STATUS_GURU[s]}</dt>
+                    <dt className={`text-xs ${warna[NADA[s]].teks}`}>{s === "DINAS" ? "Dinas" : LABEL_STATUS_GURU[s]}</dt>
                     <dd className={`mt-1 font-display text-xl font-bold tabular-nums ${warna[NADA[s]].teks}`}>{jumlah(s)}</dd>
                   </div>
                 ))}
               </dl>
               <div>
-                <p className="mb-1.5 flex justify-between text-xs text-slate-600">Hari tercatat<b className="text-utama-700">{tercatat} hari · {jumlah("HADIR")} hadir</b></p>
+                <p className="mb-1.5 flex justify-between text-xs text-slate-600">Hari tercatat<b className="text-utama-700">{tercatat} hari, {jumlah("HADIR")} hadir</b></p>
                 <BarProgres segmen={[{ nilai: tercatat ? (jumlah("HADIR") / tercatat) * 100 : 0, nada: "hijau" }]} />
               </div>
             </div>
@@ -110,8 +110,8 @@ export default async function HalamanAbsenSaya() {
                   <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-slate-900">{tgl(r.tanggal)}<Lencana kecil nada={NADA[r.status]}>{LABEL_STATUS_GURU[r.status]}</Lencana></p>
                   <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                     <span className="font-mono">{jam(r.waktuMasuk)} WITA</span>
-                    {r.status === "HADIR" && r.jarakMeter != null && <>· {r.dalamRadius === false ? <Lencana kecil nada="kuning">Di luar area ({r.jarakMeter} m)</Lencana> : <span>Dalam area ({r.jarakMeter} m)</span>}</>}
-                    {r.status !== "HADIR" && r.keterangan && <span className="truncate">· {r.keterangan}</span>}
+                    {r.status === "HADIR" && r.jarakMeter != null && <> {r.dalamRadius === false ? <Lencana kecil nada="kuning">Di luar area ({r.jarakMeter} m)</Lencana> : <span>Dalam area ({r.jarakMeter} m)</span>}</>}
+                    {r.status !== "HADIR" && r.keterangan && <span className="truncate"> {r.keterangan}</span>}
                   </p>
                 </li>
               ))}

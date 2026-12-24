@@ -13,6 +13,8 @@ export const metadata: Metadata = { title: "Kelas Saya" };
 
 const NADA = { H: "hijau", S: "biru", I: "kuning", A: "merah" } as const;
 
+const jamPel = (x: { jamMulai: number; jamSelesai: number }) => x.jamMulai === x.jamSelesai ? `${x.jamMulai}` : `${x.jamMulai}–${x.jamSelesai}`;
+
 export default async function HalamanWali({ searchParams }: PageProps<"/wali">) {
   const u = await wajibLogin();
   const sp = await searchParams;
@@ -36,7 +38,7 @@ export default async function HalamanWali({ searchParams }: PageProps<"/wali">) 
 
   return (
     <div className="space-y-4">
-      <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: `Kelas ${kelas.nama}` }]} judul={`Kelas ${kelas.nama}`} samping={<TandaLibur tanggal={tanggal} />} keterangan={`${formatTanggal(tanggal)} · ${siswa.length} siswa`} aksi={
+      <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: `Kelas ${kelas.nama}` }]} judul={`Kelas ${kelas.nama}`} samping={<TandaLibur tanggal={tanggal} />} keterangan={`${formatTanggal(tanggal)}, ${siswa.length} siswa`} aksi={
         <div className="flex flex-wrap items-center gap-2">
           {u.kelasWali.length > 1 && (
             <DeretChip>
@@ -56,7 +58,7 @@ export default async function HalamanWali({ searchParams }: PageProps<"/wali">) 
               <div className="flex min-w-0 items-start justify-between gap-3">
                 <div className="min-w-0">
                   <strong className="block break-words text-sm text-slate-900">{(j.pertemuan?.mapel ?? j.mapel).nama}</strong>
-                  <span className="text-xs text-slate-500">{j.jamMulai}–{j.jamSelesai} · {j.waktu}</span>
+                  <span className="text-xs text-slate-500">{j.jamMulai}–{j.jamSelesai}, {j.waktu}</span>
                 </div>
                 {j.pertemuan ? <Lencana nada="hijau">Diisi</Lencana> : tanggal === hariIni ? <Lencana>Belum diisi</Lencana> : <Lencana nada="merah">Tidak diisi</Lencana>}
               </div>
@@ -66,11 +68,11 @@ export default async function HalamanWali({ searchParams }: PageProps<"/wali">) 
               <div className="text-sm">
                 {j.pertemuan ? (
                   <span className="text-xs">
-                    Diisi {j.pertemuan.namaGuru}{j.pertemuan.pengganti ? ` (pengganti${j.pertemuan.mapel.id === j.mapel.id ? "" : ` ${singkatMapel(j.mapel.nama)}`})` : ""} · H {j.pertemuan.rekap.H} · S {j.pertemuan.rekap.S} · I {j.pertemuan.rekap.I} · A {j.pertemuan.rekap.A}{" "}
+                    Diisi {j.pertemuan.namaGuru}{j.pertemuan.pengganti ? ` (pengganti${j.pertemuan.mapel.id === j.mapel.id ? "" : ` ${singkatMapel(j.mapel.nama)}`})` : ""}, H {j.pertemuan.rekap.H}, S {j.pertemuan.rekap.S}, I {j.pertemuan.rekap.I}, A {j.pertemuan.rekap.A}{" "}
                     <Link href={`/jurnal/${j.pertemuan.id}`} className="font-semibold text-utama-700 hover:underline">Lihat jurnal</Link>
                   </span>
                 ) : tanggal === hariIni ? (
-                  <TautanTombol href={`/guru/isi?jadwal=${j.id}`} varian="teks">Belum diisi · isi sebagai wali kelas</TautanTombol>
+                  <TautanTombol href={`/guru/isi?jadwal=${j.id}`} varian="teks">Belum diisi, isi sebagai wali kelas</TautanTombol>
                 ) : <Lencana nada="merah">Tidak diisi</Lencana>}
               </div>
             </article>
@@ -90,11 +92,11 @@ export default async function HalamanWali({ searchParams }: PageProps<"/wali">) 
                   {j.pertemuan ? (
                     <span className="text-xs">
                       Diisi {j.pertemuan.namaGuru}{j.pertemuan.pengganti ? ` (pengganti${j.pertemuan.mapel.id === j.mapel.id ? "" : ` ${singkatMapel(j.mapel.nama)}`})` : ""}<br />
-                      H {j.pertemuan.rekap.H} · S {j.pertemuan.rekap.S} · I {j.pertemuan.rekap.I} · A {j.pertemuan.rekap.A}{" "}
+                      H {j.pertemuan.rekap.H}, S {j.pertemuan.rekap.S}, I {j.pertemuan.rekap.I}, A {j.pertemuan.rekap.A}{" "}
                     <Link href={`/jurnal/${j.pertemuan.id}`} className="font-semibold text-utama-700 hover:underline">Lihat jurnal</Link>
                     </span>
                   ) : tanggal === hariIni ? (
-                    <TautanTombol href={`/guru/isi?jadwal=${j.id}`} varian="teks">Belum diisi · isi sebagai wali kelas</TautanTombol>
+                    <TautanTombol href={`/guru/isi?jadwal=${j.id}`} varian="teks">Belum diisi, isi sebagai wali kelas</TautanTombol>
                   ) : <Lencana nada="merah">Tidak diisi</Lencana>}
                 </td>
               </tr>
@@ -117,8 +119,8 @@ export default async function HalamanWali({ searchParams }: PageProps<"/wali">) 
                     const st = peta.get(`${s.id}|${j.id}`);
                     return (
                       <span key={j.id} className="inline-flex min-w-0 items-center gap-1 text-xs text-slate-500">
-                        <span className="truncate">Jam {j.jamMulai}</span>
-                        {st ? <TeksNada nada={NADA[st]}>{st}</TeksNada> : "—"}
+                        <span className="truncate">Jam {jamPel(j)}</span>
+                        {st ? <TeksNada nada={NADA[st]}>{st}</TeksNada> : "–"}
                       </span>
                     );
                   })}
@@ -131,7 +133,7 @@ export default async function HalamanWali({ searchParams }: PageProps<"/wali">) 
             <thead>
               <tr>
                 <th>Siswa</th>
-                {jadwal.map((j) => <th key={j.id} className="text-center" title={j.mapel.nama}>Jam {j.jamMulai}</th>)}
+                {jadwal.map((j) => <th key={j.id} className="text-center" title={j.mapel.nama}>Jam {jamPel(j)}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -141,7 +143,7 @@ export default async function HalamanWali({ searchParams }: PageProps<"/wali">) 
                   <td><NamaAvatar nama={s.nama} href={`/siswa/${s.id}`} /></td>
                   {jadwal.map((j) => {
                     const st = peta.get(`${s.id}|${j.id}`);
-                    return <td key={j.id} className="text-center">{st ? <TeksNada nada={NADA[st]}>{st}</TeksNada> : "·"}</td>;
+                    return <td key={j.id} className="text-center">{st ? <TeksNada nada={NADA[st]}>{st}</TeksNada> : "–"}</td>;
                   })}
                 </tr>
               ))}

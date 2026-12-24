@@ -111,28 +111,28 @@ export default async function HalamanKehadiranGuru({ searchParams }: PageProps<"
                 <div className="min-w-0 space-y-1 text-xs text-slate-500">
                   {a?.keterangan && <p className="break-words">{a.keterangan}</p>}
                   <p>
-                    {a && dicatatOperator(a.idKlien) ? "Dicatat operator" : "Jam absen"}: {a ? jam(a.waktuMasuk) : "—"}
-                    {a?.diisiDiPerangkat && a.dibuatPada.getTime() - a.diisiDiPerangkat.getTime() > 10 * 60000 ? ` · dikirim ${jam(a.dibuatPada)} (offline)` : ""}
+                    {a && dicatatOperator(a.idKlien) ? "Dicatat operator" : "Jam absen"}: {a ? jam(a.waktuMasuk) : "–"}
+                    {a?.diisiDiPerangkat && a.dibuatPada.getTime() - a.diisiDiPerangkat.getTime() > 10 * 60000 ? `, dikirim ${jam(a.dibuatPada)} (tanpa sinyal)` : ""}
                   </p>
                   <p>
                     Lokasi: {a?.jarakMeter != null ? (
                       <span className={a.dalamRadius === false ? "font-semibold text-red-700" : ""}>
-                        ±{a.jarakMeter} m{a.dalamRadius === false ? " (luar area)" : ""}
+                        {a.jarakMeter.toLocaleString("id-ID")} m{a.dalamRadius === false ? ", di luar area" : ""}
                       </span>
-                    ) : a?.lat != null ? "tercatat" : "—"}
+                    ) : a?.lat != null ? "tercatat" : "–"}
                     {a?.lat != null && (
                       <>
-                        {" · "}
+                        {", "}
                         <a className="text-utama-700 underline" target="_blank" rel="noreferrer"
                           href={`https://www.google.com/maps?q=${a.lat},${a.lng}`}>peta</a>
                       </>
                     )}
                   </p>
-                  <p>Jurnal: {j ? `${petaJurnal.get(g.id) ?? 0}/${j}` : "—"}</p>
+                  <p>Jurnal: {j ? `${petaJurnal.get(g.id) ?? 0}/${j}` : "–"}</p>
                   <p>
                     Foto: {a?.fotoPath ? (
                       <a className="text-utama-700 underline" href={`/api/foto/${a.id}`} target="_blank" rel="noreferrer">Lihat foto</a>
-                    ) : "—"}
+                    ) : "–"}
                   </p>
                 </div>
                 {tombolCatat(g.id)}
@@ -143,7 +143,7 @@ export default async function HalamanKehadiranGuru({ searchParams }: PageProps<"
         <div className="hidden md:block">
           <Tabel lengket className="min-w-[680px]">
           <thead>
-            <tr><th>Nama</th><th>Status</th><th>Jam absen</th><th>Lokasi</th><th title="Jurnal yang diisi dibanding jadwal mengajar">Jurnal diisi</th><th>Foto</th>{operator && <th><span className="sr-only">Tindakan</span></th>}</tr>
+            <tr><th>Nama</th><th>Status</th><th>Jam absen</th><th>Lokasi</th><th>Jurnal diisi</th><th>Foto</th>{operator && <th><span className="sr-only">Tindakan</span></th>}</tr>
           </thead>
           <tbody>
             {pengguna.map((g) => {
@@ -160,19 +160,19 @@ export default async function HalamanKehadiranGuru({ searchParams }: PageProps<"
                     ) : <Lencana nada={libur ? "netral" : "merah"}>{belumAbsen}</Lencana>}
                     {a?.keterangan && <span className="block text-xs text-slate-500">{a.keterangan}</span>}
                   </td>
-                  <td className="whitespace-nowrap">{a ? jam(a.waktuMasuk) : "–"}{a && dicatatOperator(a.idKlien) && <span className="block text-xs text-slate-500">dicatat operator</span>}{a?.diisiDiPerangkat && a.dibuatPada.getTime() - a.diisiDiPerangkat.getTime() > 10 * 60000 ? <span className="block text-xs text-slate-500">dikirim {jam(a.dibuatPada)} (offline)</span> : null}</td>
+                  <td className="whitespace-nowrap">{a ? jam(a.waktuMasuk) : "–"}{a && dicatatOperator(a.idKlien) && <span className="block text-xs text-slate-500">dicatat operator</span>}{a?.diisiDiPerangkat && a.dibuatPada.getTime() - a.diisiDiPerangkat.getTime() > 10 * 60000 ? <span className="block text-xs text-slate-500">dikirim {jam(a.dibuatPada)} (tanpa sinyal)</span> : null}</td>
                   <td className="whitespace-nowrap text-xs">
                     {a?.jarakMeter != null ? (
                       <span className={a.dalamRadius === false ? "font-semibold text-red-700" : ""}>
-                        ±{a.jarakMeter} m{a.dalamRadius === false ? " (luar area)" : ""}
+                        {a.jarakMeter.toLocaleString("id-ID")} m{a.dalamRadius === false ? ", di luar area" : ""}
                       </span>
                     ) : a?.lat != null ? "tercatat" : "–"}
                     {a?.lat != null && (
-                      <a className="block text-utama-700 underline" target="_blank" rel="noreferrer"
+                      <a className="ml-2 text-utama-700 underline" target="_blank" rel="noreferrer"
                         href={`https://www.google.com/maps?q=${a.lat},${a.lng}`}>peta</a>
                     )}
                   </td>
-                  <td>{j ? `${petaJurnal.get(g.id) ?? 0}/${j}` : "–"}</td>
+                  <td>{j ? `${petaJurnal.get(g.id) ?? 0} dari ${j}` : "–"}</td>
                   <td>
                     {a?.fotoPath ? (
                       <a href={`/api/foto/${a.id}`} target="_blank" rel="noreferrer">

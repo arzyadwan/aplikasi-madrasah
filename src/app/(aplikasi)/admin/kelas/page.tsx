@@ -40,7 +40,7 @@ export default async function HalamanKelas({ searchParams }: PageProps<"/admin/k
       <label>Tingkat *<input name="tingkat" type="number" min={1} max={12} className="masukan" defaultValue={k?.tingkat ?? 7} required /></label>
       <label className="sm:col-span-2">Wali kelas
         <select name="waliKelasId" className="masukan" defaultValue={k?.waliKelasId ?? ""}>
-          <option value="">— belum ada —</option>
+          <option value="">Belum ada</option>
           {guru.map((g) => <option key={g.id} value={g.id}>{g.nama}</option>)}
         </select>
       </label>
@@ -78,7 +78,7 @@ export default async function HalamanKelas({ searchParams }: PageProps<"/admin/k
               <div className="mt-3 flex items-center gap-3 border-t border-slate-100 pt-3">
                 {k.waliKelas ? <Avatar nama={k.waliKelas.nama} /> : <span className="grid size-8 place-items-center rounded-full border border-dashed border-slate-300 text-xs text-slate-400">?</span>}
                 <div className="min-w-0">
-                  <p className="text-[11.5px] text-slate-400">Wali kelas</p>
+                  <p className="text-xs text-slate-400">Wali kelas</p>
                   <p className="truncate text-[13px] font-medium text-slate-900">{k.waliKelas?.nama ?? "Belum ditetapkan"}</p>
                 </div>
               </div>
@@ -86,11 +86,11 @@ export default async function HalamanKelas({ searchParams }: PageProps<"/admin/k
                 <Link href={`/admin/siswa?kelas=${k.id}`} className="rounded-lg border border-slate-100 bg-slate-50/70 p-3 transition-colors hover:border-slate-200">
                   <p className="text-[13px] text-slate-500"><b className="font-display text-lg text-slate-900 tabular-nums">{k._count.siswa}</b> siswa</p>
                   <p className="mt-1 text-[12.5px] text-slate-600 tabular-nums">{l} laki-laki, {k._count.siswa - l} perempuan</p>
-                  <p className="mt-0.5 text-[11.5px] font-medium text-utama-700">Lihat siswa</p>
+                  <p className="mt-0.5 text-xs font-medium text-utama-700">Lihat siswa</p>
                 </Link>
                 <Link href={`/admin/jadwal?kelas=${k.id}`} className="rounded-lg border border-slate-100 bg-slate-50/70 p-3 transition-colors hover:border-slate-200">
                   <p className="text-[13px] text-slate-500"><b className="font-display text-lg text-slate-900 tabular-nums">{k.jadwal.reduce((n, j) => n + jpPertemuan(j.jamMulai, j.jamSelesai), 0)}</b> jam per pekan</p>
-                  <p className="text-[11.5px] font-medium text-utama-700">Lihat jadwal</p>
+                  <p className="text-xs font-medium text-utama-700">Lihat jadwal</p>
                 </Link>
               </div>
             </article>

@@ -28,17 +28,8 @@ export function FormSandi() {
   const [baru, setBaru] = useState("");
   const [ulang, setUlang] = useState("");
 
-  const syarat = [
-    ["Minimal 8 karakter", baru.length >= 8],
-    ["Huruf besar & kecil", /[a-z]/.test(baru) && /[A-Z]/.test(baru)],
-    ["Mengandung angka", /\d/.test(baru)],
-    ["Berbeda dari sandi lama", !!baru && baru !== lama],
-  ] as const;
-  const skor = baru ? syarat.filter(([, ok]) => ok).length : 0;
-  const labelSkor = ["Belum diisi", "Lemah", "Cukup", "Baik", "Kuat"][skor];
-  const warnaSkor = ["bg-slate-200", "bg-red-500", "bg-amber-500", "bg-emerald-500", "bg-utama-700"][skor];
   const cocok = !!ulang && ulang === baru;
-  const bisa = !!lama && baru.length >= 8 && cocok;
+  const bisa = !!lama && baru.length >= 8 && baru !== lama && cocok;
 
   function reset() { setLama(""); setBaru(""); setUlang(""); form.current?.reset(); }
 
@@ -46,24 +37,14 @@ export function FormSandi() {
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="border-b border-slate-100 px-5 py-4">
         <h2 className="text-sm font-semibold text-slate-900">Ganti kata sandi</h2>
-        <p className="mt-0.5 text-[13px] text-slate-500">Gunakan kata sandi yang kuat dan berbeda dari akun lain untuk menjaga keamanan data madrasah.</p>
+        <p className="mt-0.5 text-[13px] text-slate-500">Setelah diganti, akun ini otomatis keluar dari HP dan komputer lain.</p>
       </div>
       <form ref={form} action={aksi}>
         <div className="space-y-5 p-5">
           <MasukanSandi id="lama" label="Kata sandi lama" nilai={lama} ubah={setLama} placeholder="Masukkan kata sandi saat ini" auto="current-password" />
-          <div className="space-y-3">
+          <div>
             <MasukanSandi id="baru" label="Kata sandi baru" nilai={baru} ubah={setBaru} placeholder="Minimal 8 karakter" auto="new-password" />
-            <div>
-              <p className="mb-1.5 flex justify-between text-xs text-slate-500">Kekuatan kata sandi<span className="font-semibold text-slate-700">{labelSkor}</span></p>
-              <div className="grid grid-cols-4 gap-1.5">{[1, 2, 3, 4].map((i) => <span key={i} className={`h-1.5 rounded-full ${i <= skor ? warnaSkor : "bg-slate-200"}`} />)}</div>
-            </div>
-            <ul className="grid gap-x-5 gap-y-1.5 text-xs sm:grid-cols-2">
-              {syarat.map(([label, ok]) => (
-                <li key={label} className={`flex items-center gap-2 ${ok ? "text-emerald-700" : "text-slate-500"}`}>
-                  <span className={`size-1.5 rounded-full ${ok ? "bg-emerald-600" : "bg-slate-300"}`} />{label}
-                </li>
-              ))}
-            </ul>
+            {baru && (baru.length < 8 || baru === lama) && <p className="mt-1.5 text-xs text-red-700">{baru.length < 8 ? `Kurang ${8 - baru.length} karakter lagi.` : "Harus berbeda dari kata sandi lama."}</p>}
           </div>
           <div>
             <MasukanSandi id="ulang" label="Ulangi kata sandi baru" nilai={ulang} ubah={setUlang} placeholder="Ketik ulang kata sandi baru" auto="new-password" />
@@ -74,7 +55,7 @@ export function FormSandi() {
           )}
         </div>
         <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3.5">
-          <Tombol type="button" varian="garis" onClick={reset}>Reset</Tombol>
+          <Tombol type="button" varian="garis" onClick={reset}>Kosongkan</Tombol>
           <Tombol type="submit" disabled={menunggu || !bisa}>{menunggu ? "Menyimpan…" : "Simpan kata sandi"}</Tombol>
         </div>
       </form>
