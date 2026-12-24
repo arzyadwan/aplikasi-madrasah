@@ -1,6 +1,7 @@
 import "server-only";
 import { keadaanJadwal } from "./buku";
 import { db } from "./db";
+import { liburTanggal } from "./data-libur";
 import { semuaJadwalTanggal } from "./data-guru";
 import { jamAcuan, keDbDate } from "./waktu";
 
@@ -48,7 +49,7 @@ export function rekapPerKelas(
 
 /** Ringkasan satu hari untuk kepala madrasah (kuesioner 7.2 dan 7.3) */
 export async function pantauanHarian(tanggal: string) {
-  const [guru, absenGuru, jadwal, jam, absensiSiswa, kelas] = await Promise.all([
+  const [guru, absenGuru, jadwal, jam, absensiSiswa, kelas, libur] = await Promise.all([
     db.pengguna.findMany({
       where: { aktif: true, peran: { in: ["GURU", "KEPALA"] } },
       select: { id: true, nama: true, peran: true },
@@ -59,13 +60,15 @@ export async function pantauanHarian(tanggal: string) {
     db.jamPelajaran.findMany(),
     absensiSiswaTanggal(tanggal),
     db.kelas.findMany({ select: { id: true, nama: true, _count: { select: { siswa: { where: { aktif: true } } } } }, orderBy: [{ tingkat: "asc" }, { nama: "asc" }] }),
+    liburTanggal(tanggal),
   ]);
 
   const sekarang = jamAcuan(tanggal);
   const petaAbsen = new Map(absenGuru.map((a) => [a.penggunaId, a]));
   const mulaiJam = new Map(jam.map((j) => [j.jamKe, j.mulai]));
   const guruBerjadwal = new Set(jadwal.map((j) => j.guru.id));
-  const belumAbsen = guru
+  // Saat libur absen tidak wajib
+  const belumAbsen = (libur ? [] : guru)
     .filter((g) => !petaAbsen.has(g.id))
     .map((g) => {
       const jadwalGuru = jadwal.filter((j) => j.guru.id === g.id);
@@ -106,6 +109,7 @@ export async function pantauanHarian(tanggal: string) {
   }
 
   return {
+    libur: libur?.nama ?? null,
     statusGuruAktif,
     guru: { total: guru.length, sudahAbsen: absenGuru.filter((a) => guru.some((g) => g.id === a.penggunaId)).length,
       hadir: absenGuru.filter((a) => a.status === "HADIR").length, luarRadius: absenGuru.filter((a) => a.dalamRadius === false).length },

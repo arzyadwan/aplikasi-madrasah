@@ -53,5 +53,7 @@ export type DataHariIni = {
   tanggal: string;
   tanggalTeks: string;
   penggunaId: string;
+  /** Nama libur bila hari ini libur */
+  libur?: string | null;
   jadwal: ItemJadwal[];
 };

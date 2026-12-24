@@ -49,7 +49,7 @@ export function LayarPapan({ beranda = true }: { beranda?: boolean }) {
   const terlambat = p?.belumAbsen.filter(g => g.berjadwal && g.sudahMulai).length ?? 0;
   const sekarang = tanggal === hariIni;
   const absenAnda = pengguna.peran === "KEPALA" && sekarang;
-  const judul = !p ? "Pantauan" : !p.jadwal.total ? "Tidak ada jadwal" : lewat ? `${lewat} pelajaran lewat belum diisi absennya`
+  const judul = !p ? "Pantauan" : p.libur ? `Hari libur: ${p.libur}` : !p.jadwal.total ? "Tidak ada jadwal" : lewat ? `${lewat} pelajaran lewat belum diisi absennya`
     : p.jadwal.terisi === p.jadwal.total ? "Semua pelajaran sudah diisi" : p.jadwal.terisi ? "Semua yang lewat sudah diisi" : "Pelajaran belum dimulai";
 
   return <Layar segarkan={muat} memuat={memuat}>
@@ -206,9 +206,11 @@ function KehadiranAnda() {
   const bukti = useBuktiAbsen();
   const antre = useAntrean().find(x => x.path === "/api/absen-guru" && x.body.tanggal === hariIni);
   const absen = data?.data.tanggal === hariIni ? data.absenSaya : null;
+  const libur = data?.data.tanggal === hariIni ? data.data.libur : null;
   const [judul, sub, ket] = absen ? [`Kehadiran Anda: ${LABEL_STATUS_GURU[absen.status].toLowerCase()}, ${jamTitik(jamDiZona(zona, absen.waktuMasuk))}`, absen.jarakMeter != null ? `${absen.jarakMeter} meter dari titik absen` : absen.keterangan ?? "", <Ket key="k" jenis="ok" teks="Tercatat" />] as const
     : antre ? ["Kehadiran Anda", antre.galat ? "Absen ditolak, ketuk untuk memperbaiki" : "Dikirim otomatis saat ada internet", <Ket key="k" jenis={antre.galat ? "merah" : "emas"} teks={antre.galat ? "Perbaiki" : "Di HP"} />] as const
     : bukti === hariIni ? ["Kehadiran Anda", "Absen pagi terkirim", <Ket key="k" jenis="ok" teks="Terkirim" />] as const
+    : libur ? ["Hari ini libur", "Ketuk untuk absen jika Anda datang", <Ket key="k" jenis="abu" teks="Tidak wajib" />] as const
     : ["Anda belum absen pagi", "Ketuk untuk absen", <Ket key="k" jenis="emas" teks="Belum" />] as const;
   return <BarisDaftar akhir judul={judul} sub={sub} kanan={ket} onPress={() => router.push("/absen")} />;
 }

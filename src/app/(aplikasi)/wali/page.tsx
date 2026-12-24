@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { wajibLogin } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { TandaLibur } from "@/components/tanda-libur";
 import { semuaJadwalTanggal } from "@/lib/data-guru";
 import { akhirBulan, awalBulan, formatTanggal, keDbDate, tanggalLokal, validTanggal } from "@/lib/waktu";
 import { singkatMapel } from "@/lib/mapel-pengganti";
@@ -35,7 +36,7 @@ export default async function HalamanWali({ searchParams }: PageProps<"/wali">) 
 
   return (
     <div className="space-y-4">
-      <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: `Kelas ${kelas.nama}` }]} judul={`Kelas ${kelas.nama}`} keterangan={`${formatTanggal(tanggal)} · ${siswa.length} siswa`} aksi={
+      <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: `Kelas ${kelas.nama}` }]} judul={`Kelas ${kelas.nama}`} samping={<TandaLibur tanggal={tanggal} />} keterangan={`${formatTanggal(tanggal)} · ${siswa.length} siswa`} aksi={
         <div className="flex flex-wrap items-center gap-2">
           {u.kelasWali.length > 1 && (
             <DeretChip>

@@ -69,7 +69,7 @@ export type ItemJadwal = {
   };
 };
 
-export type DataHariIni = { tanggal: string; tanggalTeks: string; penggunaId: string; jadwal: ItemJadwal[] };
+export type DataHariIni = { tanggal: string; tanggalTeks: string; penggunaId: string; /** Nama libur; belum ada pada server lama */ libur?: string | null; jadwal: ItemJadwal[] };
 
 export type AbsenSaya = {
   id: string;
@@ -126,6 +126,8 @@ export type ResponsBuku = {
 
 export type ResponsPantauan = {
   tanggal: string;
+  /** Nama libur; belum ada pada server lama */
+  libur?: string | null;
   guru: { total: number; sudahAbsen: number; hadir: number; luarRadius: number };
   belumAbsen: { id: string; nama: string; berjadwal: boolean; mulaiMengajar?: string | null; sudahMulai?: boolean }[];
   jadwal: { total: number; terisi: number; belumDiperiksa: number; /** Dari semua tanggal; belum ada pada server lama */ belumDiperiksaSemua?: number };

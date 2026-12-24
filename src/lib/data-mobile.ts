@@ -1,6 +1,7 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
+import { liburTanggal } from "./data-libur";
 import { ABSENSI_BERNAMA, hitungStatus, rentangBulan, siswaTidakHadir } from "./buku";
 import { petaJam, semuaJadwalTanggal } from "./data-guru";
 import { dariDbDate, jamAcuan, keDbDate, nomorHari, tambahHari } from "./waktu";
@@ -77,6 +78,7 @@ async function ambilJurnal(where: Prisma.PertemuanWhereInput, take?: number) {
 
 /** Kehadiran semua guru pada satu tanggal */
 export async function kehadiranGuru(tanggal: string) {
+  const libur = await liburTanggal(tanggal);
   const [pengguna, absen, jadwal, pertemuan, peta] = await Promise.all([
     db.pengguna.findMany({ where: { aktif: true, peran: { in: ["GURU", "KEPALA"] } }, select: { id: true, nama: true }, orderBy: { nama: "asc" } }),
     db.absensiGuru.findMany({ where: { tanggal: keDbDate(tanggal) } }),
@@ -85,7 +87,7 @@ export async function kehadiranGuru(tanggal: string) {
     petaJam(),
   ]);
   const pa = new Map(absen.map((a) => [a.penggunaId, a]));
-  const pj = new Map(jadwal.map((j) => [j.guruId, j]));
+  const pj = new Map((libur ? [] : jadwal).map((j) => [j.guruId, j]));
   const pp = new Map(pertemuan.map((p) => [p.guruId, p._count]));
   const acuan = jamAcuan(tanggal);
   return pengguna.map((g) => {

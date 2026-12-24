@@ -132,18 +132,19 @@ export function jpPertemuan(jamMulai: number, jamSelesai: number): number {
   return jamSelesai - jamMulai + 1;
 }
 
-export function mingguEfektif(dari: string, sampai: string): number {
+/** `masuk` menentukan hari sekolah; isi dengan hariMasuk(libur) supaya hari libur tidak dihitung. */
+export function mingguEfektif(dari: string, sampai: string, masuk = hariSekolah): number {
   if (dari > sampai) return 0;
-  return Math.floor(rentangTanggal(dari, sampai).filter(hariSekolah).length / 6);
+  return Math.floor(rentangTanggal(dari, sampai).filter(masuk).length / 6);
 }
 
-export function targetSemester(s: Semester, kuota = KUOTA_JP_PER_MINGGU): number {
-  return kuota * mingguEfektif(s.dari, s.sampai);
+export function targetSemester(s: Semester, kuota = KUOTA_JP_PER_MINGGU, masuk = hariSekolah): number {
+  return kuota * mingguEfektif(s.dari, s.sampai, masuk);
 }
 
-export function targetSampaiHariIni(s: Semester, hariIni: string, kuota = KUOTA_JP_PER_MINGGU): number {
+export function targetSampaiHariIni(s: Semester, hariIni: string, kuota = KUOTA_JP_PER_MINGGU, masuk = hariSekolah): number {
   if (hariIni < s.dari) return 0;
-  return kuota * mingguEfektif(s.dari, hariIni < s.sampai ? hariIni : s.sampai);
+  return kuota * mingguEfektif(s.dari, hariIni < s.sampai ? hariIni : s.sampai, masuk);
 }
 
 export function hitungGuruJamMengajar(
@@ -153,6 +154,7 @@ export function hitungGuruJamMengajar(
   jadwal: readonly JadwalJam[],
   pertemuan: readonly PertemuanJam[],
   kuota = KUOTA_JP_PER_MINGGU,
+  masuk = hariSekolah,
 ): HasilJamMengajar {
   const akhir = hariIni < s.sampai ? hariIni : s.sampai;
   const batas = akhir < s.dari ? null : akhir;
@@ -160,10 +162,10 @@ export function hitungGuruJamMengajar(
   const terlaksana = batas
     ? pertemuan.filter((p) => p.guruId === guru.id && p.tanggal >= s.dari && p.tanggal <= batas)
     : [];
-  const target = targetSampaiHariIni(s, hariIni, kuota);
+  const target = targetSampaiHariIni(s, hariIni, kuota, masuk);
   const jp = terlaksana.reduce((n, p) => n + jpPertemuan(p.jamMulai, p.jamSelesai), 0);
   const jpPerMinggu = milik.reduce((n, j) => n + jpPertemuan(j.jamMulai, j.jamSelesai), 0);
-  const hari = batas ? rentangTanggal(s.dari, batas).filter(hariSekolah).map(nomorHari) : [];
+  const hari = batas ? rentangTanggal(s.dari, batas).filter(masuk).map(nomorHari) : [];
   return {
     id: guru.id,
     nama: guru.nama,
@@ -183,11 +185,12 @@ export function hitungJamMengajar(
   jadwal: readonly JadwalJam[],
   pertemuan: readonly PertemuanJam[],
   kuota = KUOTA_JP_PER_MINGGU,
+  masuk = hariSekolah,
 ) {
-  const daftar = guru.map((g) => hitungGuruJamMengajar(s, hariIni, g, jadwal, pertemuan, kuota));
+  const daftar = guru.map((g) => hitungGuruJamMengajar(s, hariIni, g, jadwal, pertemuan, kuota, masuk));
   return {
     daftar: daftar.sort((a, b) => (a.persen ?? 0) - (b.persen ?? 0) || a.nama.localeCompare(b.nama)),
-    targetSampaiHariIni: targetSampaiHariIni(s, hariIni, kuota),
+    targetSampaiHariIni: targetSampaiHariIni(s, hariIni, kuota, masuk),
   };
 }
 

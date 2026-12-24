@@ -10,6 +10,7 @@ import { AreaAbsen } from "./area-absen";
 import { JamPelajaran } from "./jam-pelajaran";
 import { BarisAngka, KartuSimpan } from "./kartu";
 import { IsianKuota } from "./kuota";
+import { HariLibur } from "./libur";
 import { KartuSemester } from "./semester";
 
 export const metadata: Metadata = { title: "Pengaturan" };
@@ -88,13 +89,14 @@ async function JamSemester() {
 
 export default async function HalamanPengaturan({ searchParams }: PageProps<"/admin/pengaturan">) {
   await wajibLogin(["ADMIN"]);
-  const waktu = (await searchParams).tab === "waktu";
+  const sp = await searchParams;
+  const bagian = sp.tab === "waktu" ? 1 : sp.tab === "libur" ? 2 : 0;
   return (
     <div className="min-w-0">
       <KepalaHalaman jejak={[{ label: "Sistem" }, { label: "Pengaturan" }]} judul={PENGATURAN.judul}
-        keterangan="Data madrasah, aturan absen, dan waktu belajar."
-        tab={{ daftar: PENGATURAN.tab, aktif: PENGATURAN.tab[waktu ? 1 : 0].href }} />
-      {waktu ? <JamSemester /> : <MadrasahAbsensi />}
+        keterangan="Data madrasah, aturan absen, waktu belajar, dan hari libur."
+        tab={{ daftar: PENGATURAN.tab, aktif: PENGATURAN.tab[bagian].href }} />
+      {bagian === 1 ? <JamSemester /> : bagian === 2 ? <HariLibur sp={sp} /> : <MadrasahAbsensi />}
     </div>
   );
 }

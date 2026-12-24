@@ -235,6 +235,15 @@ model AbsensiGuru {
   @@index([tanggal])
 }
 
+/// Libur madrasah selain Jumat. dari dan sampai ikut libur.
+model HariLibur {
+  id         String   @id @default(cuid())
+  nama       String
+  dari       DateTime @db.Date
+  sampai     DateTime @db.Date
+  dibuatPada DateTime @default(now())
+}
+
 /// Pengaturan madrasah (hanya satu baris, id = 1)
 model Pengaturan {
   id            Int     @id @default(1)

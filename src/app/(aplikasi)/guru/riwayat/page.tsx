@@ -4,6 +4,8 @@ import { wajibLogin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { hitungStatus } from "@/lib/data-guru";
 import { mulaiJurnal } from "@/lib/data-jam-mengajar";
+import { daftarLibur } from "@/lib/data-libur";
+import { hariMasuk } from "@/lib/libur";
 import { aturDariPengaturan, dihitungSejak, hitungGuruJamMengajar, semesterDari, targetSampaiHariIni } from "@/lib/jam-mengajar";
 import { dariDbDate, formatTanggal, keDbDate, tambahHari, tanggalLokal } from "@/lib/waktu";
 
@@ -31,10 +33,11 @@ export default async function HalamanRiwayat() {
       orderBy: [{ tanggal: "desc" }, { jamMulai: "asc" }],
     }),
   ]);
-  const jamMengajar = hitungGuruJamMengajar(semester, hariIni, { id: u.id, nama: u.nama }, jadwalJam, pertemuanJam.map((p) => ({ ...p, tanggal: dariDbDate(p.tanggal) })), atur.kuota);
+  const masuk = hariMasuk(await daftarLibur());
+  const jamMengajar = hitungGuruJamMengajar(semester, hariIni, { id: u.id, nama: u.nama }, jadwalJam, pertemuanJam.map((p) => ({ ...p, tanggal: dariDbDate(p.tanggal) })), atur.kuota, masuk);
 
   const capaian = jamMengajar.jpSeharusnya ? Math.round((jamMengajar.terlaksana * 100) / jamMengajar.jpSeharusnya) : null;
-  const targetJp = targetSampaiHariIni(semester, hariIni, atur.kuota);
+  const targetJp = targetSampaiHariIni(semester, hariIni, atur.kuota, masuk);
 
   return (
     <div className="space-y-4">

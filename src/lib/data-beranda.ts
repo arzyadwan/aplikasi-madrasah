@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { liburTanggal } from "./data-libur";
 import { semuaJadwalTanggal } from "./data-guru";
 import { absensiSiswaTanggal, rekapPerKelas } from "./data-pantauan";
 import { singkatMapel } from "./mapel-pengganti";
@@ -26,7 +27,7 @@ export function panggilan(nama: string): string {
 
 /** Satu hari untuk Beranda operator dan kepala: angka utama, hal yang perlu ditindaklanjuti, papan jadwal, dan kehadiran siswa per kelas. */
 export async function berandaHarian(tanggal: string) {
-  const [jadwal, jam, pegawai, absenGuru, kelas, absensiSiswa, jurnal] = await Promise.all([
+  const [jadwal, jam, pegawai, absenGuru, kelas, absensiSiswa, jurnal, libur] = await Promise.all([
     semuaJadwalTanggal(tanggal),
     db.jamPelajaran.findMany({ orderBy: { jamKe: "asc" } }),
     db.pengguna.findMany({ where: { aktif: true }, select: { id: true, nama: true }, orderBy: { nama: "asc" } }),
@@ -34,6 +35,7 @@ export async function berandaHarian(tanggal: string) {
     db.kelas.findMany({ select: { id: true, nama: true, _count: { select: { siswa: { where: { aktif: true } } } } }, orderBy: [{ tingkat: "asc" }, { nama: "asc" }] }),
     absensiSiswaTanggal(tanggal),
     db.pertemuan.aggregate({ where: { tanggal: keDbDate(tanggal) }, _count: { _all: true, diperiksaPada: true } }),
+    liburTanggal(tanggal),
   ]);
 
   const hariIni = tanggalLokal();
@@ -102,7 +104,8 @@ export async function berandaHarian(tanggal: string) {
     return !j.pertemuan && a && a.status !== "HADIR" ? [{ ...ringkas(j), alasan: LABEL_GURU[a.status] }] : [];
   });
   const idTanpaPengganti = new Set(tanpaPengganti.map((j) => j.id));
-  const belumAbsen = pegawai.filter((g) => !absen.has(g.id) && jadwalGuru(g.id).some((j) => mulaiPel(j) <= sekarang));
+  // Saat libur absen tidak wajib, termasuk bagi guru yang jurnalnya terlanjur diisi
+  const belumAbsen = libur ? [] : pegawai.filter((g) => !absen.has(g.id) && jadwalGuru(g.id).some((j) => mulaiPel(j) <= sekarang));
 
   const perKelas = rekapPerKelas(kelas, jadwal, absensiSiswa);
   // Tiap siswa dihitung sekali; bila statusnya berbeda antar jam, dipakai yang paling berat

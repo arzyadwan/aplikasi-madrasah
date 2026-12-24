@@ -5,9 +5,11 @@ import { Ikon } from "@/components/ikon";
 import { DeretKartuAngka, KartuAngka, KepalaHalaman, Lencana, Panel, PemilihTanggal, TautanTombol, TeksNada } from "@/components/ui";
 import { wajibLogin } from "@/lib/auth";
 import { berandaHarian } from "@/lib/data-beranda";
+import { liburTanggal } from "@/lib/data-libur";
 import { db } from "@/lib/db";
 import { formatTanggal, keDbDate, tanggalLokal, validTanggal } from "@/lib/waktu";
 import { DuaTampilan } from "./dua-tampilan";
+import { BerandaLibur } from "./hari-libur";
 import { persen } from "./rekap-kelas";
 
 export const metadata: Metadata = { title: "Beranda" };
@@ -64,17 +66,18 @@ export default async function HalamanBeranda({ searchParams }: PageProps<"/beran
   const hariIni = tanggalLokal();
   const tanggal = validTanggal(sp.tanggal) && sp.tanggal <= hariIni ? sp.tanggal : hariIni;
   const kini = tanggal === hariIni;
-  const [b, persiapan, absenHariIni] = await Promise.all([
+  const [b, persiapan, absenHariIni, libur] = await Promise.all([
     berandaHarian(tanggal),
     operator ? langkahPersiapan() : [],
     kini ? db.absensiGuru.findUnique({ where: { penggunaId_tanggal: { penggunaId: u.id, tanggal: keDbDate(hariIni) } }, select: { id: true } }) : null,
+    liburTanggal(tanggal),
   ]);
   const { angka: a, tindakan: t } = b;
   const belumSiap = persiapan.filter((p) => !p.selesai);
 
   const urlPegawai = `/kepala/guru?tanggal=${tanggal}`;
   const urlJurnal = `/kepala/jurnal?tanggal=${tanggal}`;
-  const keadaan = !b.blok.length ? "Tidak ada jadwal pelajaran"
+  const keadaan = libur ? null : !b.blok.length ? "Tidak ada jadwal pelajaran"
     : !b.sekarang ? null
     : b.blokKini ? `Jam ke-${b.blokKini.jamMulai} sedang berlangsung`
     : b.sekarang < b.blok[0].mulai ? `Pelajaran mulai pukul ${titik(b.blok[0].mulai)}`
@@ -92,7 +95,7 @@ export default async function HalamanBeranda({ searchParams }: PageProps<"/beran
           {kini && <TautanTombol href="/guru/absen" varian="garis">{absenHariIni ? "Sudah absen" : "Absen saya"}{absenHariIni && <Ikon nama="centang" className="size-4" />}</TautanTombol>}
           {tombolPeriksa
             ? <TautanTombol href={`${urlJurnal}&status=belum`}><Ikon nama="centang" className="size-4" />Periksa {a.belumDiperiksa} jurnal</TautanTombol>
-            : operator && <TautanTombol href={`${urlPegawai}&status=belum`}><Ikon nama="tambah" className="size-4" />Catat izin pegawai</TautanTombol>}
+            : operator && !libur && <TautanTombol href={`${urlPegawai}&status=belum`}><Ikon nama="tambah" className="size-4" />Catat izin pegawai</TautanTombol>}
         </>} />
 
       {belumSiap.length > 0 && (
@@ -103,10 +106,14 @@ export default async function HalamanBeranda({ searchParams }: PageProps<"/beran
         </Panel>
       )}
 
+      {libur && <BerandaLibur libur={libur} tanggal={tanggal} kini={kini} hadir={a.hadir} operator={operator} />}
+
+      {/* Saat libur angka harian hanya tampil bila ada jurnal yang terlanjur diisi */}
+      {(!libur || a.jurnal > 0) && <>
       <DeretKartuAngka>
         <KartuAngka label="Pegawai hadir" nilai={a.hadir} penyebut={a.pegawai}
           progres={[{ nilai: persen(a.hadir, a.pegawai), nada: "hijau" }, { nilai: persen(a.tidakMasuk, a.pegawai), nada: "biru" }]}
-          keterangan={<>{a.tidakMasuk} izin, sakit, dinas, atau cuti; {a.belumAbsen} {kini ? "belum" : "tidak"} absen</>} />
+          keterangan={<>{a.tidakMasuk} izin, sakit, dinas, atau cuti{!libur && `; ${a.belumAbsen} ${kini ? "belum" : "tidak"} absen`}</>} />
         <KartuAngka label="Jurnal terisi" nilai={a.jadwalSelesai ? a.terisiSelesai : "–"} penyebut={a.jadwalSelesai || undefined}
           progres={[{ nilai: persen(a.terisiSelesai, a.jadwalSelesai), nada: "hijau" }]}
           keterangan={!a.jadwalTotal ? "Tidak ada jadwal" : !a.jadwalSelesai ? `Belum ada pelajaran yang selesai dari ${a.jadwalTotal} jadwal`
@@ -142,6 +149,7 @@ export default async function HalamanBeranda({ searchParams }: PageProps<"/beran
       </Panel>
 
       <DuaTampilan key={tanggal} blok={b.blok} papan={b.papan} perKelas={b.perKelas} />
+      </>}
     </div>
   );
 }
