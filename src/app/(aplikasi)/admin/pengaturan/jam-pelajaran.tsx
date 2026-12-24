@@ -14,6 +14,7 @@ function jamBerikutnya(daftar: Jam[]): Jam {
   return { mulai: pukul(mulai), selesai: pukul(Math.min(mulai + durasi, 23 * 60 + 59)) };
 }
 
+const titik = (jam: string) => jam.replace(":", ".");
 const BARIS = "grid items-center gap-2 border-t border-slate-100 px-3 first:border-t-0 sm:grid-cols-[88px_minmax(0,1fr)_auto] sm:gap-3 sm:px-3.5";
 const KOTAK = "masukan min-w-0 px-1 py-1.5 max-sm:text-center sm:max-w-[150px] sm:px-2 max-sm:[&::-webkit-calendar-picker-indicator]:hidden";
 
@@ -87,7 +88,7 @@ export function JamPelajaran({ jam }: { jam: Jam[] }) {
                 jeda > 0 && (
                   <li key={`jeda-${i}`} className={`${BARIS} min-h-[34px] bg-amber-50 text-[13px] text-amber-800 ${draf ? "grid-cols-[minmax(0,1fr)_auto] py-1" : "grid-cols-[60px_minmax(0,1fr)_auto]"}`}>
                     <span className={draf ? "max-sm:hidden" : ""}>Istirahat</span>
-                    <span>{draf && <span className="block sm:hidden">Istirahat</span>}{daftar[i - 1].selesai}{draf ? <><span className="sm:hidden">–</span><span className="max-sm:hidden"> sampai </span></> : " sampai "}{j.mulai}</span>
+                    <span>{draf && <span className="block sm:hidden">Istirahat</span>}{titik(daftar[i - 1].selesai)}{draf ? <><span className="sm:hidden">–</span><span className="max-sm:hidden"> sampai </span></> : " sampai "}{titik(j.mulai)}</span>
                     {draf ? (
                       <span className="flex items-center gap-1.5 text-[12.5px]">
                         <IsianIstirahat key={jeda} jeda={jeda} label={`Lama istirahat setelah jam ke-${i}, dalam menit`} simpan={(n) => istirahatkan(i, n)} /> menit
@@ -104,7 +105,7 @@ export function JamPelajaran({ jam }: { jam: Jam[] }) {
                       <span className="text-[12.5px] text-slate-500">sampai</span>
                       <input name="selesai" type="time" required value={j.selesai} onChange={(e) => ubah(i, "selesai", e.target.value)} aria-label={`Selesai jam ke-${i + 1}`} className={KOTAK} />
                     </span>
-                  ) : <span>{j.mulai} sampai {j.selesai}</span>}
+                  ) : <span>{titik(j.mulai)} sampai {titik(j.selesai)}</span>}
                   <span className={`flex items-center justify-end gap-2 text-[12.5px] text-slate-500 ${draf ? "max-sm:col-span-2 max-sm:empty:hidden" : ""}`}>
                     {draf && i < daftar.length - 1 && lama(j) > 0 && jedaSebelum(daftar, i + 1) === 0 && (
                       <button type="button" className={`${AKSI} text-utama-700`} aria-label={`Tambah istirahat setelah jam ke-${i + 1}`} onClick={() => istirahatkan(i + 1, 15)}>+ Istirahat</button>

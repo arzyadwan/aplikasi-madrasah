@@ -117,7 +117,7 @@ export default async function HalamanKehadiranGuru({ searchParams }: PageProps<"
                   <p>
                     Lokasi: {a?.jarakMeter != null ? (
                       <span className={a.dalamRadius === false ? "font-semibold text-red-700" : ""}>
-                        {a.jarakMeter.toLocaleString("id-ID")} m{a.dalamRadius === false ? ", di luar area" : ""}
+                        sekitar {a.jarakMeter.toLocaleString("id-ID")} m{a.dalamRadius === false ? ", di luar area" : ""}
                       </span>
                     ) : a?.lat != null ? "tercatat" : "–"}
                     {a?.lat != null && (
@@ -164,7 +164,7 @@ export default async function HalamanKehadiranGuru({ searchParams }: PageProps<"
                   <td className="whitespace-nowrap text-xs">
                     {a?.jarakMeter != null ? (
                       <span className={a.dalamRadius === false ? "font-semibold text-red-700" : ""}>
-                        {a.jarakMeter.toLocaleString("id-ID")} m{a.dalamRadius === false ? ", di luar area" : ""}
+                        sekitar {a.jarakMeter.toLocaleString("id-ID")} m{a.dalamRadius === false ? ", di luar area" : ""}
                       </span>
                     ) : a?.lat != null ? "tercatat" : "–"}
                     {a?.lat != null && (

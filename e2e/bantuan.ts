@@ -21,7 +21,7 @@ export async function fotoJpeg(page: Page): Promise<Buffer> {
   return page.screenshot({ type: "jpeg", quality: 50, clip: { x: 0, y: 0, width: 200, height: 200 } });
 }
 
-export function hariMinggu() {
+export function hariJumat() {
   const hari = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Makassar", weekday: "short" }).format(new Date());
-  return hari === "Sun";
+  return hari === "Fri";
 }

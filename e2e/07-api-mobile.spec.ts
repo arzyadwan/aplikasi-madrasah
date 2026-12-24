@@ -1,8 +1,8 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { fotoJpeg, hariMinggu, SANDI } from "./bantuan";
+import { fotoJpeg, hariJumat, SANDI } from "./bantuan";
 import type { DataHariIni } from "../src/lib/tipe";
 
-test.skip(hariMinggu(), "Tidak ada jadwal pada hari Minggu");
+test.skip(hariJumat(), "Madrasah libur pada hari Jumat");
 
 async function token(request: APIRequestContext, username: string, sandi = SANDI) {
   const res = await request.post("/api/m/login", { data: { username, password: sandi } });
@@ -59,6 +59,29 @@ test("guru mengirim absen + jurnal dan absen GPS lewat token", async ({ request,
   const lagi = await (await request.get("/api/m/hari-ini", { headers: auth(t) })).json();
   expect(lagi.absenSaya.status).toBe("HADIR");
   expect(lagi.data.jadwal.find((j: { id: string }) => j.id === jadwalId).pertemuan.materi).toBe("Diisi dari aplikasi HP");
+});
+
+test("isian milik akun lain ditolak, dan siswa yang terkirim dua kali memakai status terakhir", async ({ request }) => {
+  let selesai = false;
+  for (const username of ["guru02", "guru03", "guru04", "guru05", "guru07", "guru08"]) {
+    const t = await token(request, username);
+    const { data } = await (await request.get("/api/m/hari-ini", { headers: auth(t) })).json() as { data: DataHariIni };
+    const j = data.jadwal.find((x) => x.milikSaya && !x.pertemuan);
+    if (!j) continue;
+    const isian = {
+      idKlien: `hp-ganda-${Date.now()}`, jadwalId: j.id, tanggal: data.tanggal, materi: "Uji kirim ganda", diisiDiPerangkat: new Date().toISOString(),
+      absensi: [...j.siswa.map((s) => ({ siswaId: s.id, status: "H", keterangan: null })), { siswaId: j.siswa[0].id, status: "S", keterangan: null }],
+    };
+    expect((await request.post("/api/pertemuan", { headers: auth(t), data: isian })).status()).toBe(200);
+    const sesudah = (await (await request.get("/api/m/hari-ini", { headers: auth(t) })).json() as { data: DataHariIni }).data.jadwal.find((x) => x.id === j.id);
+    expect(Object.keys(sesudah?.pertemuan?.absensi ?? {})).toHaveLength(j.siswa.length);
+    expect(sesudah?.pertemuan?.absensi[j.siswa[0].id]?.status).toBe("S");
+    const asing = await token(request, "guru01");
+    expect((await request.post("/api/pertemuan", { headers: auth(asing), data: isian })).status()).toBe(409);
+    selesai = true;
+    break;
+  }
+  expect(selesai).toBe(true);
 });
 
 test("kepala: pantauan, jurnal, periksa, kehadiran guru, dan foto", async ({ request, page }) => {

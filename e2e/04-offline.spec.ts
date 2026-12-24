@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { hariMinggu, masuk } from "./bantuan";
+import { hariJumat, masuk } from "./bantuan";
 
-test.skip(hariMinggu(), "Tidak ada jadwal pada hari Minggu");
+test.skip(hariJumat(), "Madrasah libur pada hari Jumat");
 
 test("isian offline bertahan setelah keluar dan terkirim dari akun pemilik", async ({ page, context }) => {
   await masuk(page, "guru04");

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { fotoJpeg, hariMinggu, masuk, pemilik } from "./bantuan";
+import { fotoJpeg, hariJumat, masuk, pemilik } from "./bantuan";
 
-test.skip(hariMinggu(), "Tidak ada jadwal pada hari Minggu");
+test.skip(hariJumat(), "Madrasah libur pada hari Jumat");
 
 test.describe("guru mengajar", () => {
   test.use({ permissions: ["geolocation"], geolocation: { latitude: -4.0716, longitude: 122.0449, accuracy: 15 } });

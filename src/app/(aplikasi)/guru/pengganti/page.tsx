@@ -23,7 +23,7 @@ export default async function HalamanPengganti() {
                 <div className="flex min-w-0 items-start justify-between gap-3">
                   <div className="min-w-0">
                     <strong className="block break-words text-sm text-slate-900">{j.kelas.nama}</strong>
-                    <span className="text-xs text-slate-500">{j.jamMulai}–{j.jamSelesai}, {j.waktu}, {j.mapel.nama}</span>
+                    <span className="text-xs text-slate-500">{j.jamMulai}–{j.jamSelesai}, {j.waktu.replaceAll(":", ".")}, {j.mapel.nama}</span>
                   </div>
                   {j.pertemuan ? <Lencana nada="hijau">Diisi</Lencana> : <TautanTombol href={`/guru/isi?jadwal=${j.id}`} varian="garis">Gantikan</TautanTombol>}
                 </div>
@@ -42,7 +42,7 @@ export default async function HalamanPengganti() {
           <tbody>
             {jadwal.map((j) => (
               <tr key={j.id}>
-                <td className="whitespace-nowrap">{j.jamMulai}–{j.jamSelesai}<br /><span className="text-xs text-slate-500">{j.waktu}</span></td>
+                <td className="whitespace-nowrap">{j.jamMulai}–{j.jamSelesai}<br /><span className="text-xs text-slate-500">{j.waktu.replaceAll(":", ".")}</span></td>
                 <td>{j.kelas.nama}</td>
                 <td>{j.mapel.nama}</td>
                 <td><NamaAvatar nama={j.guru.nama} /></td>

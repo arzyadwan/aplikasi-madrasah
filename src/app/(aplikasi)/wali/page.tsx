@@ -58,7 +58,7 @@ export default async function HalamanWali({ searchParams }: PageProps<"/wali">) 
               <div className="flex min-w-0 items-start justify-between gap-3">
                 <div className="min-w-0">
                   <strong className="block break-words text-sm text-slate-900">{(j.pertemuan?.mapel ?? j.mapel).nama}</strong>
-                  <span className="text-xs text-slate-500">{j.jamMulai}–{j.jamSelesai}, {j.waktu}</span>
+                  <span className="text-xs text-slate-500">{j.jamMulai}–{j.jamSelesai}, {j.waktu.replaceAll(":", ".")}</span>
                 </div>
                 {j.pertemuan ? <Lencana nada="hijau">Diisi</Lencana> : tanggal === hariIni ? <Lencana>Belum diisi</Lencana> : <Lencana nada="merah">Tidak diisi</Lencana>}
               </div>
@@ -85,7 +85,7 @@ export default async function HalamanWali({ searchParams }: PageProps<"/wali">) 
           <tbody>
             {jadwal.map((j) => (
               <tr key={j.id}>
-                <td className="whitespace-nowrap">{j.jamMulai}–{j.jamSelesai}<span className="block text-xs text-slate-500">{j.waktu}</span></td>
+                <td className="whitespace-nowrap">{j.jamMulai}–{j.jamSelesai}<span className="block text-xs text-slate-500">{j.waktu.replaceAll(":", ".")}</span></td>
                 <td>{(j.pertemuan?.mapel ?? j.mapel).nama}</td>
                 <td><NamaAvatar nama={j.guru.nama} /></td>
                 <td>

@@ -60,7 +60,7 @@ export function DaftarHariIni({ data: dataServer, zona }: { data: DataHariIni; z
               >
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-slate-500">
-                    Jam ke-{j.jamMulai}{j.jamSelesai > j.jamMulai ? `–${j.jamSelesai}` : ""}, {j.waktu}
+                    Jam ke-{j.jamMulai}{j.jamSelesai > j.jamMulai ? `–${j.jamSelesai}` : ""}, {j.waktu.replaceAll(":", ".")}
                   </p>
                   <p className="truncate font-semibold text-slate-900">{j.mapel.nama}</p>
                   <p className="text-sm text-slate-600">Kelas {j.kelas.nama}, {j.siswa.length} siswa</p>

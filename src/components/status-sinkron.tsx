@@ -53,14 +53,14 @@ export function StatusSinkron() {
         aria-expanded={buka}
       >
         <Lencana nada={gagal ? "merah" : online ? "kuning" : "netral"}>
-          {[!online && "Luring", tunggu > 0 && `${tunggu} menunggu`, gagal > 0 && `${gagal} ditolak`, lama && "Isian lama"].filter(Boolean).join(" · ")}
+          {[!online && "Tidak ada internet", tunggu > 0 && `${tunggu} menunggu`, gagal > 0 && `${gagal} ditolak`, lama && "Isian lama"].filter(Boolean).join(", ")}
         </Lencana>
       </button>
       {buka && (
         <div className="absolute right-0 z-30 mt-2 w-72 rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-800 shadow-lg">
           <p className="mb-2 font-semibold">Data tersimpan di HP</p>
           {lama && <p className="mb-2 text-slate-600">Isian dari versi lama masih tersimpan. Hubungi operator untuk memeriksa pemilik isian sebelum mencatatnya kembali.</p>}
-          {antrean.length === 0 && !lama && <p className="text-slate-500">Tidak ada data tertunda. Anda sedang luring.</p>}
+          {antrean.length === 0 && !lama && <p className="text-slate-500">Semua isian sudah terkirim.</p>}
           <ul className="max-h-64 space-y-2 overflow-y-auto">
             {antrean.map((x) => (
               <li key={x.id} className="rounded-lg bg-slate-50 p-2">

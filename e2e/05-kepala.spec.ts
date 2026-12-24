@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { hariMinggu, masuk } from "./bantuan";
+import { hariJumat, masuk } from "./bantuan";
 
-test.skip(hariMinggu(), "Tidak ada jadwal pada hari Minggu");
+test.skip(hariJumat(), "Madrasah libur pada hari Jumat");
 
 test("beranda menampilkan ringkasan hari ini", async ({ page }) => {
   await masuk(page, "kepala");
@@ -38,5 +38,5 @@ test("kehadiran guru menampilkan foto dan jarak", async ({ page }) => {
   await page.goto("/kepala/guru");
   const baris = page.locator("tbody tr").filter({ has: page.getByAltText(/^Foto /) }).first();
   await expect(baris).toContainText("Hadir");
-  await expect(baris).toContainText(/±\d+ m/);
+  await expect(baris).toContainText(/sekitar [\d.]+ m/);
 });
