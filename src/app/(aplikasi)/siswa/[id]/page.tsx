@@ -31,7 +31,7 @@ export default async function HalamanDetailSiswa({ params, searchParams }: PageP
   const [absensi, isianNilai] = await Promise.all([
     db.absensiSiswa.findMany({
       where: { siswaId: id, pertemuan: { tanggal: { gte: keDbDate(semester.dari), lte: keDbDate(semester.sampai) } } },
-      select: { status: true, keterangan: true, pertemuan: { select: { id: true, tanggal: true, mapel: { select: { nama: true } } } } },
+      select: { status: true, keterangan: true, pertemuan: { select: { id: true, tanggal: true, mapel: { select: { nama: true } }, kelas: { select: { id: true, waliKelasId: true } } } } },
       orderBy: [{ pertemuan: { tanggal: "asc" } }, { pertemuan: { jamMulai: "asc" } }],
     }),
     db.nilaiSiswa.findMany({ where: { siswaId: id, semester: semesterNilai(semester.dari).mulai }, include: { mapel: { select: { nama: true, urutan: true } }, kelas: { select: { nama: true } } } }),
@@ -52,6 +52,8 @@ export default async function HalamanDetailSiswa({ params, searchParams }: PageP
   }
   const nilai = [...buku.values()].sort((a, b) => a.urutan - b.urutan || a.mapel.localeCompare(b.mapel, "id"));
   const namaKelas = s.kelas?.nama ?? "Tanpa kelas";
+  // Rekap semester lalu ada di kelas siswa waktu itu, yang bisa berbeda dari kelasnya sekarang
+  const kelasRekap = absensi.at(-1)?.pertemuan.kelas ?? (s.kelas && { id: s.kelas.id, waliKelasId: s.kelas.waliKelas?.id ?? null });
 
   return (
     <div className="min-w-0">
@@ -61,7 +63,7 @@ export default async function HalamanDetailSiswa({ params, searchParams }: PageP
         keterangan={`${s.kelas ? `Kelas ${namaKelas}, wali kelas ${s.kelas.waliKelas?.nama ?? "belum ditetapkan"}` : namaKelas}. NIS ${s.nis || "belum diisi"}, NISN ${s.nisn || "belum diisi"}, ${s.jk === "L" ? "laki-laki" : "perempuan"}`}
         aksi={<>
           {u.peran === "ADMIN" && <TautanTombol varian="garis" href={`/admin/siswa?edit=${s.id}`}>Ubah data</TautanTombol>}
-          {s.kelas && <TautanTombol varian="garis" prefetch={false} download href={`/api/laporan?jenis=siswa&kelas=${s.kelas.id}&dari=${semester.dari}&sampai=${semester.sampai}`}>Unduh rekap kelas</TautanTombol>}
+          {kelasRekap && (pimpinan || kelasRekap.waliKelasId === u.id) && <TautanTombol varian="garis" prefetch={false} download href={`/api/laporan?jenis=siswa&kelas=${kelasRekap.id}&dari=${semester.dari}&sampai=${semester.sampai}`}>Unduh rekap kelas</TautanTombol>}
         </>} />
 
       <div className="space-y-5">

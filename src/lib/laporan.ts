@@ -5,6 +5,7 @@ import { NAMA_BULAN, dariDbDate, formatTanggal, hariSekolah, keDbDate, nomorHari
 import { NAMA_APLIKASI } from "./merek";
 import { W, lembar, warnaiKode, type Induk, type Kolom } from "./excel-gaya";
 import { singkatMapel } from "./mapel-pengganti";
+import { anggotaRekap } from "./anggota-rekap";
 
 async function bukuBaru(judul: string, dari: string, sampai: string) {
   const p = await db.pengaturan.findUnique({ where: { id: 1 } });
@@ -40,14 +41,23 @@ async function lembarHarian(wb: ExcelJS.Workbook, kop: string[], judulNama: stri
   }
 }
 
-/** Rekap kehadiran siswa satu kelas (dihitung per jam pelajaran) */
+/** Setelah satu kelas naik bersama daftarnya bisa puluhan nama, jadi cukup jumlahnya. */
+function catatanPindah(siswa: { nama: string; aktif: boolean; kelas: { nama: string } | null }[]) {
+  if (!siswa.length) return [];
+  if (siswa.length > 3) return [`${siswa.length} siswa di daftar ini sudah pindah kelas atau nonaktif.`];
+  return [`Sudah tidak di kelas ini: ${siswa.map((s) => `${s.nama} (${!s.aktif ? "nonaktif" : s.kelas ? `sekarang ${s.kelas.nama}` : "tanpa kelas"})`).join(", ")}.`];
+}
+
+/** Rekap kehadiran siswa satu kelas (dihitung per pertemuan) */
 export async function laporanSiswa(kelasId: string, dari: string, sampai: string) {
   const kelas = await db.kelas.findUniqueOrThrow({ where: { id: kelasId }, include: { waliKelas: { select: { nama: true } } } });
-  const siswa = await db.siswa.findMany({ where: { kelasId, aktif: true }, orderBy: { nama: "asc" } });
   const absensi = await db.absensiSiswa.findMany({
-    where: { siswa: { kelasId }, pertemuan: { tanggal: { gte: keDbDate(dari), lte: keDbDate(sampai) } } },
+    where: { pertemuan: { kelasId, tanggal: { gte: keDbDate(dari), lte: keDbDate(sampai) } } },
     select: { siswaId: true, status: true, pertemuan: { select: { tanggal: true } } },
   });
+  const tercatat = new Set(absensi.map((a) => a.siswaId));
+  const calon = await db.siswa.findMany({ where: { OR: [{ kelasId, aktif: true }, { id: { in: [...tercatat] } }] }, include: { kelas: { select: { nama: true } } } });
+  const { anggota: siswa, bukanAnggotaLagi } = anggotaRekap(calon, kelasId, tercatat, sampai >= tanggalLokal());
 
   const { wb, kop } = await bukuBaru(`Rekap Kehadiran Siswa Kelas ${kelas.nama}`, dari, sampai);
   kop.push(`Wali kelas: ${kelas.waliKelas?.nama ?? "-"}`);
@@ -58,7 +68,7 @@ export async function laporanSiswa(kelasId: string, dari: string, sampai: string
     return { ...r, s, total: r.H + r.S + r.I + r.A };
   });
   const l = await lembar(wb, {
-    nama: "Rekap", kop, arah: "portrait", satuHalaman: siswa.length <= 45, induk: [[{ judul: "Jumlah jam pelajaran", dari: 4, sampai: 8 }]],
+    nama: "Rekap", kop, arah: "portrait", satuHalaman: siswa.length <= 45, induk: [[{ judul: "Jumlah pertemuan", dari: 4, sampai: 8 }]],
     kolom: [
       { judul: "No", lebar: 6, redup: true }, { judul: "NIS", lebar: 14, redup: true }, { judul: "Nama siswa", lebar: 36, rata: "left", pemisah: true },
       { judul: "Hadir", lebar: 9 }, { judul: "Sakit", lebar: 9 }, { judul: "Izin", lebar: 9 }, { judul: "Alpa", lebar: 9 }, { judul: "Total", lebar: 10, tebal: true, pemisah: true },
@@ -73,7 +83,10 @@ export async function laporanSiswa(kelasId: string, dari: string, sampai: string
     const t = { H: jumlah(rekap, (r) => r.H), S: jumlah(rekap, (r) => r.S), I: jumlah(rekap, (r) => r.I), A: jumlah(rekap, (r) => r.A), total: jumlah(rekap, (r) => r.total) };
     l.total({ 4: t.H, 5: t.S, 6: t.I, 7: t.A, 8: t.total }, { kolom: 9, rumus: (b) => `D${b}/H${b}`, hasil: t.total ? t.H / t.total : null });
   }
-  l.catatan(["Angka adalah jumlah jam pelajaran. Satu hari bisa terdiri dari beberapa jam pelajaran."]);
+  l.catatan([
+    `Angka adalah jumlah pertemuan di kelas ${kelas.nama}. Satu pertemuan bisa memakai beberapa jam pelajaran.`,
+    ...catatanPindah(bukanAnggotaLagi),
+  ]);
 
   // Lembar harian: satu kode per hari (A bila ada alpa, lalu S, I, H)
   const tanggal = rentangTanggal(dari, sampai).filter(hariSekolah);
