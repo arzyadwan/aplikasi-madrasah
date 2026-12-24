@@ -1,11 +1,13 @@
 import "server-only";
 import { db } from "./db";
+import { daftarLibur } from "./data-libur";
 import {
   dihitungSejak,
   hitungJamMengajar,
   type AturSemester,
   type Semester,
 } from "./jam-mengajar";
+import { hariMasuk } from "./libur";
 import { dariDbDate, keDbDate } from "./waktu";
 
 /** Tanggal jurnal pertama di aplikasi */
@@ -60,6 +62,7 @@ export async function ringkasanJamMengajar(semesterPenuh: Semester, hariIni: str
       tanggal: dariDbDate(p.tanggal),
     }))),
     atur.kuota,
+    hariMasuk(await daftarLibur()),
   );
 
   return { semester, ...hasil };

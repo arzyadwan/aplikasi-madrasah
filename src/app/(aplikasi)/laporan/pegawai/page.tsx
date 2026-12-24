@@ -106,7 +106,7 @@ export default async function HalamanRekapPegawai({ searchParams }: PageProps<"/
               <strong className="min-w-36 text-center text-[13px] font-semibold text-slate-900">{bulanPanjang(bulan)}</strong>
               {sesudah <= kini ? <Link href={alamat(sesudah)} aria-label={`Bulan ${bulanPanjang(sesudah)}`} className={panah}>›</Link> : <span aria-hidden="true" className="grid size-9 place-items-center text-lg text-slate-300">›</span>}
             </div>
-            <span className="text-[12.5px] text-slate-500">{data.hariKerja} hari kerja, Sabtu sampai Kamis{data.berjalan && `. Dihitung sampai ${formatTanggal(data.sampai, false)}`}</span>
+            <span className="text-[12.5px] text-slate-500">{data.hariKerja} hari kerja, Sabtu sampai Kamis{data.hariLibur > 0 && `, tanpa ${data.hariLibur} hari libur`}{data.berjalan && `. Dihitung sampai ${formatTanggal(data.sampai, false)}`}</span>
           </>}
           kaki={<span>Terlaksana sudah termasuk jam pengganti.{data.tarif != null && ` Gaji = JPL terlaksana × ${rp(data.tarif)}.`} Persentase kehadiran dibagi {data.hariKerja} hari kerja. Guru dihitung alpa hanya pada hari mengajarnya.</span>}>
           <div className="hidden overflow-x-auto lg:block">

@@ -5,6 +5,9 @@ import { NAMA_BULAN, dariDbDate, formatTanggal, hariSekolah, keDbDate, nomorHari
 import { NAMA_APLIKASI } from "./merek";
 import { W, lembar, warnaiKode, type Induk, type Kolom } from "./excel-gaya";
 import { singkatMapel } from "./mapel-pengganti";
+import { anggotaRekap } from "./anggota-rekap";
+import { daftarLibur } from "./data-libur";
+import { hariMasuk, type Libur } from "./libur";
 
 async function bukuBaru(judul: string, dari: string, sampai: string) {
   const p = await db.pengaturan.findUnique({ where: { id: 1 } });
@@ -18,8 +21,15 @@ async function bukuBaru(judul: string, dari: string, sampai: string) {
 const PERSEN = "0%";
 const jumlah = <T,>(daftar: T[], f: (x: T) => number) => daftar.reduce((n, x) => n + f(x), 0);
 
+/** Libur yang mengenai periode laporan, untuk catatan di bawah tabel */
+function catatanLibur(libur: readonly Libur[], dari: string, sampai: string) {
+  const kena = libur.filter((l) => l.dari <= sampai && l.sampai >= dari);
+  const tgl = (l: Libur) => (l.dari === l.sampai ? formatTanggal(l.dari, false) : `${formatTanggal(l.dari, false)} s.d. ${formatTanggal(l.sampai, false)}`);
+  return kena.length ? [`Hari libur: ${kena.slice(0, 3).map((l) => `${l.nama} (${tgl(l)})`).join(", ")}${kena.length > 3 ? `, dan ${kena.length - 3} lainnya` : ""}.`] : [];
+}
+
 /** Satu lembar per bulan dengan satu kolom per hari sekolah: baris bulan, nama hari, lalu tanggal. Garis tegak menandai pergantian pekan. */
-async function lembarHarian(wb: ExcelJS.Workbook, kop: string[], judulNama: string, semuaTanggal: string[], isiBaris: { nama: string; kode: string[] }[], catatan: string) {
+async function lembarHarian(wb: ExcelJS.Workbook, kop: string[], judulNama: string, semuaTanggal: string[], isiBaris: { nama: string; kode: string[] }[], ...catatan: string[]) {
   const bulan = [...new Set(semuaTanggal.map((t) => t.slice(0, 7)))];
   for (const b of bulan.length ? bulan : [""]) {
     const tanggal = semuaTanggal.filter((t) => t.startsWith(b));
@@ -36,18 +46,27 @@ async function lembarHarian(wb: ExcelJS.Workbook, kop: string[], judulNama: stri
       induk: tanggal.length ? [[{ judul: tanggal.length > 3 ? `${namaBulan} ${b.slice(0, 4)}` : namaBulan.slice(0, 3), dari: 3, sampai: tanggal.length + 2 }], hari] : [] });
     isiBaris.forEach((b, i) => l.baris([i + 1, b.nama, ...b.kode.slice(mulai, mulai + tanggal.length)]));
     warnaiKode(l.ws, l.awal, 3, tanggal.length + 2);
-    l.catatan([catatan]);
+    l.catatan(catatan);
   }
 }
 
-/** Rekap kehadiran siswa satu kelas (dihitung per jam pelajaran) */
+/** Setelah satu kelas naik bersama daftarnya bisa puluhan nama, jadi cukup jumlahnya. */
+function catatanPindah(siswa: { nama: string; aktif: boolean; kelas: { nama: string } | null }[]) {
+  if (!siswa.length) return [];
+  if (siswa.length > 3) return [`${siswa.length} siswa di daftar ini sudah pindah kelas atau nonaktif.`];
+  return [`Sudah tidak di kelas ini: ${siswa.map((s) => `${s.nama} (${!s.aktif ? "nonaktif" : s.kelas ? `sekarang ${s.kelas.nama}` : "tanpa kelas"})`).join(", ")}.`];
+}
+
+/** Rekap kehadiran siswa satu kelas (dihitung per pertemuan) */
 export async function laporanSiswa(kelasId: string, dari: string, sampai: string) {
   const kelas = await db.kelas.findUniqueOrThrow({ where: { id: kelasId }, include: { waliKelas: { select: { nama: true } } } });
-  const siswa = await db.siswa.findMany({ where: { kelasId, aktif: true }, orderBy: { nama: "asc" } });
   const absensi = await db.absensiSiswa.findMany({
-    where: { siswa: { kelasId }, pertemuan: { tanggal: { gte: keDbDate(dari), lte: keDbDate(sampai) } } },
+    where: { pertemuan: { kelasId, tanggal: { gte: keDbDate(dari), lte: keDbDate(sampai) } } },
     select: { siswaId: true, status: true, pertemuan: { select: { tanggal: true } } },
   });
+  const tercatat = new Set(absensi.map((a) => a.siswaId));
+  const calon = await db.siswa.findMany({ where: { OR: [{ kelasId, aktif: true }, { id: { in: [...tercatat] } }] }, include: { kelas: { select: { nama: true } } } });
+  const { anggota: siswa, bukanAnggotaLagi } = anggotaRekap(calon, kelasId, tercatat, sampai >= tanggalLokal());
 
   const { wb, kop } = await bukuBaru(`Rekap Kehadiran Siswa Kelas ${kelas.nama}`, dari, sampai);
   kop.push(`Wali kelas: ${kelas.waliKelas?.nama ?? "-"}`);
@@ -58,7 +77,7 @@ export async function laporanSiswa(kelasId: string, dari: string, sampai: string
     return { ...r, s, total: r.H + r.S + r.I + r.A };
   });
   const l = await lembar(wb, {
-    nama: "Rekap", kop, arah: "portrait", satuHalaman: siswa.length <= 45, induk: [[{ judul: "Jumlah jam pelajaran", dari: 4, sampai: 8 }]],
+    nama: "Rekap", kop, arah: "portrait", satuHalaman: siswa.length <= 45, induk: [[{ judul: "Jumlah pertemuan", dari: 4, sampai: 8 }]],
     kolom: [
       { judul: "No", lebar: 6, redup: true }, { judul: "NIS", lebar: 14, redup: true }, { judul: "Nama siswa", lebar: 36, rata: "left", pemisah: true },
       { judul: "Hadir", lebar: 9 }, { judul: "Sakit", lebar: 9 }, { judul: "Izin", lebar: 9 }, { judul: "Alpa", lebar: 9 }, { judul: "Total", lebar: 10, tebal: true, pemisah: true },
@@ -73,17 +92,24 @@ export async function laporanSiswa(kelasId: string, dari: string, sampai: string
     const t = { H: jumlah(rekap, (r) => r.H), S: jumlah(rekap, (r) => r.S), I: jumlah(rekap, (r) => r.I), A: jumlah(rekap, (r) => r.A), total: jumlah(rekap, (r) => r.total) };
     l.total({ 4: t.H, 5: t.S, 6: t.I, 7: t.A, 8: t.total }, { kolom: 9, rumus: (b) => `D${b}/H${b}`, hasil: t.total ? t.H / t.total : null });
   }
-  l.catatan(["Angka adalah jumlah jam pelajaran. Satu hari bisa terdiri dari beberapa jam pelajaran."]);
+  l.catatan([
+    `Angka adalah jumlah pertemuan di kelas ${kelas.nama}. Satu pertemuan bisa memakai beberapa jam pelajaran.`,
+    ...catatanPindah(bukanAnggotaLagi),
+  ]);
 
   // Lembar harian: satu kode per hari (A bila ada alpa, lalu S, I, H)
-  const tanggal = rentangTanggal(dari, sampai).filter(hariSekolah);
+  // Hari libur hanya tampil bila ada pertemuan yang terlanjur diisi
+  const libur = await daftarLibur();
+  const masuk = hariMasuk(libur);
+  const adaCatatan = new Set(absensi.map((a) => dariDbDate(a.pertemuan.tanggal)));
+  const tanggal = rentangTanggal(dari, sampai).filter((t) => masuk(t) || (hariSekolah(t) && adaCatatan.has(t)));
   await lembarHarian(wb, kop, "Nama siswa", tanggal, siswa.map((s) => ({
     nama: s.nama,
     kode: tanggal.map((t) => {
       const st = new Set(absensi.filter((a) => a.siswaId === s.id && dariDbDate(a.pertemuan.tanggal) === t).map((a) => a.status));
       return st.has("A") ? "A" : st.has("S") ? "S" : st.has("I") ? "I" : st.has("H") ? "H" : "";
     }),
-  })), "H = hadir, S = sakit, I = izin, A = alpa. Bila dalam sehari ada beberapa status, yang ditampilkan berurutan: alpa, sakit, izin, hadir.");
+  })), "H = hadir, S = sakit, I = izin, A = alpa. Bila dalam sehari ada beberapa status, yang ditampilkan berurutan: alpa, sakit, izin, hadir.", ...catatanLibur(libur, dari, sampai));
   return { wb, nama: `rekap-siswa-${kelas.nama.replace(/\s+/g, "")}-${dari}_${sampai}.xlsx` };
 }
 
@@ -92,7 +118,9 @@ const PERAN = { KEPALA: "Kepala", GURU: "Guru", ADMIN: "Operator" } as const;
 /** Rekap kehadiran semua pemegang akun (kepala, guru, operator) dan keterisian jurnal */
 export async function laporanGuru(dari: string, sampai: string) {
   const batas = sampai > tanggalLokal() ? tanggalLokal() : sampai;
-  const tanggal = rentangTanggal(dari, batas).filter(hariSekolah);
+  const libur = await daftarLibur();
+  const masuk = hariMasuk(libur);
+  const tanggal = rentangTanggal(dari, batas).filter(masuk);
   const [guru, absen, jadwal, pertemuan] = await Promise.all([
     db.pengguna.findMany({ where: { aktif: true }, orderBy: { nama: "asc" } }),
     db.absensiGuru.findMany({ where: { tanggal: { gte: keDbDate(dari), lte: keDbDate(sampai) } } }),
@@ -134,18 +162,21 @@ export async function laporanGuru(dari: string, sampai: string) {
   }
   l.catatan([
     `Hari sekolah dihitung Sabtu sampai Kamis (Jumat libur), sampai ${formatTanggal(batas, false)}.`,
+    ...catatanLibur(libur, dari, batas),
     "Jurnal diisi termasuk saat menjadi guru pengganti. Di luar area = absen dari luar lokasi madrasah.",
     "Memuat pegawai yang punya akun aplikasi. Pegawai tanpa akun ada di rekap bulanan, menu Honor & jam mengajar.",
   ]);
 
   const kode: Record<string, string> = { HADIR: "H", IZIN: "I", SAKIT: "S", DINAS: "D", CUTI: "C" };
-  await lembarHarian(wb, kop, "Nama", tanggal, guru.map((g) => ({
+  const adaAbsen = new Set(absen.map((a) => dariDbDate(a.tanggal)));
+  const tanggalHarian = rentangTanggal(dari, batas).filter((t) => masuk(t) || (hariSekolah(t) && adaAbsen.has(t)));
+  await lembarHarian(wb, kop, "Nama", tanggalHarian, guru.map((g) => ({
     nama: g.nama,
-    kode: tanggal.map((t) => {
+    kode: tanggalHarian.map((t) => {
       const a = absen.find((x) => x.penggunaId === g.id && dariDbDate(x.tanggal) === t);
-      return a ? kode[a.status] : "-";
+      return a ? kode[a.status] : masuk(t) ? "-" : "";
     }),
-  })), "H = hadir, I = izin, S = sakit, D = dinas luar, C = cuti, - = tidak absen");
+  })), "H = hadir, I = izin, S = sakit, D = dinas luar, C = cuti, - = tidak absen", ...catatanLibur(libur, dari, batas));
   return { wb, nama: `kehadiran-pegawai-${dari}_${sampai}.xlsx` };
 }
 

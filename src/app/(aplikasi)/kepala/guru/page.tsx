@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { wajibLogin } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { liburTanggal } from "@/lib/data-libur";
+import { TandaLibur } from "@/components/tanda-libur";
 import { formatTanggal, keDbDate, nomorHari, tanggalLokal, validTanggal, ZONA } from "@/lib/waktu";
 import { LABEL_STATUS_GURU } from "@/lib/tipe";
 import { dicatatOperator, STATUS_CATATAN } from "@/lib/catat-absen";
@@ -18,18 +20,20 @@ export default async function HalamanKehadiranGuru({ searchParams }: PageProps<"
   const hariIni = tanggalLokal();
   const tanggal = validTanggal(sp.tanggal) && sp.tanggal <= hariIni ? sp.tanggal : hariIni;
 
-  const [semua, absen, jadwal, pertemuan] = await Promise.all([
+  const [semua, absen, jadwal, pertemuan, libur] = await Promise.all([
     db.pengguna.findMany({ where: { aktif: true }, select: { id: true, nama: true, peran: true }, orderBy: { nama: "asc" } }),
     db.absensiGuru.findMany({ where: { tanggal: keDbDate(tanggal) } }),
     db.jadwal.groupBy({ by: ["guruId"], where: { hari: nomorHari(tanggal) }, _count: true }),
     db.pertemuan.groupBy({ by: ["guruId"], where: { tanggal: keDbDate(tanggal) }, _count: true }),
+    liburTanggal(tanggal),
   ]);
   const petaAbsen = new Map(absen.map((a) => [a.penggunaId, a]));
-  const petaJadwal = new Map(jadwal.map((j) => [j.guruId, j._count]));
+  // Saat libur yang tampil hanya jurnal yang terlanjur diisi
+  const petaJadwal = new Map((libur ? pertemuan : jadwal).map((j) => [j.guruId, j._count]));
   const petaJurnal = new Map(pertemuan.map((p) => [p.guruId, p._count]));
   const jam = (d: Date) => new Intl.DateTimeFormat("id-ID", { timeZone: ZONA, hour: "2-digit", minute: "2-digit" }).format(d);
 
-  const belumAbsen = tanggal === hariIni ? "Belum absen" : "Tidak absen";
+  const belumAbsen = libur ? "Libur" : tanggal === hariIni ? "Belum absen" : "Tidak absen";
   const saringan = [
     { id: "", label: "Semua", cocok: () => true },
     { id: "belum", label: belumAbsen, cocok: (id: string) => !petaAbsen.has(id) },
@@ -51,7 +55,7 @@ export default async function HalamanKehadiranGuru({ searchParams }: PageProps<"
 
   return (
     <div className="space-y-4">
-      <KepalaHalaman judul="Kehadiran pegawai" jejak={[{ label: "Hari ini" }, { label: "Kehadiran pegawai" }]}
+      <KepalaHalaman judul="Kehadiran pegawai" samping={<TandaLibur tanggal={tanggal} />} jejak={[{ label: "Hari ini" }, { label: "Kehadiran pegawai" }]}
         keterangan={`${formatTanggal(tanggal)}, ${sudahAbsen} dari ${semua.length} sudah absen`}
         aksi={<Suspense><PemilihTanggal nilai={tanggal} maks={hariIni} hariIni={hariIni} /></Suspense>} />
       {dicatat && (
@@ -100,7 +104,7 @@ export default async function HalamanKehadiranGuru({ searchParams }: PageProps<"
                     <Lencana nada={a.status === "HADIR" ? "hijau" : a.status === "IZIN" ? "kuning" : "biru"}>
                       {LABEL_STATUS_GURU[a.status]}
                     </Lencana>
-                  ) : <Lencana nada="merah">{belumAbsen}</Lencana>}
+                  ) : <Lencana nada={libur ? "netral" : "merah"}>{belumAbsen}</Lencana>}
                 </div>
                 <div className="min-w-0 space-y-1 text-xs text-slate-500">
                   {a?.keterangan && <p className="break-words">{a.keterangan}</p>}
@@ -151,7 +155,7 @@ export default async function HalamanKehadiranGuru({ searchParams }: PageProps<"
                       <Lencana nada={a.status === "HADIR" ? "hijau" : a.status === "IZIN" ? "kuning" : "biru"}>
                         {LABEL_STATUS_GURU[a.status]}
                       </Lencana>
-                    ) : <Lencana nada="merah">{belumAbsen}</Lencana>}
+                    ) : <Lencana nada={libur ? "netral" : "merah"}>{belumAbsen}</Lencana>}
                     {a?.keterangan && <span className="block text-xs text-slate-500">{a.keterangan}</span>}
                   </td>
                   <td className="whitespace-nowrap">{a ? jam(a.waktuMasuk) : "–"}{a && dicatatOperator(a.idKlien) && <span className="block text-xs text-slate-500">dicatat operator</span>}{a?.diisiDiPerangkat && a.dibuatPada.getTime() - a.diisiDiPerangkat.getTime() > 10 * 60000 ? <span className="block text-xs text-slate-500">dikirim {jam(a.dibuatPada)} (offline)</span> : null}</td>

@@ -1,6 +1,8 @@
 import "server-only";
 import { db } from "./db";
-import { dariDbDate, hariSekolah, keDbDate, tambahHari } from "./waktu";
+import { daftarLibur } from "./data-libur";
+import { hariMasuk } from "./libur";
+import { dariDbDate, keDbDate, tambahHari } from "./waktu";
 
 /** Persentase siswa hadir dari semua absensi pada satu tanggal (null bila belum ada data). */
 export async function persenHadirTanggal(tanggal: string, kelasId?: string): Promise<number | null> {
@@ -14,8 +16,9 @@ export async function persenHadirTanggal(tanggal: string, kelasId?: string): Pro
 
 /** Kehadiran satu kelas pada hari sekolah terakhir sampai `tanggal` (paling lama dulu). */
 export async function kehadiranSepekan(kelasId: string, tanggal: string, jumlah = 6) {
+  const masuk = hariMasuk(await daftarLibur());
   const hari: string[] = [];
-  for (let t = tanggal; hari.length < jumlah; t = tambahHari(t, -1)) if (hariSekolah(t)) hari.unshift(t);
+  for (let t = tanggal; hari.length < jumlah; t = tambahHari(t, -1)) if (masuk(t)) hari.unshift(t);
   const data = await db.absensiSiswa.findMany({
     where: { pertemuan: { kelasId, tanggal: { gte: keDbDate(hari[0]), lte: keDbDate(tanggal) } } },
     select: { status: true, pertemuan: { select: { tanggal: true } } },

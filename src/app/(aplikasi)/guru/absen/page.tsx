@@ -3,6 +3,7 @@ import { Ikon } from "@/components/ikon";
 import type { Metadata } from "next";
 import { wajibLogin } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { liburTanggal } from "@/lib/data-libur";
 import { awalBulan, formatTanggal, keDbDate, tanggalLokal, ZONA } from "@/lib/waktu";
 import { LABEL_STATUS_GURU, type StatusGuru } from "@/lib/tipe";
 import { FormAbsenGuru } from "./form-absen-guru";
@@ -14,7 +15,7 @@ const NADA = { HADIR: "hijau", IZIN: "kuning", SAKIT: "merah", DINAS: "biru", CU
 export default async function HalamanAbsenSaya() {
   const u = await wajibLogin();
   const tanggal = tanggalLokal();
-  const [absen, pengaturan, bulanan, riwayat] = await Promise.all([
+  const [absen, pengaturan, bulanan, riwayat, libur] = await Promise.all([
     db.absensiGuru.findUnique({ where: { penggunaId_tanggal: { penggunaId: u.id, tanggal: keDbDate(tanggal) } } }),
     db.pengaturan.findUnique({ where: { id: 1 }, select: { lat: true, lng: true, radiusMeter: true, namaMadrasah: true, alamat: true, batasSinkronJam: true } }),
     db.absensiGuru.groupBy({
@@ -27,6 +28,7 @@ export default async function HalamanAbsenSaya() {
       orderBy: { tanggal: "desc" }, take: 5,
       select: { id: true, tanggal: true, status: true, waktuMasuk: true, jarakMeter: true, dalamRadius: true, keterangan: true },
     }),
+    liburTanggal(tanggal),
   ]);
   const jam = (d: Date) => new Intl.DateTimeFormat("id-ID", { timeZone: ZONA, hour: "2-digit", minute: "2-digit" }).format(d).replace(".", ":");
   const tgl = (d: Date) => new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(d);
@@ -36,7 +38,7 @@ export default async function HalamanAbsenSaya() {
   return (
     <div className="min-w-0 space-y-5">
       <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: "Absen saya" }]} judul="Absen saya" keterangan={`${formatTanggal(tanggal)} · Status kehadiran hari ini`}
-        samping={absen ? <Lencana nada={NADA[absen.status]}>● {LABEL_STATUS_GURU[absen.status]} · {jam(absen.waktuMasuk)} WITA</Lencana> : <Lencana nada="kuning">● Belum absen hari ini</Lencana>} />
+        samping={absen ? <Lencana nada={NADA[absen.status]}>● {LABEL_STATUS_GURU[absen.status]} · {jam(absen.waktuMasuk)} WITA</Lencana> : <Lencana nada="kuning">● {libur ? `Libur: ${libur.nama}, tidak wajib absen` : "Belum absen hari ini"}</Lencana>} />
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <div className="min-w-0">
           {absen ? (

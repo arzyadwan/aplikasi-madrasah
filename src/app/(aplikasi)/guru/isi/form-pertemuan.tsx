@@ -35,7 +35,7 @@ export function FormPertemuan({ data, zona, bolehPengganti }: { data: DataHariIn
   if (item === undefined) return <KosongTenang>Memuat…</KosongTenang>;
   if (item === null) {
     return (
-      <Panel judul="Absen dan jurnal"><KosongTenang>Jadwal tidak ditemukan untuk hari ini.</KosongTenang><TautanTombol href="/guru" varian="garis">Kembali</TautanTombol></Panel>
+      <Panel judul="Absen dan jurnal"><KosongTenang>{data.libur ? `Hari ini libur: ${data.libur}. Tidak ada jurnal yang perlu diisi.` : "Jadwal tidak ditemukan untuk hari ini."}</KosongTenang><TautanTombol href="/guru" varian="garis">Kembali</TautanTombol></Panel>
     );
   }
   return (

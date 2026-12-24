@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import type { Prisma } from "@prisma/client";
 import { wajibLogin } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { TandaLibur } from "@/components/tanda-libur";
 import { hitungStatus, semuaJadwalTanggal } from "@/lib/data-guru";
 import { tanpaGelar } from "@/lib/data-beranda";
 import { formatTanggal, jamLokal, keDbDate, tanggalLokal, validTanggal } from "@/lib/waktu";
@@ -69,7 +70,7 @@ export default async function HalamanJurnal({ searchParams }: PageProps<"/kepala
 
   return (
     <div className="min-w-0 space-y-4">
-      <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: "Jurnal mengajar" }]} judul="Jurnal mengajar"
+      <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: "Jurnal mengajar" }]} judul="Jurnal mengajar" samping={<TandaLibur tanggal={tanggal} />}
         keterangan={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">{formatTanggal(tanggal)}<span aria-hidden="true">·</span>
           <span className="inline-flex items-center gap-2">{sudah.length} dari {semua.length} diperiksa<span className="w-24"><BarProgres segmen={[{ nilai: persenPeriksa, nada: "hijau" }]} /></span></span></span>}
         aksi={<>

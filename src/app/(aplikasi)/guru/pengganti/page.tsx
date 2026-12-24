@@ -1,6 +1,7 @@
 import { KepalaHalaman, KosongTenang, Lencana, NamaAvatar, Panel, Tabel, TautanTombol } from "@/components/ui";
 import type { Metadata } from "next";
 import { wajibLogin } from "@/lib/auth";
+import { TandaLibur } from "@/components/tanda-libur";
 import { semuaJadwalTanggal } from "@/lib/data-guru";
 import { formatTanggal, tanggalLokal } from "@/lib/waktu";
 
@@ -13,7 +14,7 @@ export default async function HalamanPengganti() {
 
   return (
     <div className="space-y-4">
-      <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: "Jadwal saya", href: "/guru" }, { label: "Guru pengganti" }]} judul="Guru pengganti" keterangan={`${formatTanggal(tanggal)} · pilih jadwal yang Anda gantikan`} />
+      <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: "Jadwal saya", href: "/guru" }, { label: "Guru pengganti" }]} judul="Guru pengganti" samping={<TandaLibur tanggal={tanggal} />} keterangan={`${formatTanggal(tanggal)} · pilih jadwal yang Anda gantikan`} />
       <Panel judul="Jadwal guru lain" jumlah={jadwal.length} tanpaPadding>
         {jadwal.length === 0 ? <KosongTenang>Tidak ada jadwal lain hari ini.</KosongTenang> : <>
           <div className="divide-y divide-slate-100 md:hidden">

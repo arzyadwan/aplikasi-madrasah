@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { hitungStatus } from "./buku";
 import { jumlahTatapMuka } from "./data-buku";
 import { db } from "./db";
+import { liburTanggal } from "./data-libur";
 import { materiTerakhir } from "./data-tambahan";
 import { pilihanMapelPengganti } from "./mapel-pengganti";
 import { dariDbDate, formatTanggal, keDbDate, nomorHari } from "./waktu";
@@ -76,11 +77,12 @@ export async function dataHariIni(penggunaId: string, tanggal: string, tambahanJ
   const where: Prisma.JadwalWhereInput = tambahanJadwalId
     ? { hari, OR: [{ guruId: penggunaId }, { id: tambahanJadwalId }] }
     : { hari, guruId: penggunaId };
-  const jadwal = await db.jadwal.findMany({
-    where,
-    include: includeJadwal(tanggal),
-    orderBy: [{ jamMulai: "asc" }],
-  });
+  const [libur, semuaJadwal] = await Promise.all([
+    liburTanggal(tanggal),
+    db.jadwal.findMany({ where, include: includeJadwal(tanggal), orderBy: [{ jamMulai: "asc" }] }),
+  ]);
+  // Saat libur tidak ada jadwal yang ditagih; yang terlanjur diisi tetap tampil
+  const jadwal = libur ? semuaJadwal.filter((j) => j.pertemuan.length) : semuaJadwal;
   const gantian = new Map(await Promise.all(jadwal.filter((j) => j.guruId !== penggunaId)
     .map(async (j) => [j.id, await pilihanPengganti(penggunaId, j)] as const)));
   const pasangan = jadwal.flatMap((j) => [j.mapelId, ...(gantian.get(j.id)?.pilihan.map((m) => m.id) ?? [])].map((mapelId) => ({ kelasId: j.kelasId, mapelId })));
@@ -102,6 +104,7 @@ export async function dataHariIni(penggunaId: string, tanggal: string, tambahanJ
     tanggal,
     tanggalTeks: formatTanggal(tanggal),
     penggunaId,
+    libur: libur?.nama ?? null,
     jadwal: jadwal.map((j) => {
       const ganti = gantian.get(j.id);
       return {
@@ -121,11 +124,11 @@ export async function pilihanPengganti(penggunaId: string, jadwal: { kelasId: st
   return pilihanMapelPengganti({ mapelJadwal: semua.find((m) => m.id === jadwal.mapelId)!, kelasId: jadwal.kelasId, jadwalSaya, semua });
 }
 
-/** Semua jadwal pada tanggal tertentu, untuk guru pengganti / wali kelas */
+/** Semua jadwal pada tanggal tertentu, untuk guru pengganti / wali kelas. Saat libur hanya yang terlanjur diisi. */
 export async function semuaJadwalTanggal(tanggal: string, filter: Prisma.JadwalWhereInput = {}) {
   const peta = await petaJam();
   const jadwal = await db.jadwal.findMany({
-    where: { hari: nomorHari(tanggal), ...filter },
+    where: { hari: nomorHari(tanggal), ...((await liburTanggal(tanggal)) && { pertemuan: { some: { tanggal: keDbDate(tanggal) } } }), ...filter },
     include: {
       kelas: { select: { id: true, nama: true } },
       mapel: { select: { id: true, nama: true } },

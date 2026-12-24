@@ -47,6 +47,7 @@ export function BerandaGuru({ hanyaJadwal = false }: { hanyaJadwal?: boolean }) 
   const pagi = lokal.find(x => x.path === "/api/absen-guru");
   const isian = new Map(lokal.filter(x => x.path === "/api/pertemuan").map(x => [String(x.body.jadwalId), x]));
   const absen = segar ? data?.absenSaya : null;
+  const libur = segar ? data?.data.libur ?? null : null;
   const pagiTerkirim = !!absen || (!!tanggal && bukti === tanggal);
   const jadwal = (data?.data.jadwal ?? []).filter(j => j.milikSaya).sort((a, b) => a.jamMulai - b.jamMulai).map(j => ({
     ...j, antre: isian.get(j.id), keadaan: keadaanJadwal(!!j.pertemuan, j.waktu, segar ? kini : "00:00"),
@@ -94,7 +95,7 @@ export function BerandaGuru({ hanyaJadwal = false }: { hanyaJadwal?: boolean }) 
         }
         return <BarisDaftar key={j.id} akhir={i === jadwal.length - 1} judul={`${j.kelas.nama} · ${singkatMapel(j.mapel.nama)}`}
           sub={`${jamTitik(mulai)}–${jamTitik(selesai)}`} onPress={() => buka(j)} kanan={segar && j.keadaan === "BERJALAN" && !j.antre ? <View style={s.aksi}><T tebal ukuran={12} style={{ color: W.putih }}>Absen &amp; Jurnal</T></View> : <Ket {...ket} />} />;
-      }) : <View style={{ padding: 14 }}><T redup>Tidak ada jadwal mengajar.</T></View>}</KartuDaftar>
+      }) : <View style={{ padding: 14 }}><T redup>{libur ? `Hari ini libur: ${libur}.` : "Tidak ada jadwal mengajar."}</T></View>}</KartuDaftar>
     </View>}
   </>;
 
@@ -125,7 +126,7 @@ export function BerandaGuru({ hanyaJadwal = false }: { hanyaJadwal?: boolean }) 
     <Kartu style={s.absen}>
       <View style={s.atas}>
         <Judul kecil>Absen Pagi</Judul>
-        <Ket jenis={pagiTerkirim ? "ok" : pagi?.galat ? "merah" : "emas"} teks={pagiTerkirim ? "Terkirim" : pagi?.galat ? "Perlu diperbaiki" : pagi ? "Menunggu dikirim" : "Belum absen"} />
+        <Ket jenis={pagiTerkirim ? "ok" : pagi?.galat ? "merah" : libur && !pagi ? "abu" : "emas"} teks={pagiTerkirim ? "Terkirim" : pagi?.galat ? "Perlu diperbaiki" : pagi ? "Menunggu dikirim" : libur ? "Tidak wajib" : "Belum absen"} />
       </View>
       {absen && <Pressable accessibilityRole="button" accessibilityLabel="Lihat bukti absen pagi" onPress={keAbsen} style={s.atas}>
         <View style={{ flex: 1 }}>
@@ -134,7 +135,8 @@ export function BerandaGuru({ hanyaJadwal = false }: { hanyaJadwal?: boolean }) 
         </View>
         {absen.adaFoto && <FotoAman absenId={absen.id} label="Foto absen" style={{ width: 54, height: 54, borderRadius: 8 }} />}
       </Pressable>}
-      {segar && !pagiTerkirim && (!pagi || pagi.galat) && <Tombol judul={pagi?.galat ? "Perbaiki absen" : "Absen sekarang"} onPress={keAbsen} />}
+      {libur && !pagiTerkirim && !pagi && <T redup ukuran={13}>Hari ini libur: {libur}. Tetap bisa absen jika datang ke madrasah.</T>}
+      {segar && !pagiTerkirim && (!pagi || pagi.galat) && <Tombol jenis={libur && !pagi ? "garis" : undefined} judul={pagi?.galat ? "Perbaiki absen" : "Absen sekarang"} onPress={keAbsen} />}
     </Kartu>
     <View style={s.bagian}>
       <T tebal ukuran={12}>AKSES CEPAT</T>

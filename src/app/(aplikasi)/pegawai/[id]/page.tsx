@@ -8,10 +8,12 @@ import { dicatatOperator } from "@/lib/catat-absen";
 import { mulaiJurnal } from "@/lib/data-jam-mengajar";
 import { db } from "@/lib/db";
 import { pekanSekolah } from "@/lib/detail";
+import { daftarLibur } from "@/lib/data-libur";
+import { hariMasuk, liburPada } from "@/lib/libur";
 import { aturDariPengaturan, dihitungSejak, hitungGuruJamMengajar, jpPertemuan, semesterDari } from "@/lib/jam-mengajar";
 import { LABEL_KELOMPOK, validBulan } from "@/lib/rekap-pegawai";
 import { LABEL_STATUS_GURU } from "@/lib/tipe";
-import { HARI_SEKOLAH, NAMA_BULAN, NAMA_HARI, akhirBulan, dariDbDate, formatTanggal, hariSekolah, jamLokal, keDbDate, nomorHari, rentangTanggal, tambahHari, tanggalLokal } from "@/lib/waktu";
+import { HARI_SEKOLAH, NAMA_BULAN, NAMA_HARI, akhirBulan, dariDbDate, formatTanggal, jamLokal, keDbDate, nomorHari, rentangTanggal, tambahHari, tanggalLokal } from "@/lib/waktu";
 
 export const metadata: Metadata = { title: "Detail pegawai" };
 
@@ -83,17 +85,18 @@ export default async function HalamanDetailPegawai({ params, searchParams }: Pag
     db.pertemuan.findMany({ where: { jadwal: { guruId: id }, tanggal: { gte: keDbDate(awal), lte: keDbDate(akhir) } }, select: { jadwalId: true, tanggal: true } }),
     db.pertemuan.findMany({ where: { guruId: id, tanggal: { gte: keDbDate(semester.dari), lte: keDbDate(hariIni < semester.sampai ? hariIni : semester.sampai) } }, select: { guruId: true, tanggal: true, jamMulai: true, jamSelesai: true, pengganti: true } }),
   ]);
+  const libur = await daftarLibur(), masuk = hariMasuk(libur);
   const petaAbsen = new Map(absen.map((a) => [dariDbDate(a.tanggal), a]));
   const mulaiAbsen = absenPertama ? dariDbDate(absenPertama.tanggal) : null;
   // Hari ini belum dihitung tidak absen: orangnya masih bisa absen
-  const tidakAbsen = rentangTanggal(awal, akhir).filter((t) => hariSekolah(t) && mulaiAbsen && t >= mulaiAbsen && t < hariIni && !petaAbsen.has(t));
+  const tidakAbsen = rentangTanggal(awal, akhir).filter((t) => masuk(t) && mulaiAbsen && t >= mulaiAbsen && t < hariIni && !petaAbsen.has(t));
   const banyak = (s: keyof typeof KOTAK) => absen.filter((a) => a.status === s).length;
   const hadir = banyak("HADIR"), lain = (["SAKIT", "IZIN", "DINAS", "CUTI"] as const).filter((s) => banyak(s) > 0).map((s) => `${banyak(s)} ${LABEL_STATUS_GURU[s].toLowerCase()}`);
 
   const sudah = new Set(terisi.map((p) => `${p.jadwalId}|${dariDbDate(p.tanggal)}`));
-  const belumJurnal = rentangTanggal(awal, akhir).filter((t) => hariSekolah(t) && jurnalPertama && t >= jurnalPertama && t < hariIni)
+  const belumJurnal = rentangTanggal(awal, akhir).filter((t) => masuk(t) && jurnalPertama && t >= jurnalPertama && t < hariIni)
     .flatMap((t) => akun.jadwal.filter((j) => j.hari === nomorHari(t) && !sudah.has(`${j.id}|${t}`)).map((j) => ({ kunci: j.id + t, t, kelas: j.kelas.nama, mapel: j.mapel.nama })));
-  const jam = hitungGuruJamMengajar(semester, hariIni, { id, nama }, akun.jadwal, pertemuanJam.map((p) => ({ ...p, tanggal: dariDbDate(p.tanggal) })), atur.kuota);
+  const jam = hitungGuruJamMengajar(semester, hariIni, { id, nama }, akun.jadwal, pertemuanJam.map((p) => ({ ...p, tanggal: dariDbDate(p.tanggal) })), atur.kuota, masuk);
   const mengajar = akun.jadwal.length > 0 || jam.terlaksana > 0;
 
   const dibuka = typeof sp.tanggal === "string" ? petaAbsen.get(sp.tanggal) : undefined;
@@ -123,7 +126,7 @@ export default async function HalamanDetailPegawai({ params, searchParams }: Pag
       <div className="space-y-5">
         <DeretKartuAngka>
           <KartuAngka label={`Hadir ${namaBulan(bulan)}`} nilai={hadir} satuan="hari" keterangan={lain.length ? lain.join(", ") : "Tanpa izin, sakit, dinas, atau cuti"} />
-          <KartuAngka label="Tidak absen" nilai={tidakAbsen.length} satuan="hari" nadaNilai={tidakAbsen.length ? "merah" : undefined} keterangan="Hari sekolah tanpa catatan absen, tidak termasuk hari ini" />
+          <KartuAngka label="Tidak absen" nilai={tidakAbsen.length} satuan="hari" nadaNilai={tidakAbsen.length ? "merah" : undefined} keterangan="Hari sekolah tanpa catatan absen, tidak termasuk hari libur dan hari ini" />
           <KartuAngka label="Jam mengajar semester ini" nilai={mengajar ? jam.terlaksana : "–"} penyebut={mengajar ? jam.jpSeharusnya : undefined} satuan={mengajar ? "JP" : undefined} keterangan={mengajar ? `Dibanding jadwalnya sejak ${formatTanggal(semester.dari, false)}` : "Tidak mengajar"} />
           <KartuAngka label="Jurnal belum diisi" nilai={mengajar ? belumJurnal.length : "–"} nadaNilai={belumJurnal.length ? "merah" : undefined}
             keterangan={!mengajar ? "Tidak mengajar" : belumJurnal.length ? `${belumJurnal.slice(-3).map((b) => `${tglPendek(b.t)} ${b.kelas}`).join(", ")}${belumJurnal.length > 3 ? `, dan ${belumJurnal.length - 3} lagi` : ""}` : "Semua pelajaran bulan ini sudah diisi"} />
@@ -141,10 +144,11 @@ export default async function HalamanDetailPegawai({ params, searchParams }: Pag
                   if (!t) return <span key={`k${i}`} />;
                   const a = petaAbsen.get(t);
                   const alpa = tidakAbsen.includes(t);
-                  const isi = <><b className="block font-semibold text-slate-900">{Number(t.slice(8))}</b><span className="block leading-tight break-words">{a ? (a.status === "HADIR" ? pukul(a.waktuMasuk) : LABEL_STATUS_GURU[a.status]) : alpa ? "Tidak absen" : t === hariIni ? "Belum absen" : ""}</span>
+                  const hariLibur = liburPada(libur, t);
+                  const isi = <><b className="block font-semibold text-slate-900">{Number(t.slice(8))}</b><span className="block leading-tight break-words">{a ? (a.status === "HADIR" ? pukul(a.waktuMasuk) : LABEL_STATUS_GURU[a.status]) : hariLibur ? "Libur" : alpa ? "Tidak absen" : t === hariIni ? "Belum absen" : ""}</span>
                     {a?.dalamRadius === false && <span className="block leading-tight text-red-700">Luar area</span>}</>;
-                  const gaya = `block min-h-[58px] min-w-0 rounded-lg border p-1.5 text-[11.5px] tabular-nums sm:px-2.5 sm:py-2 sm:text-[12.5px] ${a ? KOTAK[a.status] : alpa ? "border-red-200 bg-red-50 text-red-700" : "border-dashed border-slate-200 text-slate-500"}`;
-                  return a ? <Link key={t} scroll={false} href={keAbsen(t)} aria-label={`${formatTanggal(t)}, ${LABEL_STATUS_GURU[a.status]}, lihat rincian`} className={`${gaya} hover:border-slate-400`}>{isi}</Link> : <div key={t} className={gaya}>{isi}</div>;
+                  const gaya = `block min-h-[58px] min-w-0 rounded-lg border p-1.5 text-[11.5px] tabular-nums sm:px-2.5 sm:py-2 sm:text-[12.5px] ${a ? KOTAK[a.status] : hariLibur ? "border-amber-200 bg-amber-50 text-amber-800" : alpa ? "border-red-200 bg-red-50 text-red-700" : "border-dashed border-slate-200 text-slate-500"}`;
+                  return a ? <Link key={t} scroll={false} href={keAbsen(t)} aria-label={`${formatTanggal(t)}, ${LABEL_STATUS_GURU[a.status]}, lihat rincian`} className={`${gaya} hover:border-slate-400`}>{isi}</Link> : <div key={t} className={gaya} title={hariLibur?.nama}>{isi}</div>;
                 })}
               </div>
               <p className="mt-3 text-xs text-slate-500">Jam pada kotak adalah waktu absen masuk. Ketuk tanggalnya untuk melihat foto, lokasi, dan keterangan.</p>

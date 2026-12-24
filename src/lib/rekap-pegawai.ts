@@ -1,4 +1,5 @@
 import { jpPertemuan } from "./jam-mengajar";
+import { hariMasuk, type Libur } from "./libur";
 import { akhirBulan, hariSekolah, nomorHari, rentangTanggal, tambahHari } from "./waktu";
 import type { StatusGuru } from "./tipe";
 
@@ -30,6 +31,7 @@ export type DataRekap = {
   absensi: readonly { penggunaId: string; tanggal: string; status: StatusGuru }[];
   manual: readonly (ManualRekap & { pegawaiId: string })[];
   tarif: readonly { berlakuMulai: string; rupiah: number }[];
+  libur?: readonly Libur[];
 };
 
 /** null = tidak ada datanya (sel dikosongkan), bukan nol */
@@ -55,6 +57,8 @@ export type HasilRekap = {
   sampai: string;
   berjalan: boolean;
   hariKerja: number;
+  /** Hari sekolah yang diliburkan pada periode ini */
+  hariLibur: number;
   tarif: number | null;
   kelompok: { kelompok: Kelompok; baris: BarisRekap[] }[];
   total: { pegawai: number; jplTerlaksana: number; jplPengganti: number; jplSeharusnya: number; gaji: number | null };
@@ -73,7 +77,8 @@ export function hitungRekapPegawai(d: DataRekap): HasilRekap {
   const awal = `${d.bulan}-01`;
   const akhir = akhirBulan(awal);
   const sampai = d.hariIni < akhir ? d.hariIni : akhir;
-  const hari = awal <= sampai ? rentangTanggal(awal, sampai).filter(hariSekolah) : [];
+  const hariBiasa = awal <= sampai ? rentangTanggal(awal, sampai).filter(hariSekolah) : [];
+  const hari = hariBiasa.filter(hariMasuk(d.libur ?? []));
   // Hari ini belum selesai, jadi belum bisa disebut alpa
   const kemarin = tambahHari(d.hariIni, -1);
   const hariAlpa = d.mulaiAbsen ? hari.filter((t) => t >= d.mulaiAbsen! && t <= kemarin) : [];
@@ -105,7 +110,7 @@ export function hitungRekapPegawai(d: DataRekap): HasilRekap {
       jplPengganti: mengajar ? jp(temu.filter((t) => t.pengganti)) : null,
       gaji: terlaksana == null || tarif == null ? null : terlaksana * tarif,
       ...hadir,
-      persen: hadir.kehadiran == null || !hari.length ? null : hadir.kehadiran / hari.length,
+      persen: hadir.kehadiran == null || !hari.length ? null : Math.min(1, hadir.kehadiran / hari.length), // yang datang saat libur bisa melebihi hari kerja
       wKamar: m?.wKamar ?? null, piket: m?.piket ?? null, pengajaranPondok: m?.pengajaranPondok ?? null,
       suratTugas: m?.suratTugas ?? null, lainLain: m?.lainLain ?? null, ket: m?.ket ?? null,
     };
@@ -125,7 +130,7 @@ export function hitungRekapPegawai(d: DataRekap): HasilRekap {
   const semua = kelompok.flatMap((k) => k.baris);
   const jumlah = (f: (b: BarisRekap) => number | null) => semua.reduce((n, b) => n + (f(b) ?? 0), 0);
   return {
-    bulan: d.bulan, sampai, berjalan: d.hariIni < akhir, hariKerja: hari.length, tarif, kelompok,
+    bulan: d.bulan, sampai, berjalan: d.hariIni < akhir, hariKerja: hari.length, hariLibur: hariBiasa.length - hari.length, tarif, kelompok,
     total: {
       pegawai: semua.length,
       jplTerlaksana: jumlah((b) => b.jplTerlaksana), jplPengganti: jumlah((b) => b.jplPengganti), jplSeharusnya: jumlah((b) => b.jplSeharusnya),

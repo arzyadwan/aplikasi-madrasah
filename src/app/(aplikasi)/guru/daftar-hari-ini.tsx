@@ -45,7 +45,7 @@ export function DaftarHariIni({ data: dataServer, zona }: { data: DataHariIni; z
       )}
       <Panel judul="Jadwal mengajar" jumlah={jadwal.length} keterangan={jadwal.length ? `${selesai} dari ${jadwal.length} sudah diisi` : undefined} tanpaPadding>
       {jadwal.length === 0 && (
-        <KosongTenang>Tidak ada jadwal mengajar hari ini.</KosongTenang>
+        <KosongTenang>{data.libur ? `Hari ini libur: ${data.libur}.` : "Tidak ada jadwal mengajar hari ini."}</KosongTenang>
       )}
       <ul className="divide-y divide-slate-100">
         {jadwal.map((j) => {
