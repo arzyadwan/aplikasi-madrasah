@@ -7,15 +7,18 @@ import { JADWAL_MAPEL } from "@/lib/menu";
 import { db } from "@/lib/db";
 import { tanpaGelar } from "@/lib/data-beranda";
 import { HARI_SEKOLAH, NAMA_HARI, nomorHari, tanggalLokal } from "@/lib/waktu";
+import Link from "next/link";
 import { FormAksi } from "@/components/form-aksi";
 import { jpPertemuan } from "@/lib/jam-mengajar";
 import { kodeMapel } from "@/lib/mapel-pengganti";
-import { hapusJadwal, tambahJadwal } from "./aksi";
+import { hapusJadwal, simpanJadwal } from "./aksi";
 import JadwalHP, { type BarisHP } from "./jadwal-hp";
+import { IsianJam } from "./isian-jam";
 
 export const metadata: Metadata = { title: "Jadwal Pelajaran" };
 
 const HARI = HARI_SEKOLAH;
+const titik = (jam: string) => jam.replace(":", ".");
 const jumlahJam = (daftar: readonly { jamMulai: number; jamSelesai: number }[]) => daftar.reduce((n, j) => n + jpPertemuan(j.jamMulai, j.jamSelesai), 0);
 
 export default async function HalamanJadwal({ searchParams }: PageProps<"/admin/jadwal">) {
@@ -100,33 +103,58 @@ export default async function HalamanJadwal({ searchParams }: PageProps<"/admin/
   const hariIni = nomorHari(tanggalLokal());
   const hariAwal = HARI.includes(hariIni) ? hariIni : HARI[0];
 
+  const alamat = (tambahan: Record<string, string>) => `/admin/jadwal?${new URLSearchParams({ kelas: terpilih?.id ?? "", ...tambahan })}`;
+  const alamatIsi = (hari: number, mulai: number) => alamat({ hari: String(hari), jam: String(mulai) });
+  const ubah = jadwal.find((j) => j.id === sp.ubah);
+  const isiHari = Number(sp.hari), isiJam = Number(sp.jam);
+  const isi = !ubah && HARI.includes(isiHari) && jam.some((x) => x.jamKe === isiJam) ? { hari: isiHari, jamMulai: isiJam } : undefined;
+  // Guru yang sudah nonaktif tetap ditampilkan di jadwal lamanya, supaya operator melihat siapa yang harus diganti
+  const guruNonaktif = ubah && !guru.some((g) => g.id === ubah.guruId) ? { id: ubah.guruId, nama: ubah.guru.nama } : undefined;
+
+  const formJadwal = (j: { id?: string; hari: number; jamMulai?: number; jamSelesai?: number; mapelId?: string; guruId?: string }) => <>
+    {jam.length === 0 && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-800">Atur jam pelajaran dulu di menu Pengaturan.</p>}
+    <FormAksi aksi={simpanJadwal} kosongkan={!j.id} tombol={j.id ? "Simpan perubahan" : "Tambah jadwal"} gayaTombol="sm:col-span-2 justify-self-start" className="grid gap-4 sm:grid-cols-2">
+      <input type="hidden" name="kelasId" value={terpilih!.id} />
+      {j.id && <input type="hidden" name="id" value={j.id} />}
+      <label className="sm:col-span-2">Hari
+        <select name="hari" className="masukan" defaultValue={j.hari}>{HARI.map((h) => <option key={h} value={h}>{NAMA_HARI[h]}</option>)}</select>
+      </label>
+      <IsianJam jam={jam} mulai={j.jamMulai} selesai={j.jamSelesai} />
+      <label className="sm:col-span-2">Mata pelajaran
+        <select name="mapelId" required className="masukan" defaultValue={j.mapelId ?? ""}><option value="" disabled>Pilih mata pelajaran</option>{mapel.map((m) => <option key={m.id} value={m.id}>{m.nama}</option>)}</select>
+      </label>
+      <label className="sm:col-span-2">Guru
+        <select name="guruId" required className="masukan" defaultValue={j.guruId ?? ""}><option value="" disabled>Pilih guru</option>
+          {guruNonaktif && j.id && <option value={guruNonaktif.id}>{guruNonaktif.nama} (nonaktif)</option>}
+          {guru.map((g) => <option key={g.id} value={g.id}>{g.nama}</option>)}</select>
+      </label>
+    </FormAksi>
+  </>;
+
   return (
     <div className="min-w-0 space-y-5">
       <KepalaHalaman jejak={[{ label: "Data madrasah" }, { label: JADWAL_MAPEL.judul }]} judul={JADWAL_MAPEL.judul} tab={{ daftar: JADWAL_MAPEL.tab, aktif: "/admin/jadwal" }}
-        keterangan="Jadwal tetap per kelas dan sebaran mengajar guru per pekan."
+        keterangan="Klik pelajaran untuk mengubahnya, atau kotak kosong untuk mengisinya."
         aksi={terpilih && (
           <PanelGeser tombol="Tambah jadwal" judul={`Tambah jadwal ${terpilih.nama}`} keterangan="Jadwal yang bentrok dengan kelas atau guru lain akan ditolak.">
-            {jam.length === 0 && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-800">Atur jam pelajaran dulu di menu Pengaturan.</p>}
-            <FormAksi aksi={tambahJadwal} kosongkan tombol="Tambah jadwal" gayaTombol="sm:col-span-2 justify-self-start" className="grid gap-4 sm:grid-cols-2">
-              <input type="hidden" name="kelasId" value={terpilih.id} />
-              <label className="sm:col-span-2">Hari
-                <select name="hari" className="masukan">{HARI.map((h) => <option key={h} value={h}>{NAMA_HARI[h]}</option>)}</select>
-              </label>
-              <label>Jam mulai
-                <select name="jamMulai" className="masukan">{jam.map((j) => <option key={j.jamKe} value={j.jamKe}>Jam {j.jamKe} ({j.mulai})</option>)}</select>
-              </label>
-              <label>Jam selesai
-                <select name="jamSelesai" className="masukan" defaultValue={jam[1]?.jamKe}>{jam.map((j) => <option key={j.jamKe} value={j.jamKe}>Jam {j.jamKe} ({j.selesai})</option>)}</select>
-              </label>
-              <label className="sm:col-span-2">Mata pelajaran
-                <select name="mapelId" className="masukan">{mapel.map((m) => <option key={m.id} value={m.id}>{m.nama}</option>)}</select>
-              </label>
-              <label className="sm:col-span-2">Guru
-                <select name="guruId" className="masukan">{guru.map((g) => <option key={g.id} value={g.id}>{g.nama}</option>)}</select>
-              </label>
-            </FormAksi>
+            {formJadwal({ hari: hariAwal })}
           </PanelGeser>
         )} />
+
+      {ubah && (
+        <PanelGeser key={ubah.id} terbuka tutupKe={alamat({})} judul={`Ubah ${ubah.mapel.nama}`} keterangan={`Kelas ${terpilih.nama}. Jurnal yang sudah diisi tidak ikut berubah.`}>
+          {formJadwal(ubah)}
+          <FormAksi aksi={hapusJadwal} tombol="Hapus dari jadwal" varianTombol="bahaya" className="mt-7 grid justify-items-start gap-3 border-t border-slate-200 pt-5"
+            konfirmasi={`Hapus ${ubah.mapel.nama} ${NAMA_HARI[ubah.hari]} jam ${ubah.jamMulai}${ubah.jamSelesai > ubah.jamMulai ? ` sampai ${ubah.jamSelesai}` : ""} dari jadwal ${terpilih.nama}?`}>
+            <input type="hidden" name="id" value={ubah.id} />
+          </FormAksi>
+        </PanelGeser>
+      )}
+      {isi && terpilih && (
+        <PanelGeser key={`${isi.hari}-${isi.jamMulai}`} terbuka tutupKe={alamat({})} judul={`Isi ${NAMA_HARI[isi.hari]} jam ${isi.jamMulai}`} keterangan={`Kelas ${terpilih.nama}. Jadwal yang bentrok akan ditolak.`}>
+          {formJadwal(isi)}
+        </PanelGeser>
+      )}
 
       <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3.5 lg:flex-row lg:items-center lg:justify-between">
         <DeretChip label="Pilih kelas">
@@ -145,7 +173,7 @@ export default async function HalamanJadwal({ searchParams }: PageProps<"/admin/
             namaHari={NAMA_HARI}
             baris={barisHP}
             hariAwal={hariAwal}
-            hapusJadwal={hapusJadwal}
+            alamat={alamat({})}
           />
         </div>
       )}
@@ -155,11 +183,11 @@ export default async function HalamanJadwal({ searchParams }: PageProps<"/admin/
           <table className="w-full min-w-[980px] table-fixed border-collapse text-left">
             <thead>
               <tr className="border-b border-slate-200">
-                <th className="w-[120px] px-4 py-3 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">Waktu</th>
+                <th className="w-[120px] px-4 py-3 text-xs font-semibold text-slate-600">Waktu</th>
                 {HARI.map((h) => (
                   <th key={h} className="border-l border-slate-100 px-3 py-3">
                     <span className="flex items-baseline justify-between text-[13px] font-semibold text-slate-900">{NAMA_HARI[h]}
-                      <span className="text-[11px] font-normal text-slate-400">{jumlahJam(jadwal.filter((j) => j.hari === h))} jam</span></span>
+                      <span className="text-xs font-normal text-slate-400">{jumlahJam(jadwal.filter((j) => j.hari === h))} jam</span></span>
                   </th>
                 ))}
               </tr>
@@ -168,11 +196,11 @@ export default async function HalamanJadwal({ searchParams }: PageProps<"/admin/
               {baris.map((r, ri) => (
                 <tr key={ri} className={"jeda" in r ? "border-b border-slate-100 bg-slate-50/80" : "border-b border-slate-100 last:border-0"}>
                   {"jeda" in r ? (
-                    <td className="px-4 py-1.5 text-[11.5px] text-slate-500 tabular-nums">{r.jeda[0]}–{r.jeda[1]}<span className="ml-1.5">Istirahat</span></td>
+                    <td className="px-4 py-1.5 text-xs text-slate-500 tabular-nums">{titik(r.jeda[0])}–{titik(r.jeda[1])}<span className="ml-1.5">Istirahat</span></td>
                   ) : (
                     <td className="px-4 py-2 align-middle">
                       <p className="text-[13px] font-semibold text-slate-900">Jam {r.jam}</p>
-                      <p className="text-[11.5px] text-slate-400 tabular-nums">{mulai(r.jam)}–{selesai(r.jam)}</p>
+                      <p className="text-xs text-slate-400 tabular-nums">{titik(mulai(r.jam))}–{titik(selesai(r.jam))}</p>
                     </td>
                   )}
                   {HARI.map((h) => {
@@ -185,21 +213,18 @@ export default async function HalamanJadwal({ searchParams }: PageProps<"/admin/
                     return (
                       <td key={h} rowSpan={span} className="h-px border-l border-slate-100 p-1.5 align-top">
                         {j ? (
-                          <div className="group relative flex h-full min-h-12 flex-col rounded-lg border border-slate-200 bg-white p-2 transition-colors hover:border-slate-300">
+                          <Link href={alamat({ ubah: j.id })} scroll={false} aria-label={`Ubah ${j.mapel.nama}, ${NAMA_HARI[h]} jam ${j.jamMulai}`}
+                            className="flex h-full min-h-12 flex-col rounded-lg border border-slate-200 bg-white p-2 transition-colors hover:border-utama-600 hover:bg-utama-50/40">
                             <span className="flex items-center gap-1.5">
-                              <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-slate-600">{j.mapel.kode || kodeMapel(j.mapel.nama)}</span>
-                              <span className="text-[11px] text-slate-400 tabular-nums">{jpPertemuan(j.jamMulai, j.jamSelesai)} jam</span>
+                              <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-xs font-semibold text-slate-700">{j.mapel.kode || kodeMapel(j.mapel.nama)}</span>
+                              <span className="text-xs text-slate-400 tabular-nums">{jpPertemuan(j.jamMulai, j.jamSelesai)} jam</span>
                             </span>
-                            <p className="mt-1.5 text-[12.5px] leading-snug font-semibold text-slate-900">{j.mapel.nama}</p>
-                            <p className="truncate text-[11.5px] text-slate-500">{tanpaGelar(j.guru.nama)}</p>
-                            <FormAksi aksi={hapusJadwal} tombol="Hapus" varianTombol="teks" kecil gayaTombol="h-6 px-1.5 text-[11px] text-slate-600! hover:bg-slate-100"
-                              konfirmasi={`Hapus ${j.mapel.nama} ${NAMA_HARI[h]} jam ${j.jamMulai}–${j.jamSelesai}?`}
-                              className="absolute top-1.5 right-1.5 flex flex-col items-end opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-                              <input type="hidden" name="id" value={j.id} />
-                            </FormAksi>
-                          </div>
+                            <span className="mt-1.5 text-[12.5px] leading-snug font-semibold text-slate-900">{j.mapel.nama}</span>
+                            <span className="truncate text-xs text-slate-500">{tanpaGelar(j.guru.nama)}</span>
+                            {!guru.some((g) => g.id === j.guruId) && <span className="text-xs font-medium text-red-700">Guru nonaktif, pilih guru lain</span>}
+                          </Link>
                         ) : (
-                          <div className="grid h-full min-h-12 place-items-center rounded-lg border border-dashed border-slate-200 text-[11.5px] text-slate-400">Kosong</div>
+                          <Link href={alamatIsi(h, r.jam)} scroll={false} aria-label={`Isi ${NAMA_HARI[h]} jam ${r.jam}`} className="grid h-full min-h-12 place-items-center rounded-lg border border-dashed border-slate-200 text-xs text-slate-400 transition-colors hover:border-utama-600 hover:text-utama-700">Kosong</Link>
                         )}
                       </td>
                     );

@@ -112,15 +112,18 @@ async function demo() {
   }
 
   if ((await db.jadwal.count()) === 0) {
-    // 4 blok x 2 jam per hari, Senin–Sabtu. Pergeseran per kelas mencegah guru bentrok.
+    // 4 pelajaran per hari sekolah (libur Jumat), dengan lama 1, 2, atau 3 jam. Potongan jamnya sama untuk semua kelas,
+    // jadi pergeseran mapel per kelas cukup untuk mencegah guru bentrok.
+    const LAMA = [[2, 2, 2, 2], [3, 1, 2, 2], [1, 3, 2, 2], [2, 2, 3, 1], [2, 1, 3, 2], [3, 2, 1, 2]];
     const data = [];
     for (const [k, kl] of kelas.entries()) {
-      for (let hari = 1; hari <= 6; hari++) {
+      for (const [d, hari] of [1, 2, 3, 4, 6, 0].entries()) {
         for (let blok = 0; blok < 4; blok++) {
-          const b = (hari - 1) * 4 + blok;
+          const b = d * 4 + blok;
           const m = (b + k * 4) % mapel.length;
+          const jamMulai = LAMA[d].slice(0, blok).reduce((n, x) => n + x, 1);
           data.push({
-            hari, jamMulai: blok * 2 + 1, jamSelesai: blok * 2 + 2,
+            hari, jamMulai, jamSelesai: jamMulai + LAMA[d][blok] - 1,
             kelasId: kl.id, mapelId: mapel[m].id, guruId: guru[m].id,
           });
         }
