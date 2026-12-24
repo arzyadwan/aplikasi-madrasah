@@ -23,7 +23,7 @@ export type Saya = {
   pengguna: Pengguna;
   /** Belum ada pada server lama */
   profil?: { nip: string | null; mapel: string[] };
-  madrasah: { nama: string; lat: number | null; lng: number | null; radiusMeter: number };
+  madrasah: { nama: string; lat: number | null; lng: number | null; radiusMeter: number; /** Belum ada pada server lama */ tolakLuarRadius?: boolean };
   zona: string;
   tanggal: string;
   batasSinkronJam: number;
@@ -81,7 +81,11 @@ export type AbsenSaya = {
   adaFoto: boolean;
 };
 
-export type ResponsHariIni = { data: DataHariIni; absenSaya: AbsenSaya | null };
+export type ResponsHariIni = {
+  data: DataHariIni; absenSaya: AbsenSaya | null;
+  /** Sabtu sampai Kamis pekan ini; belum ada pada server lama */
+  sepekan?: { tanggal: string; libur: string | null; jadwal: { id: string; waktu: string; kelas: string; mapel: string }[] }[];
+};
 
 export type JadwalUmum = {
   id: string;
@@ -98,7 +102,7 @@ export type JadwalUmum = {
 
 /** Satu pertemuan yang sudah tercatat, untuk Riwayat dan Detail Pertemuan */
 export type Pertemuan = {
-  id: string; tanggal: string; jamMulai: number; jamSelesai: number; kelas: string; mapel: string; namaGuru: string; pengganti: boolean;
+  id: string; tanggal: string; jamMulai: number; jamSelesai: number; /** Belum ada pada server lama */ waktu?: string; kelas: string; mapel: string; namaGuru: string; pengganti: boolean; /** Belum ada pada server lama */ menggantikan?: string | null;
   materi: string; kd: string | null; catatan: string | null; rekap: Rekap; tidakHadir: ItemJurnal["tidakHadir"];
   diperiksa: boolean; catatanKepala: string | null;
 };
@@ -110,6 +114,8 @@ export type ResponsWali = {
   jadwal: JadwalUmum[];
   siswa: { id: string; nama: string; nis: string | null }[];
   status: Record<string, Record<string, StatusSiswa>>;
+  /** Alasan tidak masuk per siswa; belum ada pada server lama */
+  keterangan?: Record<string, string>;
   sepekan?: { tanggal: string; persen: number | null }[];
 };
 
@@ -142,7 +148,7 @@ export type ResponsPantauan = {
 };
 
 export type ItemJurnal = {
-  id: string; tanggal: string; jamMulai: number; jamSelesai: number; kelas: string; mapel: string; guru: string; menggantikan: string | null; mapelSemula?: string | null;
+  id: string; tanggal: string; jamMulai: number; jamSelesai: number; /** Belum ada pada server lama */ waktu?: string; kelas: string; mapel: string; guru: string; menggantikan: string | null; mapelSemula?: string | null;
   materi: string; kd: string | null; catatan: string | null; rekap: Rekap;
   tidakHadir: { nama: string; status: StatusSiswa; keterangan: string | null }[];
   diperiksa: boolean; diperiksaOleh: string | null; catatanKepala: string | null;
@@ -153,3 +159,7 @@ export type ItemKehadiranGuru = {
   absen: { id: string; status: StatusGuru; waktuMasuk: string; jarakMeter: number | null; dalamRadius: boolean | null;
     keterangan: string | null; adaFoto: boolean; lat: number | null; lng: number | null } | null;
 };
+
+/** "26 hadir, 1 sakit"; yang nol tidak disebut. */
+export const teksRekap = (r: Rekap) => (["H", "S", "I", "A"] as const).filter((k) => k === "H" || r[k])
+  .map((k) => `${r[k] ?? 0} ${LABEL_STATUS_SISWA[k].toLowerCase()}`).join(", ");

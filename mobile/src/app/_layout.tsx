@@ -8,7 +8,8 @@ import { PlusJakartaSans_800ExtraBold as Jakarta800 } from "@expo-google-fonts/p
 import { SplashScreen, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { PenyediaSesi, useSesi } from "@/lib/sesi";
-import { StatusSinkron } from "@/components/status-sinkron";
+import { PengirimOtomatis } from "@/components/status-sinkron";
+import { Kabar } from "@/components/buku";
 import { huruf, W } from "@/components/ui";
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -32,17 +33,17 @@ function Navigasi() {
     <><StatusBar style="light" />
     <Stack screenOptions={{
       headerStyle: { backgroundColor: W.utamaTua }, headerTintColor: W.putih, headerTitleStyle: { ...huruf(700), fontSize: 20 }, headerShadowVisible: false,
-      headerRight: () => <StatusSinkron />,
     }}>
       <Stack.Protected guard={login}>
         <Stack.Screen name="(tab)" options={{ headerShown: false }} />
         <Stack.Screen name="isi/[jadwalId]" options={{ title: "Absen & Catatan", headerShown: false }} />
         <Stack.Screen name="absen" options={{ title: "Absen Pagi", headerShown: false }} />
-        <Stack.Screen name="terkirim" options={{ title: "Terkirim", headerShown: false, gestureEnabled: false, animation: "fade" }} />
       </Stack.Protected>
       <Stack.Protected guard={!login}>
         <Stack.Screen name="login" options={{ headerShown: false }} />
       </Stack.Protected>
-    </Stack></>
+    </Stack>
+    {login && <PengirimOtomatis />}
+    <Kabar /></>
   );
 }

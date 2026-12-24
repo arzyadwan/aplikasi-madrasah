@@ -1,80 +1,78 @@
 import { memo, useRef, useState, type ComponentRef } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { Ket, WARNA_SISWA } from "@/components/jam";
-import { Kartu, Layar, T, Tombol, W } from "@/components/ui";
-import { HeroSub } from "@/components/v2";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Cap, Lembar, Ruang } from "@/components/buku";
+import { T, Tombol, W } from "@/components/ui";
 import { LABEL_STATUS_SISWA, type PertemuanBuku, type ResponsBuku, type StatusSiswa } from "@/lib/tipe";
 import { formatTanggal, teksJam } from "@/lib/waktu";
 
+const WARNA_SISWA: Record<StatusSiswa, { latar: string; teks: string }> = {
+  H: { latar: W.utamaMuda, teks: W.utamaTua }, S: { latar: W.biruMuda, teks: W.biru },
+  I: { latar: W.kuningMuda, teks: W.kuning }, A: { latar: W.merahMuda, teks: W.merah },
+};
 const STATUS_LABEL: Record<StatusSiswa, string> = { H: "hadir", S: "sakit", I: "izin", A: "alpa" };
 
 type DataSiswa = ResponsBuku["siswa"][number];
 
-/** Kehadiran tiap siswa per pertemuan, seperti buku absen kertas. */
-export function TabelSiswa({ konteks, siswa, pertemuan, onKembali, onPertemuan }: {
-  konteks: string; siswa: DataSiswa[]; pertemuan: PertemuanBuku[]; onKembali: () => void; onPertemuan: (p: PertemuanBuku) => void;
+export const TabelSiswa = memo(function TabelSiswa({ siswa, pertemuan, onPertemuan }: {
+  siswa: DataSiswa[]; pertemuan: PertemuanBuku[]; onPertemuan: (p: PertemuanBuku) => void;
 }) {
   const [terpilih, setTerpilih] = useState<DataSiswa | null>(null);
   const gulir = useRef<ComponentRef<typeof ScrollView>>(null);
-  // Pertemuan terbaru terlihat lebih dulu. Di Android gulirnya diabaikan bila isi belum selesai ditata, jadi tunggu sebentar.
-  const keTerbaru = () => { setTimeout(() => gulir.current?.scrollToEnd({ animated: false }), 100); };
-
+  const keTerbaru = () => {
+    // Android dapat mengabaikan gulir sebelum ukuran tabel siap.
+    setTimeout(() => gulir.current?.scrollToEnd({ animated: false }), 100);
+  };
   return <>
-    <Layar penuh>
-      <HeroSub terang judul="Tabel siswa" sub={konteks} onKembali={onKembali} />
-      <T redup ukuran={13}>Ketuk nama untuk rekap siswa, nomor untuk isi pertemuan. Titik berarti hadir.</T>
-      <Kartu style={b.tabel}>
+      <View style={b.tabel}>
         <View style={b.kiri}>
-          <View style={b.kepalaNama}><T ukuran={13} tebal>Nama siswa</T></View>
-          {siswa.map((item, i) => <BarisTetap key={item.id} siswa={item} nomor={i + 1} onPress={() => setTerpilih(item)} />)}
+          <View style={[b.barisTetap, b.kepala]}><T ukuran={14} tebal style={b.nomor}>No</T><T ukuran={14} tebal style={b.nama}>Nama siswa</T></View>
+          {siswa.map((item, i) => <BarisTetap key={item.id} siswa={item} nomor={i + 1} onSiswa={setTerpilih} />)}
         </View>
-        <ScrollView ref={gulir} horizontal style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} showsHorizontalScrollIndicator={false} onContentSizeChange={keTerbaru}>
+        <ScrollView ref={gulir} horizontal style={{ flex: 1 }} onContentSizeChange={keTerbaru}>
           <View style={{ flexGrow: 1 }}>
             <View style={[b.tengahBaris, b.kepala]}>
               {pertemuan.map(p => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`Lihat pertemuan ke-${p.ke}`} onPress={() => onPertemuan(p)} style={b.sel}>
                 <T ukuran={13} tebal style={{ color: W.utamaTua }}>{p.ke}</T>
               </Pressable>)}
+              <View style={b.persen}><T ukuran={14} tebal>Hadir</T></View>
             </View>
-            {siswa.map(item => <BarisTengah key={item.id} siswa={item} onSiswa={setTerpilih} />)}
+            {siswa.map(item => <BarisTengah key={item.id} siswa={item} jumlah={pertemuan.length} onSiswa={setTerpilih} />)}
           </View>
         </ScrollView>
-        <View style={b.kanan}>
-          <View style={[b.kepalaPersen, b.kepala]}><T ukuran={13} tebal>%</T></View>
-          {siswa.map(item => <BarisPersen key={item.id} siswa={item} />)}
-        </View>
-      </Kartu>
-    </Layar>
+      </View>
+      <Ruang><T redup ukuran={14.5}>Titik berarti hadir. Geser ke samping untuk pertemuan lain.</T></Ruang>
     <SheetSiswa siswa={terpilih} pertemuan={pertemuan} onTutup={() => setTerpilih(null)} />
   </>;
-}
+});
 
-const BarisTengah = memo(function BarisTengah({ siswa, onSiswa }: { siswa: DataSiswa; onSiswa: (siswa: DataSiswa) => void }) {
+const BarisTengah = memo(function BarisTengah({ siswa, jumlah, onSiswa }: { siswa: DataSiswa; jumlah: number; onSiswa: (siswa: DataSiswa) => void }) {
   // Nama, status, dan persennya sudah dibacakan oleh kolom nama
   return (
     <Pressable accessible={false} importantForAccessibility="no-hide-descendants" onPress={() => onSiswa(siswa)} style={[b.tengahBaris, b.selGaris]}>
-      {siswa.status.map((status, index) => (
+      {Array.from({ length: jumlah }, (_, index) => siswa.status[index]).map((status, index) => (
         <View key={index} style={b.sel}>
           {status === "H" ? (
             <View style={b.titikHadir} />
           ) : status ? (
-            <View style={[b.statusKotak, { backgroundColor: WARNA_SISWA[status].kuat }]}>
-              <T ukuran={13} tebal style={{ color: W.putih }}>{status}</T>
+            <View style={[b.statusKotak, { backgroundColor: status === "S" ? W.biru : status === "I" ? W.emas : W.merah }]}>
+              <T ukuran={13} tebal style={{ color: status === "I" ? W.emasTua : W.putih }}>{status}</T>
             </View>
           ) : null}
         </View>
       ))}
+      <BarisPersen siswa={siswa} />
     </Pressable>
   );
 });
 
-function BarisTetap({
+const BarisTetap = memo(function BarisTetap({
   siswa,
   nomor,
-  onPress,
+  onSiswa,
 }: {
   siswa: DataSiswa;
   nomor: number;
-  onPress: () => void;
+  onSiswa: (siswa: DataSiswa) => void;
 }) {
   const tidakHadir = siswa.status.flatMap((status, index) => (status && status !== "H" ? [`${STATUS_LABEL[status]} pertemuan ${index + 1}`] : []));
 
@@ -82,17 +80,14 @@ function BarisTetap({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${nomor}. ${siswa.nama}, ${siswa.persen == null ? "persen belum tersedia" : `hadir ${siswa.persen}%`}${tidakHadir.length ? `, ${tidakHadir.join(", ")}` : ""}`}
-      onPress={onPress}
+      onPress={() => onSiswa(siswa)}
       style={b.barisTetap}
     >
-      <View style={b.nama}>
-        <T ukuran={13} tebal numberOfLines={2}>
-          {siswa.nama}
-        </T>
-      </View>
+      <T ukuran={13} redup style={b.nomor}>{nomor}</T>
+      <T ukuran={14} tebal numberOfLines={2} style={b.nama}>{siswa.nama}</T>
     </Pressable>
   );
-}
+});
 
 function BarisPersen({ siswa }: { siswa: DataSiswa }) {
   return (
@@ -102,7 +97,7 @@ function BarisPersen({ siswa }: { siswa: DataSiswa }) {
         tebal
         style={{ color: siswa.persen != null && siswa.persen < 85 ? W.merah : W.teks }}
       >
-        {siswa.persen == null ? "–" : siswa.persen}
+        {siswa.persen == null ? "-" : `${siswa.persen}%`}
       </T>
     </View>
   );
@@ -133,17 +128,12 @@ function SheetSiswa({
     return [{
       pertemuan: p,
       status,
-      keterangan: siswa.keterangan[String(index + 1)] ?? null,
+      keterangan: siswa.keterangan?.[String(index + 1)] ?? null,
     }];
   });
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onTutup}>
-      <Pressable accessibilityLabel="Tutup rincian siswa" style={b.lapisan} onPress={onTutup} />
-      <View style={b.sheet}>
-        <View style={b.pegangan} />
-        <ScrollView contentContainerStyle={b.sheetIsi}>
-          <T ukuran={20} tebal>{siswa.nama}</T>
+    <Lembar buka judul={siswa.nama} onTutup={onTutup}>
           <T redup>NIS: {siswa.nis ?? "Belum ada"}</T>
           <View style={b.rekap}>
             {(["H", "S", "I", "A"] as const).map(status => (
@@ -162,35 +152,27 @@ function SheetSiswa({
                 <T ukuran={13} redup>{formatTanggal(item.pertemuan.tanggal)}, jam {teksJam(item.pertemuan.jamMulai, item.pertemuan.jamSelesai)}</T>
                 {!!item.keterangan && <T ukuran={13}>Keterangan: {item.keterangan}</T>}
               </View>
-              <Ket jenis={item.status} teks={LABEL_STATUS_SISWA[item.status]} />
+              <Cap status={item.status} teks={LABEL_STATUS_SISWA[item.status]} />
             </View>
           )) : <T redup>Belum ada ketidakhadiran.</T>}
           <Tombol jenis="garis" judul="Tutup" onPress={onTutup} />
-        </ScrollView>
-      </View>
-    </Modal>
+    </Lembar>
   );
 }
 
 const b = StyleSheet.create({
-  tabel: { padding: 0, gap: 0, overflow: "hidden", flexDirection: "row", alignItems: "flex-start" },
-  kiri: { width: 134, borderRightWidth: 1, borderColor: W.utama },
-  kanan: { width: 46, borderLeftWidth: 1, borderColor: W.utama },
-  kepala: { borderBottomWidth: 1, borderColor: W.garis },
-  kepalaNama: { height: 46, justifyContent: "center", paddingHorizontal: 10, borderBottomWidth: 1, borderColor: W.garis },
-  kepalaPersen: { height: 46, alignItems: "center", justifyContent: "center" },
-  barisTetap: { height: 46, justifyContent: "center", borderBottomWidth: 1, borderBottomColor: W.garis },
-  nama: { paddingHorizontal: 10 },
-  persen: { height: 46, alignItems: "center", justifyContent: "center", borderBottomWidth: 1, borderBottomColor: W.garis },
+  tabel: { marginTop: 14, flexDirection: "row", alignItems: "flex-start", borderBottomWidth: 1, borderColor: "#7F9A8F" },
+  kiri: { width: 158, borderRightWidth: 1, borderColor: "#7F9A8F" },
+  kepala: { height: 46, borderBottomWidth: 1, borderBottomColor: "#7F9A8F", backgroundColor: "#EDF3F0", boxShadow: "inset 0 -2px 0 #EDF3F0, inset 0 -3px 0 #7F9A8F" },
+  barisTetap: { height: 46, flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderBottomColor: W.garis },
+  nomor: { width: 32, textAlign: "center" },
+  nama: { flex: 1, paddingHorizontal: 6 },
+  persen: { width: 54, alignItems: "center", justifyContent: "center", borderLeftWidth: 1, borderColor: W.garis },
   selGaris: { borderBottomWidth: 1, borderBottomColor: W.garis },
   titikHadir: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#94A3B8" },
   tengahBaris: { height: 46, flexDirection: "row" },
-  sel: { width: 34, height: 46, alignItems: "center", justifyContent: "center" },
-  statusKotak: { width: 24, height: 26, borderRadius: 5, alignItems: "center", justifyContent: "center" },
-  lapisan: { flex: 1, backgroundColor: "#0006" },
-  sheet: { maxHeight: "82%", backgroundColor: W.putih, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16 },
-  pegangan: { alignSelf: "center", width: 38, height: 4, borderRadius: 2, backgroundColor: W.garis, marginBottom: 14 },
-  sheetIsi: { gap: 12, paddingBottom: 24 },
+  sel: { width: 44, alignItems: "center", justifyContent: "center", borderLeftWidth: 1, borderColor: W.garis },
+  statusKotak: { alignSelf: "stretch", flex: 1, alignItems: "center", justifyContent: "center" },
   rekap: { flexDirection: "row", gap: 6 },
   rekapItem: { flex: 1, minHeight: 64, borderRadius: 10, alignItems: "center", justifyContent: "center", gap: 2 },
   tidakHadir: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: 8, borderBottomWidth: 1, borderBottomColor: W.garis, paddingVertical: 8 },

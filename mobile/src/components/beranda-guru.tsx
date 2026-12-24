@@ -2,166 +2,157 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Ket, type JenisKet } from "@/components/jam";
-import { FotoAman } from "@/components/foto-aman";
-import { StatusSinkron } from "@/components/status-sinkron";
-import { Judul, Kartu, Layar, Pesan, T, Tombol, W } from "@/components/ui";
-import { BarisDaftar, KartuDaftar, Kerangka } from "@/components/v2";
+import { Daftar, HeroTugas, JudulBagian, LayarBuku, Lis, Ruang, TANDA, Waktu, type IsiTanda } from "@/components/buku";
+import { Pesan, T, TiraiStatus, Tombol, W } from "@/components/ui";
+import { Kerangka } from "@/components/v2";
 import { useAntrean, useBuktiAbsen } from "@/lib/antrean";
 import { useHariIni } from "@/lib/hari-ini";
-import { singkatMapel } from "@/lib/nama";
-import { useSegarkan } from "@/lib/muat";
-import { NAMA_APLIKASI, NAMA_SEKOLAH } from "@/lib/merek";
+import { useMuat, useSegarkan } from "@/lib/muat";
 import { useSaya } from "@/lib/sesi";
-import { LABEL_STATUS_GURU, type ItemJadwal, type KeadaanJadwal } from "@/lib/tipe";
-import { formatTanggal, jamDiZona, jamTitik, keadaanJadwal, rentangWaktu, tanggalDiZona } from "@/lib/waktu";
+import { keadaanPelajaran, keadaanPengganti, tugasBerikut } from "@/lib/tugas";
+import { tanpaGelar } from "@/lib/nama";
+import { LABEL_STATUS_GURU, teksRekap, type ItemJadwal, type JadwalUmum, type StatusSiswa } from "@/lib/tipe";
+import { formatTanggal, jamBuka, jamDiZona, jamTitik, rentangWaktu, tanggalDiZona } from "@/lib/waktu";
 
-/** Satu sebutan dan warna status pelajaran untuk Beranda dan Jadwal. */
-function statusPelajaran(j: ItemJadwal & { keadaan: KeadaanJadwal; antre?: { galat?: string } }): { jenis: JenisKet; teks: string } {
-  if (j.antre) return j.antre.galat ? { jenis: "merah", teks: "Perlu diperbaiki" } : { jenis: "emas", teks: "Menunggu dikirim" };
-  if (j.pertemuan?.diperiksa) return { jenis: "abu", teks: "Terkunci" };
-  if (j.keadaan === "TERISI") return { jenis: "ok", teks: "Sudah diisi" };
-  if (j.keadaan === "BERJALAN") return { jenis: "ok", teks: "Sedang berlangsung" };
-  if (j.keadaan === "LEWAT") return { jenis: "emas", teks: "Belum diisi" };
-  return { jenis: "abu", teks: "Mendatang" };
-}
-
-export function BerandaGuru({ hanyaJadwal = false }: { hanyaJadwal?: boolean }) {
-  const { zona, pengguna } = useSaya();
-  const { data, memuat, offline, galat, muat } = useHariIni();
-  const antrean = useAntrean();
-  const bukti = useBuktiAbsen();
-  const [waktuKini, setWaktuKini] = useState(() => new Date());
-  useSegarkan(muat);
+/** Jam sekarang, diperbarui tiap setengah menit selama layar terbuka. */
+export function useKini() {
+  const [kini, setKini] = useState(() => new Date());
   useFocusEffect(useCallback(() => {
-    setWaktuKini(new Date());
-    const timer = setInterval(() => setWaktuKini(new Date()), 30000);
+    setKini(new Date());
+    const timer = setInterval(() => setKini(new Date()), 30000);
     return () => clearInterval(timer);
   }, []));
+  return kini;
+}
 
+/** Jadwal mengajar hari ini berikut isian yang masih tertahan di HP. */
+export function useJadwalSaya() {
+  const { zona } = useSaya();
+  const sumber = useHariIni();
+  const antrean = useAntrean();
+  const waktuKini = useKini();
+  const { data } = sumber;
   const hari = tanggalDiZona(zona, waktuKini);
-  const kini = jamDiZona(zona, waktuKini);
   const tanggal = data?.data.tanggal;
   const segar = tanggal === hari;
-  const lokal = antrean.filter(x => x.body.tanggal === tanggal);
-  const pagi = lokal.find(x => x.path === "/api/absen-guru");
-  const isian = new Map(lokal.filter(x => x.path === "/api/pertemuan").map(x => [String(x.body.jadwalId), x]));
-  const absen = segar ? data?.absenSaya : null;
+  const kini = segar ? jamDiZona(zona, waktuKini) : "00:00";
   const libur = segar ? data?.data.libur ?? null : null;
-  const pagiTerkirim = !!absen || (!!tanggal && bukti === tanggal);
-  const jadwal = (data?.data.jadwal ?? []).filter(j => j.milikSaya).sort((a, b) => a.jamMulai - b.jamMulai).map(j => ({
-    ...j, antre: isian.get(j.id), keadaan: keadaanJadwal(!!j.pertemuan, j.waktu, segar ? kini : "00:00"),
-  }));
-  const buka = (j: (typeof jadwal)[number]) => router.push({ pathname: "/isi/[jadwalId]", params: j.antre?.galat ? { jadwalId: j.id, antreanId: j.antre.id } : { jadwalId: j.id } });
-  const keAbsen = () => router.push("/absen");
-  const peran = pengguna.kelasWali[0];
-  const waktuAbsen = absen ? jamTitik(jamDiZona(zona, absen.waktuMasuk)) : null;
-  const pintasan = [
-    { label: "Mulai Absen", ikon: "calendar-outline", buka: keAbsen },
-    { label: "Buku Nilai", ikon: "book-outline", buka: () => router.navigate("/nilai") },
-    { label: "Pengganti", ikon: "swap-horizontal-outline", buka: () => router.navigate("/pengganti") },
-    { label: "Rekap", ikon: "list-outline", buka: () => router.navigate("/buku") },
-  ] as const;
+  const lokal = antrean.filter((x) => x.body.tanggal === tanggal);
+  const jadwal = (data?.data.jadwal ?? []).filter((j) => j.milikSaya).sort((a, b) => a.jamMulai - b.jamMulai).map((j) => {
+    const antre = lokal.find((x) => x.path === "/api/pertemuan" && x.body.jadwalId === j.id);
+    return { ...j, antre, terisi: !!j.pertemuan || !!antre };
+  });
+  return { ...sumber, antrean, hari, kini, segar, libur, jadwal, pagi: lokal.find((x) => x.path === "/api/absen-guru") };
+}
+export type PelajaranSaya = ReturnType<typeof useJadwalSaya>["jadwal"][number];
 
-  const daftarJadwal = <>
-    {offline && <Pesan jenis="antre" teks={data ? "Sedang offline. Menampilkan jadwal yang tersimpan di HP." : "Belum ada jadwal tersimpan di HP."} />}
-    {data && !segar && <Pesan jenis="antre" teks={`Jadwal tersimpan dari ${data.data.tanggalTeks}.`} />}
-    {galat && <Pesan jenis="galat" teks={galat} />}
-    {!data && (memuat ? <Kerangka baris={4} /> : <Tombol jenis="garis" judul="Muat ulang jadwal" onPress={muat} />)}
-    {data && <View style={s.bagian}>
-      {!hanyaJadwal && <View style={s.atas}><Judul kecil>{segar ? "Jadwal Hari Ini" : "Jadwal tersimpan"}</Judul><T redup ukuran={12}>{jadwal.length} pertemuan</T></View>}
-      <KartuDaftar>{jadwal.length ? jadwal.map((j, i) => {
-        const ket = statusPelajaran(j);
-        const [mulai, selesai] = rentangWaktu(j.waktu);
-        if (hanyaJadwal) {
-          const sedang = segar && j.keadaan === "BERJALAN" && !j.antre;
-          const terkunci = !j.antre && j.pertemuan?.diperiksa;
-          const status = terkunci ? "Sudah diisi · Terkunci" : ket.teks;
-          const warna = { ok: W.utamaTua, emas: W.kuning, merah: W.merah, abu: W.redup }[ket.jenis as "ok" | "emas" | "merah" | "abu"];
-          return <Pressable key={j.id} accessibilityRole="button" onPress={() => buka(j)}
-            accessibilityLabel={`${jamTitik(mulai)} · ${j.kelas.nama} · ${j.mapel.nama} · ${status}`}
-            style={[s.barisJadwal, i < jadwal.length - 1 && { borderBottomWidth: 1 }]}>
-            <View style={{ flex: 1, gap: 4 }}>
-              <T ukuran={13} redup>{jamTitik(mulai)} · {j.kelas.nama}</T>
-              <T berat={700} ukuran={16}>{singkatMapel(j.mapel.nama)}</T>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-                <Ionicons name={terkunci ? "lock-closed-outline" : "ellipse"} size={terkunci ? 13 : 7} color={warna} />
-                <T ukuran={12} style={{ color: warna }}>{status}</T>
-              </View>
-            </View>
-            {sedang ? <View style={s.aksi}><T tebal ukuran={12} style={{ color: W.putih }}>Absen &amp; Jurnal</T></View>
-              : <Ionicons name="chevron-forward" size={17} color={W.redup} />}
-          </Pressable>;
-        }
-        return <BarisDaftar key={j.id} akhir={i === jadwal.length - 1} judul={`${j.kelas.nama} · ${singkatMapel(j.mapel.nama)}`}
-          sub={`${jamTitik(mulai)}–${jamTitik(selesai)}`} onPress={() => buka(j)} kanan={segar && j.keadaan === "BERJALAN" && !j.antre ? <View style={s.aksi}><T tebal ukuran={12} style={{ color: W.putih }}>Absen &amp; Jurnal</T></View> : <Ket {...ket} />} />;
-      }) : <View style={{ padding: 14 }}><T redup>{libur ? `Hari ini libur: ${libur}.` : "Tidak ada jadwal mengajar."}</T></View>}</KartuDaftar>
-    </View>}
-  </>;
+export function bukaPelajaran(j: PelajaranSaya) {
+  router.push({ pathname: "/isi/[jadwalId]", params: j.antre?.galat ? { jadwalId: j.id, antreanId: j.antre.id } : { jadwalId: j.id } });
+}
 
-  if (hanyaJadwal) return <Layar segarkan={muat} memuat={memuat}>
-    <T accessibilityRole="header" berat={800} ukuran={21}>Jadwal Hari Ini</T>
-    <T redup ukuran={13}>{formatTanggal(hari)} · {zona === "Asia/Makassar" ? "WITA" : zona === "Asia/Jayapura" ? "WIT" : "WIB"}</T>
-    {daftarJadwal}
-  </Layar>;
+/** "22 hadir, 1 sakit, 1 izin" */
+export function teksHadir(status: StatusSiswa[]) {
+  const jumlah = { H: 0, S: 0, I: 0, A: 0 };
+  for (const k of status) jumlah[k]++;
+  return teksRekap(jumlah);
+}
 
-  return <Layar segarkan={muat} memuat={memuat}>
-    <View style={s.atas}>
-      <View style={{ flex: 1 }}>
-        <T accessibilityRole="header" berat={800} ukuran={20}>{NAMA_APLIKASI}</T>
-        <T redup ukuran={12}>{NAMA_SEKOLAH}</T>
-      </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Buka akun" onPress={() => router.navigate("/akun")} style={s.akun}>
-        <Ionicons name="person-circle-outline" size={23} color={W.teks} />
-      </Pressable>
-    </View>
-    <View style={s.peran}>
-      <T tebal ukuran={13} style={s.aktif}>Guru Mapel</T>
-      {peran && <Pressable accessibilityRole="button" onPress={() => router.navigate("/kelas")} style={s.peranTombol}>
-        <T redup ukuran={13}>Wali Kelas</T>
+export const mapelDiajar = (j: ItemJadwal) => (j.pertemuan?.mapel ?? j.mapel).nama;
+
+export function DaftarPelajaran({ jadwal, kini, libur }: { jadwal: PelajaranSaya[]; kini: string; libur: boolean }) {
+  return <Daftar>{jadwal.map((j) => {
+    const keadaan = keadaanPelajaran(j, kini, libur);
+    const [mulai, selesai] = rentangWaktu(j.waktu).map(jamTitik);
+    const absensi = j.antre ? (j.antre.body.absensi as { status: StatusSiswa }[]) : Object.values(j.pertemuan?.absensi ?? {});
+    const tanda: IsiTanda[] = keadaan === "isi"
+      ? [{ teks: teksHadir(absensi.map((x) => x.status)) }, j.antre ? (j.antre.galat ? TANDA.tolak : TANDA.tunggu) : j.pertemuan?.diperiksa ? TANDA.periksa : TANDA.kirim]
+      : [{ kini: { teks: "Belum diabsen", nada: "penting" as const }, lewat: { teks: "Terlewat, belum diabsen", nada: "perhatian" as const }, nanti: { teks: `Bisa diisi mulai ${jamTitik(jamBuka(j.waktu))}` }, libur: { teks: "Libur" } }[keadaan]];
+    if (j.pertemuan?.pengganti && !j.antre) tanda.push({ teks: `Digantikan ${tanpaGelar(j.pertemuan.namaGuru)}` });
+    const pudar = keadaan === "nanti" || keadaan === "libur";
+    return <Lis key={j.id} kini={keadaan === "kini"} pudar={pudar} kiri={<Waktu mulai={mulai} selesai={selesai} pudar={pudar} />} judul={j.kelas.nama} tambahan={mapelDiajar(j)} tanda={tanda}
+      label={`${j.kelas.nama}, ${mapelDiajar(j)}, pukul ${mulai}, ${tanda.map((x) => x.teks).join(", ")}`} onPress={pudar ? undefined : () => bukaPelajaran(j)} />;
+  })}</Daftar>;
+}
+
+export function BerandaGuru() {
+  const { zona, pengguna } = useSaya();
+  const { data, memuat, offline, galat, muat, antrean, hari, kini, segar, libur, jadwal, pagi } = useJadwalSaya();
+  const bukti = useBuktiAbsen();
+  const pengganti = useMuat<{ jadwal: JadwalUmum[] }>(segar && !libur ? "/api/m/pengganti" : null);
+  const { muat: muatPengganti } = pengganti;
+  const segarkan = useCallback(() => { muat(); muatPengganti(); }, [muat, muatPengganti]);
+  useSegarkan(segarkan);
+
+  const absen = segar ? data?.absenSaya : null;
+  const status = absen?.status ?? (pagi && !pagi.galat ? pagi.body.status as keyof typeof LABEL_STATUS_GURU : bukti === hari ? "HADIR" : null);
+  const datang = pagi?.galat ? "ditolak" : !status ? "belum" : status === "HADIR" ? "hadir" : "halangan";
+  const tugas = tugasBerikut({ jadwal, kini, libur: !!libur, datang });
+  const keAbsen = () => router.push(pagi?.galat ? { pathname: "/absen", params: { antreanId: pagi.id } } : "/absen");
+  const gagal = antrean.filter((x) => x.galat).length;
+  const kosong = pengganti.data?.jadwal.filter((j) => keadaanPengganti(j, kini) === "kini").length ?? 0;
+  const pertama = jadwal[0];
+
+  const hero = (() => {
+    if (!data) return { kecil: "Hari ini", besar: memuat ? "Memuat jadwal" : "Jadwal belum ada", kata: true, ket: memuat ? undefined : offline ? "Belum ada jadwal tersimpan di HP ini. Sambungkan internet dulu." : undefined };
+    if (!segar) return { kecil: "Belum diperbarui", besar: "Jadwal hari ini belum ada", kata: true, ket: `Yang tampil adalah jadwal ${data.data.tanggalTeks}. Sambungkan internet untuk memperbaruinya.` };
+    if (tugas.jenis === "kini" || tugas.jenis === "lewat" || tugas.jenis === "nanti") {
+      const j = tugas.pelajaran;
+      const [mulai, selesai] = rentangWaktu(j.waktu);
+      const isi = { judul: "Absen siswa", ikon: "list" as const, onPress: () => bukaPelajaran(j) };
+      if (tugas.jenis === "kini") return { kecil: mulai && kini < mulai ? `Sebentar lagi, pukul ${jamTitik(mulai)}` : `Sekarang, sampai ${jamTitik(selesai)}`, besar: j.kelas.nama, ket: `${j.mapel.nama}, ${j.siswa.length} siswa`, tombol: isi };
+      if (tugas.jenis === "lewat") return { kecil: `Terlewat, pukul ${jamTitik(mulai)} tadi`, besar: j.kelas.nama, ket: "Belum diabsen. Masih bisa diisi sampai hari ini berakhir.", tombol: isi, telat: true };
+      return { kecil: `Berikutnya, pukul ${jamTitik(mulai)}`, besar: j.kelas.nama, ket: `${j.mapel.nama}. Absennya bisa diisi mulai ${jamTitik(jamBuka(j.waktu))}.` };
+    }
+    switch (tugas.jenis) {
+      case "perbaiki": return { kecil: "Perlu Anda perbaiki", besar: "Absen datang belum masuk", kata: true, ket: pagi?.galat, tombol: { judul: "Perbaiki absen", ikon: "camera" as const, onPress: keAbsen }, telat: true };
+      case "datang": return { kecil: "Mulai dari sini", besar: "Absen datang", kata: true, ket: pertama ? `Kelas pertama Anda ${pertama.kelas.nama}, pukul ${jamTitik(rentangWaktu(pertama.waktu)[0])}.` : "Tidak ada jadwal mengajar hari ini.", tombol: { judul: "Ambil foto", ikon: "camera" as const, onPress: keAbsen } };
+      case "halangan": return { kecil: "Hari ini", besar: LABEL_STATUS_GURU[status!], kata: true, ket: jadwal.length ? "Sudah dilaporkan. Kelas Anda masuk daftar yang perlu digantikan." : "Sudah dilaporkan." };
+      case "libur": return { kecil: "Hari ini", besar: "Libur", kata: true, ket: `${libur}. Tidak perlu absen, kecuali Anda datang.`, tombol: datang === "belum" ? { judul: "Absen datang", ikon: "camera" as const, onPress: keAbsen } : undefined };
+      case "selesai": return { kecil: "Hari ini", besar: "Selesai", kata: true, ket: `${jadwal.length} kelas sudah diabsen.` };
+      default: return { kecil: "Hari ini", besar: "Tidak ada jadwal mengajar", kata: true };
+    }
+  })();
+
+  const jamDatang = absen ? jamTitik(jamDiZona(zona, absen.waktuMasuk)) : null;
+  return <View style={{ flex: 1 }}>
+    <LayarBuku segarkan={segarkan} memuat={memuat}>
+      <HeroTugas tanggal={formatTanggal(hari).replace(/ \d{4}$/, "")} nama={pengguna.nama} {...hero} />
+      {datang === "hadir" && <Pressable accessibilityRole="button" accessibilityLabel="Lihat absen datang" onPress={keAbsen} style={s.datang}>
+        <Ionicons name={pagi ? "time" : "checkmark-circle"} size={20} color={pagi ? W.kuning : W.utamaTua} />
+        <T berat={600} ukuran={15} style={{ color: pagi ? W.kuning : W.utamaTua }}>
+          {pagi ? "Absen datang menunggu sinyal" : `Anda sudah absen datang${jamDatang ? `, pukul ${jamDatang}` : ""}${absen?.dalamRadius === false ? ", di luar madrasah" : ""}`}
+        </T>
       </Pressable>}
-      <T redup ukuran={12} style={{ marginLeft: "auto", textAlign: "right" }}>{data?.data.tanggalTeks ?? formatTanggal(hari)}</T>
-    </View>
-    <StatusSinkron kartu />
-    <Kartu style={s.absen}>
-      <View style={s.atas}>
-        <Judul kecil>Absen Pagi</Judul>
-        <Ket jenis={pagiTerkirim ? "ok" : pagi?.galat ? "merah" : libur && !pagi ? "abu" : "emas"} teks={pagiTerkirim ? "Terkirim" : pagi?.galat ? "Perlu diperbaiki" : pagi ? "Menunggu dikirim" : libur ? "Tidak wajib" : "Belum absen"} />
-      </View>
-      {absen && <Pressable accessibilityRole="button" accessibilityLabel="Lihat bukti absen pagi" onPress={keAbsen} style={s.atas}>
-        <View style={{ flex: 1 }}>
-          {!!waktuAbsen && <T berat={800} ukuran={28}>{waktuAbsen} <T tebal ukuran={14}>{zona === "Asia/Makassar" ? "WITA" : zona === "Asia/Jayapura" ? "WIT" : "WIB"}</T></T>}
-          <T redup ukuran={13}>{absen.dalamRadius === false ? "Di luar radius" : LABEL_STATUS_GURU[absen.status]}{absen.jarakMeter != null ? ` · ${absen.jarakMeter} m dari titik absen` : ""}</T>
-        </View>
-        {absen.adaFoto && <FotoAman absenId={absen.id} label="Foto absen" style={{ width: 54, height: 54, borderRadius: 8 }} />}
+      {antrean.length > 0 && <Pressable accessibilityRole="button" onPress={() => router.navigate("/antrean")} style={s.tunda}>
+        <Ionicons name={gagal ? "alert-circle" : "time"} size={20} color={W.kuning} />
+        <T berat={700} ukuran={15} style={{ flex: 1, color: W.kuning }}>{gagal ? `${gagal} isian perlu Anda perbaiki` : `${antrean.length} isian menunggu sinyal, terkirim sendiri nanti`}</T>
+        <Ionicons name="chevron-forward" size={18} color={W.kuning} />
       </Pressable>}
-      {libur && !pagiTerkirim && !pagi && <T redup ukuran={13}>Hari ini libur: {libur}. Tetap bisa absen jika datang ke madrasah.</T>}
-      {segar && !pagiTerkirim && (!pagi || pagi.galat) && <Tombol jenis={libur && !pagi ? "garis" : undefined} judul={pagi?.galat ? "Perbaiki absen" : "Absen sekarang"} onPress={keAbsen} />}
-    </Kartu>
-    <View style={s.bagian}>
-      <T tebal ukuran={12}>AKSES CEPAT</T>
-      <View style={s.pintasan}>
-        {pintasan.map(x => <Pressable accessibilityRole="button" key={x.label} style={s.akses} onPress={x.buka}>
-          <View style={s.ikon}><Ionicons name={x.ikon} size={22} color={W.teks} /></View>
-          <T ukuran={12} style={{ textAlign: "center" }}>{x.label}</T>
-        </Pressable>)}
-      </View>
-    </View>
-    {daftarJadwal}
-  </Layar>;
+      {galat && <Ruang><Pesan jenis="galat" teks={galat} /></Ruang>}
+      {!data && <Ruang>{memuat ? <Kerangka baris={4} /> : <Tombol jenis="garis" judul="Muat ulang jadwal" onPress={segarkan} />}</Ruang>}
+
+      {jadwal.length > 0 && <>
+        <JudulBagian kanan={libur || !segar ? undefined : `${jadwal.filter((j) => j.terisi).length} dari ${jadwal.length} selesai`}>{segar ? "Jadwal mengajar hari ini" : "Jadwal tersimpan"}</JudulBagian>
+        <DaftarPelajaran jadwal={jadwal} kini={kini} libur={!!libur} />
+      </>}
+
+      {data && <>
+        <JudulBagian>Lainnya</JudulBagian>
+        <Daftar>
+          {pengguna.kelasWali.length > 0 && <Lis ikon="people" judul={`Kelas binaan ${pengguna.kelasWali.map((k) => k.nama).join(", ")}`} tanda={[{ teks: "Anda wali kelasnya" }]} onPress={() => router.navigate("/kelas")} />}
+          {!libur && <Lis ikon="swap-horizontal" judul="Gantikan guru lain" tanda={[kosong ? { teks: `${kosong} kelas belum ada gurunya`, nada: "perhatian" } : { teks: "Kelas yang gurunya berhalangan" }]} onPress={() => router.navigate("/pengganti")} />}
+          {pengguna.peran !== "GURU" && <>
+            <Lis ikon="calendar" judul="Jadwal mengajar sepekan" onPress={() => router.navigate("/jadwal")} />
+            <Lis ikon="book" judul="Nilai siswa" onPress={() => router.navigate("/nilai")} />
+          </>}
+        </Daftar>
+      </>}
+    </LayarBuku>
+    <TiraiStatus warna={"telat" in hero && hero.telat ? W.coklat : W.utamaTua} />
+  </View>;
 }
 
 const s = StyleSheet.create({
-  atas: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  akun: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  peran: { flexDirection: "row", alignItems: "center", gap: 10, borderBottomWidth: 1, borderColor: W.garis },
-  aktif: { color: W.utamaTua, paddingVertical: 10, borderBottomWidth: 2, borderColor: W.utama },
-  peranTombol: { minHeight: 44, justifyContent: "center" },
-  absen: { padding: 14, gap: 7 },
-  bagian: { gap: 10, marginTop: 6 },
-  pintasan: { flexDirection: "row", gap: 8 },
-  barisJadwal: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 13, borderColor: W.garis },
-  aksi: { backgroundColor: W.utama, borderRadius: 7, paddingHorizontal: 9, paddingVertical: 7 },
-  akses: { flex: 1, alignItems: "stretch", gap: 5 },
-  ikon: { height: 48, alignItems: "center", justifyContent: "center", borderRadius: 9, borderWidth: 1, borderColor: W.garis, backgroundColor: W.putih },
+  datang: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingTop: 10, paddingHorizontal: 18 },
+  tunda: { flexDirection: "row", alignItems: "center", gap: 9, minHeight: 48, marginTop: 12, marginHorizontal: 16, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 13, backgroundColor: W.kuningMuda },
 });

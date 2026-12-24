@@ -5,7 +5,7 @@ import { AKUN_UJI_AKTIF, daftarAkunUji, hapusAkunUji, type AkunUji } from "@/lib
 import { useSesi } from "@/lib/sesi";
 import { LABEL_PERAN } from "@/lib/tipe";
 import { inisialNama } from "@/lib/nama";
-import { Kartu, Pesan, T, W } from "./ui";
+import { Pesan, T, W } from "./ui";
 
 /** Daftar akun uji tersimpan (mode uji saja): ketuk untuk berpindah akun tanpa mengetik sandi. */
 export function DaftarAkunUji({ judul = "Akun uji tersimpan" }: { judul?: string }) {
@@ -39,7 +39,7 @@ export function DaftarAkunUji({ judul = "Akun uji tersimpan" }: { judul?: string
   }
 
   return (
-    <Kartu style={g.kartu}>
+    <View style={g.kartu}>
       <View style={g.kepala}>
         <T berat={700} ukuran={13}>{judul}</T>
         <T ukuran={13} style={{ color: W.redup }}>Mode uji</T>
@@ -61,12 +61,12 @@ export function DaftarAkunUji({ judul = "Akun uji tersimpan" }: { judul?: string
         </View>
       ))}
       {galat && <Pesan jenis="galat" teks={galat} />}
-    </Kartu>
+    </View>
   );
 }
 
 const g = StyleSheet.create({
-  kartu: { gap: 4, paddingVertical: 12 },
+  kartu: { gap: 4, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: W.garis },
   kepala: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", marginBottom: 4 },
   baris: { flexDirection: "row", alignItems: "center", gap: 8 },
   garis: { borderTopWidth: 1, borderTopColor: "#EDF2EF" },

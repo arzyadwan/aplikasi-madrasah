@@ -1,20 +1,17 @@
-import { StatusBar } from "expo-status-bar";
 import { useNetInfo } from "@react-native-community/netinfo";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   AppState,
-  BackHandler,
+  FlatList,
   KeyboardAvoidingView,
-  Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   View,
+  TextInput,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GalatJaringan, GalatServer, minta } from "@/lib/api";
 import { idBaru, isiAntrean, kirimAtauAntre, useAntrean, type ItemAntrean } from "@/lib/antrean";
 import { cacheHariIni } from "@/lib/hari-ini";
@@ -23,11 +20,13 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { bacaJson, hapus, simpanJson } from "@/lib/penyimpanan";
 import { useSaya } from "@/lib/sesi";
 import { LABEL_STATUS_SISWA, type ItemJadwal, type ResponsHariIni, type StatusSiswa } from "@/lib/tipe";
-import { singkatMapel } from "@/lib/nama";
-import { formatTanggal, jamBuka, jamDiZona, jamTitik, tambahHari, tanggalDiZona, teksJam } from "@/lib/waktu";
-import { getar, HeroSub, Kerangka } from "@/components/v2";
-import { Daftar, Judul, Masukan, Pesan, T, TiraiStatus, Tombol, W, type JenisPesan } from "@/components/ui";
-import { Ket, WARNA_SISWA } from "@/components/jam";
+import { singkatMapel, tanpaGelar } from "@/lib/nama";
+import { jamBuka, jamDiZona, jamTitik, tanggalDiZona } from "@/lib/waktu";
+import { getar, Kerangka } from "@/components/v2";
+import { huruf, Masukan, Pesan, T, Tombol, W, type JenisPesan } from "@/components/ui";
+import { GarisGanda, Pemilih, Opsi, Lembar, Cap, JudulBagian, Kaki, Kepala, Ruang, Tanda, kembali } from "@/components/buku";
+import { teksHadir } from "@/components/beranda-guru";
+import { kabarkan } from "@/lib/kabar";
 
 const URUTAN: StatusSiswa[] = ["H", "S", "I", "A"];
 
@@ -154,9 +153,9 @@ export default function IsiPertemuan() {
   if (!muatan.item) {
     return (
       <View style={{ flex: 1, backgroundColor: W.latar }}>
-        <ScrollView contentContainerStyle={gaya.layar}>
-          <StatusBar style="dark" />
-          <HeroSub terang judul="Absen dan Jurnal" />
+        <Kepala judul="Absen dan jurnal" />
+        <ScrollView>
+          <Ruang>
           <Pesan
             jenis="galat"
             teks={
@@ -165,7 +164,8 @@ export default function IsiPertemuan() {
                 : muatan.galat ?? "Jadwal tidak ditemukan untuk hari ini."
             }
           />
-          <Tombol jenis="garis" judul="Kembali" onPress={() => router.back()} />
+          <Tombol jenis="garis" judul="Kembali" onPress={kembali} />
+          </Ruang>
         </ScrollView>
       </View>
     );
@@ -187,11 +187,10 @@ export default function IsiPertemuan() {
 
 function LayarMemuat() {
   return (
-    <ScrollView contentContainerStyle={gaya.layar}>
-      <StatusBar style="dark" />
-      <HeroSub terang judul="Absen dan Jurnal" sub="Memuat daftar siswa…" />
-      <Kerangka baris={6} />
-    </ScrollView>
+    <>
+      <Kepala judul="Absen dan jurnal" sub="Memuat daftar siswa…" />
+      <Ruang><Kerangka baris={6} /></Ruang>
+    </>
   );
 }
 
@@ -213,7 +212,6 @@ function Form({
   offline: boolean;
 }) {
   const { pengguna, zona } = useSaya();
-  const { bottom } = useSafeAreaInsets();
   const p = item.pertemuan;
   const [kini, setKini] = useState(() => new Date());
   useEffect(() => {
@@ -238,14 +236,12 @@ function Form({
   }[];
 
   const jaringan = useNetInfo();
-  const keteranganJaringan = offline || jaringan.isConnected === false || jaringan.isInternetReachable === false
-    ? "Offline" : jaringan.isConnected ? "Terhubung" : "Memeriksa koneksi";
-  const [langkah, setLangkah] = useState<"siswa" | "materi">("siswa");
+  const tanpaSinyal = offline || jaringan.isConnected === false || jaringan.isInternetReachable === false;
   const [isian, setIsian] = useState<Draf["isian"]>(() => {
     const salinan = Object.fromEntries(absen.map(a => [a.siswaId, a]));
     return Object.fromEntries(
       item.siswa.map(s => {
-        const nilai = draf?.isian[s.id] ?? salinan[s.id] ?? p?.absensi[s.id];
+        const nilai = draf?.isian[s.id] ?? salinan[s.id] ?? p?.absensi?.[s.id];
         return [
           s.id,
           {
@@ -269,16 +265,16 @@ function Form({
     draf?.mapelId ?? (body?.mapelId as string | undefined) ?? p?.mapel?.id ?? ganti?.awal ?? null,
   );
   const [mapelGalat, setMapelGalat] = useState(false);
+  const [pilihMapel, setPilihMapel] = useState(false);
   const pilihan = ganti?.pilihan.find(m => m.id === mapelId);
   const mapel = ganti ? pilihan : item.mapel;
-  const namaMapel = mapel ? singkatMapel(mapel.nama) : `Menggantikan ${singkatMapel(item.mapel.nama)}`;
-  const tatapMukaKe = ganti ? pilihan?.tatapMukaKe : item.tatapMukaKe;
   const materiLalu: MateriLalu | undefined = ganti ? pilihan?.materiLalu ?? undefined : materiLaluJadwal;
   const [proses, setProses] = useState(false);
   const [pesan, setPesan] = useState<{ jenis: JenisPesan; teks: string } | null>(null);
-  const [siswaCatatan, setSiswaCatatan] = useState<ItemJadwal["siswa"][number] | null>(null);
   const [sebelum, setSebelum] = useState<Draf["isian"] | null>(null);
-  const [materiGalat, setMateriGalat] = useState(false);
+  const [tambahan, setTambahan] = useState(() => Boolean(kd || catatan));
+  const daftar = useRef<FlatList<ItemJadwal["siswa"][number]>>(null);
+  const kolomMateri = useRef<ComponentRef<typeof TextInput>>(null);
 
   const nilai = useMemo(() => ({ mapelId, materi, kd, catatan, isian }), [catatan, isian, kd, mapelId, materi]);
   const awal = useRef(nilai);
@@ -318,38 +314,11 @@ function Form({
     };
   }, [flush]);
 
-  useEffect(() => {
-    if (langkah !== "materi") return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      setLangkah("siswa");
-      return true;
-    });
-    return () => sub.remove();
-  }, [langkah]);
-
-  const rekap = useMemo(() => {
-    const hasil: Record<StatusSiswa, number> = { H: 0, S: 0, I: 0, A: 0 };
-    Object.values(isian).forEach(x => {
-      hasil[x.status]++;
-    });
-    return hasil;
-  }, [isian]);
-
-  const ringkas = URUTAN.slice(1)
-    .filter(status => rekap[status] > 0)
-    .map(status => `${rekap[status]} ${LABEL_STATUS_SISWA[status].toLowerCase()}`)
-    .join(", ");
-
   const editable = bolehIsi && !proses && !selesai.current;
-  const adaTidakHadir = rekap.S + rekap.I + rekap.A > 0;
-  const materiLaluTerlaluLama =
-    Boolean(materiLalu?.tanggal) &&
-    tambahHari(materiLalu?.tanggal ?? hariIni, 7) < hariIni;
-  const labelMateriLalu = materiLaluTerlaluLama
-    ? "Lanjutkan materi sebelumnya"
-    : "Lanjutkan materi pekan lalu";
+  const tidakHadir = useMemo(() => item.siswa.filter(s => isian[s.id].status !== "H"), [item.siswa, isian]);
+  const rekap = useMemo(() => teksHadir(Object.values(isian).map(x => x.status)), [isian]);
 
-  function gantiStatus(id: string, status: StatusSiswa) {
+  const gantiStatus = useCallback((id: string, status: StatusSiswa) => {
     if (!editable) return;
     getar();
     setSebelum(null);
@@ -358,33 +327,22 @@ function Form({
       const berikutnya = sekarang.status === status ? "H" : status;
       return {
         ...lama,
-        [id]: {
-          status: berikutnya,
-          keterangan: berikutnya === "H" ? "" : sekarang.keterangan,
-        },
+        [id]: { status: berikutnya, keterangan: berikutnya === "H" ? "" : sekarang.keterangan },
       };
     });
-  }
-
-  function bukaKeterangan(siswa: ItemJadwal["siswa"][number]) {
-    setSiswaCatatan(siswa);
-  }
+  }, [editable]);
 
   async function kirim() {
     if (!mapel) {
       setMapelGalat(true);
       return;
     }
-    if (!materi.trim()) {
-      setMateriGalat(true);
-      return;
-    }
+    if (!materi.trim()) return;
     if (tanggal !== tanggalDiZona(zona)) {
       setPesan({ jenis: "galat", teks: "Tanggal sudah berganti." });
       return;
     }
 
-    setMateriGalat(false);
     setProses(true);
     setPesan(null);
 
@@ -415,20 +373,20 @@ function Form({
       getar("sukses");
       await tulis.current;
       await hapus(kunci);
-      router.replace({
-        pathname: "/terkirim",
-        params: {
-          jadwalId: item.id,
-          kelas: item.kelas.nama,
-          hadir: String(rekap.H),
-          ringkas,
-          ...(hasil.status === "diantre" ? { antreanId: hasil.id } : {}),
-        },
+      const akhir = hasil.status === "diantre" ? "tersimpan, terkirim sendiri nanti" : p ? "diperbarui" : "terkirim";
+      kabarkan(`Absen ${item.kelas.nama} ${akhir}`, {
+        label: "Ubah",
+        lakukan: () => router.push({
+          pathname: "/isi/[jadwalId]",
+          params: { jadwalId: item.id, ...(hasil.status === "diantre" ? { antreanId: hasil.id } : {}) },
+        }),
       });
+      kembali();
       return;
     }
 
     setPesan({ jenis: "galat", teks: hasil.pesan });
+    daftar.current?.scrollToOffset({ offset: 0 });
   }
 
   async function simpan() {
@@ -436,20 +394,13 @@ function Form({
       setMapelGalat(true);
       return;
     }
-    if (
-      pengganti &&
-      !(await konfirmasi(
-        "Guru pengganti",
-        akhiriKalimat(
-          `Anda menggantikan ${item.guru.nama.split(",")[0]} di kelas ${item.kelas.nama} dan mengajarkan ${mapel.nama}`,
-        ),
-      ))
-    ) {
-      return;
-    }
     if (sibuk.current || selesai.current) return;
     sibuk.current = true;
     try {
+      if (pengganti && !(await konfirmasi(
+        "Guru pengganti",
+        akhiriKalimat(`Anda menggantikan ${namaGuru} di kelas ${item.kelas.nama} dan mengajarkan ${mapel.nama}`),
+      ))) return;
       await kirim();
     } catch {
       setPesan({ jenis: "galat", teks: "Gagal menyimpan di HP. Coba lagi." });
@@ -459,463 +410,241 @@ function Form({
     }
   }
 
-  const judulPertemuan = `${item.kelas.nama} · ${namaMapel}`;
-  const subPertemuan = `${formatTanggal(tanggal).replace(/ \d{4}$/, "")} · Jam ${teksJam(item.jamMulai, item.jamSelesai)}`;
-  const indikatorLangkah = bolehIsi ? (
-    <View accessibilityLabel={langkah === "siswa" ? "Langkah 1 dari 2, Absen Siswa" : "Langkah 2 dari 2, Jurnal"} style={gaya.langkah}>
-      <View style={gaya.tahap}>
-        <View style={[gaya.lingkaran, gaya.lingkaranAktif]}>
-          {langkah === "materi" ? <Ionicons name="checkmark" size={18} color={W.putih} /> : <T tebal style={{ color: W.putih }}>1</T>}
-        </View>
-        <T tebal ukuran={13}>1. Absen Siswa</T>
-      </View>
-      <View style={[gaya.penghubung, langkah === "materi" && { backgroundColor: W.utama }]} />
-      <View style={gaya.tahap}>
-        <View style={[gaya.lingkaran, langkah === "materi" && gaya.lingkaranAktif]}>
-          <T tebal style={{ color: langkah === "materi" ? W.putih : W.redup }}>2</T>
-        </View>
-        <T tebal ukuran={13}>2. Jurnal</T>
-      </View>
-    </View>
-  ) : <T redup ukuran={13}>Rincian pertemuan</T>;
+  const adaMapel = !!mapel;
+  const adaMateri = !!materi.trim();
+  const namaGuru = tanpaGelar(item.guru.nama);
+  const sub = pengganti
+    ? `Menggantikan ${namaGuru}`
+    : [singkatMapel(item.mapel.nama), item.tatapMukaKe ? `pertemuan ke-${item.tatapMukaKe}` : ""].filter(Boolean).join(", ");
+  const petunjuk = belumBuka ? `Absennya bisa diisi mulai ${jamTitik(buka)}.`
+    : p?.diperiksa ? "Sudah diperiksa kepala madrasah, jadi tidak bisa diubah."
+      : p && p.guruId !== pengguna.id ? `Sudah diisi ${tanpaGelar(p.namaGuru)}, jadi hanya bisa dilihat.`
+      : !bolehIsi ? "Hanya bisa dilihat."
+        : tidakHadir.length ? `${tidakHadir.length} siswa ditandai tidak masuk.`
+          : "Semua sudah ditandai hadir. Ketuk hanya yang tidak masuk.";
+  const alasan = aktif?.galat ?? lokal?.galat;
 
-  function barisSiswa({
-    item: siswa,
-    index,
-  }: {
-    item: ItemJadwal["siswa"][number];
-    index: number;
-  }) {
-    const nilaiSiswa = isian[siswa.id];
-    const tidakHadirSiswa = nilaiSiswa.status !== "H";
-
-    return (
-      <View style={[gaya.barisSiswa, index < item.siswa.length - 1 && gaya.garis]}>
-        <View style={gaya.identitasSiswa}>
-          <T numberOfLines={2} ukuran={15} tebal>
-            {siswa.nama}
-          </T>
-          {!!siswa.nis && <T redup ukuran={12}>NIS {siswa.nis}</T>}
-          {tidakHadirSiswa ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                nilaiSiswa.keterangan
-                  ? `Ubah keterangan ${siswa.nama}`
-                  : `Tambah keterangan ${siswa.nama}`
-              }
-              onPress={() => bukaKeterangan(siswa)}
-              style={gaya.tautan}
-            >
-              <T ukuran={13} style={{ color: W.utama }}>
-                {nilaiSiswa.keterangan || "+ Tambah keterangan"}
-              </T>
-            </Pressable>
-          ) : null}
-        </View>
-        <View style={gaya.tombolStatus}>
-          {URUTAN.map(status => {
-            const aktifStatus = nilaiSiswa.status === status;
-            return (
-              <Pressable
-                key={status}
-                accessibilityRole="button"
-                accessibilityLabel={`${siswa.nama}, ${LABEL_STATUS_SISWA[status]}`}
-                accessibilityState={{ selected: aktifStatus, disabled: !editable }}
-                disabled={!editable}
-                onPress={() => gantiStatus(siswa.id, status)}
-                style={({ pressed }) => [
-                  gaya.tombolStatusSiswa,
-                  { backgroundColor: aktifStatus ? status === "I" ? W.kuningMuda : WARNA_SISWA[status].kuat : W.putih },
-                  pressed && editable ? { opacity: 0.72 } : null,
-                  !editable ? { opacity: 0.62 } : null,
-                ]}
-              >
-                <T tebal ukuran={14} style={{ color: aktifStatus ? status === "I" ? W.kuning : W.putih : W.redup }}>
-                  {status}
-                </T>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-    );
+  function hadirSemua() {
+    if (sebelum) {
+      setIsian(sebelum);
+      setSebelum(null);
+      return;
+    }
+    setSebelum(isian);
+    setIsian(Object.fromEntries(item.siswa.map(s => [s.id, { status: "H", keterangan: "" }])));
   }
 
-  if (langkah === "siswa") {
-    return (
-      <View style={{ flex: 1, backgroundColor: W.latar }}>
-        <Daftar
-          data={item.siswa}
-          renderItem={barisSiswa}
-          contentContainerStyle={{ paddingHorizontal: 0, paddingTop: 0, gap: 0 }}
-          ListEmptyComponent={
-            <View style={{ padding: 16 }}>
-              <T redup>Belum ada siswa di kelas ini.</T>
-            </View>
-          }
-        >
-            <View style={{ gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 }}>
-              <HeroSub terang judul={judulPertemuan} sub={subPertemuan} />
-              {indikatorLangkah}
-              {!!tatapMukaKe && <T redup ukuran={12}>Tatap muka ke-{tatapMukaKe}</T>}
-              <View style={{ gap: 8 }}>
-                {pengganti && (
-                  <T tebal ukuran={14} style={{ color: W.kuning }}>
-                    Anda menggantikan {item.guru.nama.split(",")[0]}, {singkatMapel(item.mapel.nama)}.
-                  </T>
-                )}
-                {bolehIsi ? (
-                  // Tinggi tetap: daftar siswa tidak boleh bergeser saat guru sedang menekan
-                  <View style={gaya.petunjuk}>
-                    <T redup ukuran={14} style={{ flex: 1 }}>
-                      Semua dianggap hadir. Tekan hanya yang tidak masuk.
-                    </T>
-                    {editable && (adaTidakHadir || sebelum) && (
-                      <Tombol
-                        jenis="teks"
-                        judul={adaTidakHadir ? "Semua hadir" : "Urungkan"}
-                        onPress={() => {
-                          if (!adaTidakHadir && sebelum) {
-                            setIsian(sebelum);
-                            setSebelum(null);
-                            return;
-                          }
-                          setSebelum(isian);
-                          setIsian(Object.fromEntries(item.siswa.map(s => [s.id, { status: "H", keterangan: "" }])));
-                        }}
-                      />
-                    )}
-                  </View>
-                ) : (
-                  <Pesan jenis="info" teks={belumBuka ? `Pelajaran ini belum dimulai. Absennya bisa diisi mulai pukul ${jamTitik(buka)}.` : "Hanya bisa dilihat. Isian ini tidak dapat diubah."} />
-                )}
-                {bolehIsi && !!draf && <Pesan jenis="antre" teks="Melanjutkan isian yang belum dikirim." />}
-                {pesan && <Pesan jenis={pesan.jenis} teks={pesan.teks} />}
-                {offline && <Pesan jenis="antre" teks="Mode offline. Perubahan tersimpan di HP." />}
-                {aktif && !aktif.galat && (
-                  <Pesan jenis="antre" teks="Isian ini masih menunggu dikirim." />
-                )}
-              </View>
-            </View>
-        </Daftar>
-        {bolehIsi && <T redup ukuran={12} style={gaya.catatanPersen}>% Hadir dihitung dari pertemuan yang mencatat siswa ini.</T>}
-        <View style={[gaya.kakiPutih, { paddingBottom: Math.max(12, bottom) }]}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <T tebal ukuran={15}>
-              {belumBuka && !p ? `${item.siswa.length} siswa` : `${rekap.H} hadir dari ${item.siswa.length}`}
-            </T>
-            <T redup ukuran={13}>{belumBuka && !p ? "Belum diabsen" : ringkas || "Semua siswa hadir"}</T>
-          </View>
-          <Tombol
-            judul={bolehIsi ? "Lanjut ke jurnal" : belumBuka ? `Dibuka ${jamTitik(buka)}` : "Lihat jurnal"}
-            onPress={() => setLangkah("materi")}
-            nonaktif={!item.siswa.length || (belumBuka && !p)}
-          />
-        </View>
-        <TiraiStatus />
-        <StatusBar style="dark" />
-        <Modal
-          visible={!!siswaCatatan}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setSiswaCatatan(null)}
-        >
-          <KeyboardAvoidingView
-            style={gaya.lapisan}
-            behavior={Platform.OS === "ios" ? "padding" : undefined}
-          >
-            {siswaCatatan && (
-              <ScrollView
-                style={gaya.dialog}
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={{ padding: 16, gap: 12 }}
-              >
-                <Judul kecil>{siswaCatatan.nama}</Judul>
-                <T redup>{LABEL_STATUS_SISWA[isian[siswaCatatan.id].status]}</T>
-                <Masukan
-                  label="Keterangan siswa"
-                  multiline
-                  editable={editable}
-                  value={isian[siswaCatatan.id].keterangan}
-                  onChangeText={keterangan => {
-                    const id = siswaCatatan.id;
-                    setSebelum(null);
-                    setIsian(lama => ({ ...lama, [id]: { ...lama[id], keterangan } }));
-                  }}
-                />
-                <Tombol judul="Selesai" onPress={() => setSiswaCatatan(null)} />
-              </ScrollView>
-            )}
-          </KeyboardAvoidingView>
-        </Modal>
-      </View>
-    );
+  // Yang tidak mengampu mapel ditawari semua mapel: terlalu panjang untuk dijajarkan
+  const banyakMapel = (ganti?.pilihan.length ?? 0) > 4;
+  const ubahMapel = (id: string) => { getar(); setMapelId(id); setMapelGalat(false); setPilihMapel(false); };
+
+  function aksiKaki() {
+    if (adaMapel && adaMateri) {
+      void simpan();
+      return;
+    }
+    daftar.current?.scrollToOffset({ offset: item.siswa.length * TINGGI_BARIS, animated: false });
+    if (adaMapel) requestAnimationFrame(() => kolomMateri.current?.focus());
+    else if (banyakMapel) setPilihMapel(true);
+    else setMapelGalat(true);
   }
 
-  const tidakHadir = item.siswa.filter(s => isian[s.id].status !== "H");
-
-  return (
-    <View style={{ flex: 1, backgroundColor: W.latar }}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[gaya.layar, { paddingBottom: 24 }]}
-        >
-          <HeroSub terang onKembali={() => setLangkah("siswa")} judul={judulPertemuan} sub={subPertemuan} />
-          {indikatorLangkah}
-          {pesan && <Pesan jenis={pesan.jenis} teks={pesan.teks} />}
-          {offline && <Pesan jenis="antre" teks="Mode offline. Isian akan dikirim saat internet tersedia." />}
-          {ganti && ganti.pilihan.length > 1 && (
-            <View style={gaya.kartuForm}>
-              <Judul kecil>Mapel yang Anda ajarkan</Judul>
-              <View accessibilityRole="radiogroup" style={gaya.pilihanMapel}>
-                {ganti.pilihan.map(m => {
-                  const dipilih = m.id === mapelId;
-                  return (
-                    <Pressable
-                      key={m.id}
-                      accessibilityRole="radio"
-                      accessibilityLabel={m.id === item.mapel.id ? `${m.nama}, mapel semula` : m.nama}
-                      accessibilityState={{ checked: dipilih, disabled: !editable }}
-                      disabled={!editable}
-                      onPress={() => {
-                        getar();
-                        setMapelId(m.id);
-                        setMapelGalat(false);
-                      }}
-                      style={[gaya.mapel, dipilih && { backgroundColor: W.utama, borderColor: W.utama }, !editable && !dipilih && { opacity: 0.62 }]}
-                    >
-                      <T ukuran={14} berat={dipilih ? 700 : 600} style={{ color: dipilih ? W.putih : W.teks }}>
-                        {singkatMapel(m.nama)}{m.id === item.mapel.id ? " (semula)" : ""}
-                      </T>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              {mapelGalat && (
-                <T ukuran={13} style={{ color: W.merah }}>
-                  Pilih mapel yang Anda ajarkan.
-                </T>
-              )}
-              <T redup ukuran={13}>
-                Pilih {singkatMapel(item.mapel.nama)} kalau Anda hanya menjalankan tugas dari {item.guru.nama.split(",")[0]}.
-              </T>
-            </View>
-          )}
-
-          {!materi.trim() && materiLalu?.materi.trim() && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${labelMateriLalu}: ${materiLalu.materi}`}
-              onPress={() => {
-                getar();
-                setMateri(materiLalu.materi);
-                setMateriGalat(false);
-                setPesan(null);
-              }}
-              style={({ pressed }) => [gaya.materiLalu, pressed && { opacity: 0.7 }]}
-            >
-              <Ionicons name="refresh" size={22} color={W.utama} />
-              <View style={{ flex: 1 }}>
-                <T ukuran={13} tebal style={{ color: W.utama }}>{labelMateriLalu}</T>
-                <T ukuran={15} tebal numberOfLines={2}>{materiLalu.materi}</T>
-              </View>
-            </Pressable>
-          )}
-
-          <View style={gaya.formJurnal}>
-            <Masukan
-              label="Materi Pertemuan"
-              multiline
-              editable={bolehIsi && !proses}
-              value={materi}
-              onChangeText={nilaiBaru => {
-                setMateri(nilaiBaru);
-                setMateriGalat(false);
-              }}
-              placeholder="Contoh: Pecahan senilai"
-              style={[gaya.masukanMateri, materiGalat && { borderColor: W.merah }]}
-            />
-            {materiGalat && (
-              <T ukuran={13} style={{ color: W.merah }}>
-                Materi yang diajarkan wajib diisi.
-              </T>
-            )}
-            <Masukan
-              label="KD / Tujuan Pembelajaran"
-              multiline
-              style={gaya.masukanPanjang}
-              editable={bolehIsi && !proses}
-              value={kd}
-              onChangeText={setKd}
-              placeholder="Contoh: 3.1"
-            />
-            <Masukan
-              label="Catatan Tambahan (opsional)"
-              multiline
-              style={gaya.masukanPanjang}
-              editable={bolehIsi && !proses}
-              value={catatan}
-              onChangeText={setCatatan}
-              placeholder="Catatan untuk kepala madrasah"
-            />
-          </View>
-
-          <View style={gaya.kartuForm}>
-            <Judul kecil>
-              {tidakHadir.length ? `${tidakHadir.length} siswa tidak hadir` : "Semua siswa hadir"}
-            </Judul>
-            <T ukuran={14}>Hadir: {rekap.H}, Sakit: {rekap.S}, Izin: {rekap.I}, Alpa: {rekap.A}</T>
-            {tidakHadir.map((siswa, i) => {
-              const nilaiSiswa = isian[siswa.id];
+  const jurnal = <>
+    <GarisGanda />
+    {(!belumBuka || !!p) && <>
+      <JudulBagian>Jurnal hari ini</JudulBagian>
+      <Ruang style={gaya.jurnal}>
+        {ganti && ganti.pilihan.length > 1 && (
+          <View accessibilityRole="radiogroup" style={{ gap: 6 }}>
+            {banyakMapel ? <Pemilih label="Mapel yang Anda ajarkan" nilai={mapel?.nama ?? "Pilih mapel"} onPress={() => { if (editable) setPilihMapel(true); }} />
+              : <T berat={600}>Mapel yang Anda ajarkan</T>}
+            {!banyakMapel && ganti.pilihan.map(m => {
+              const dipilih = m.id === mapelId;
+              const jenis = m.id === item.mapel.id ? "mapel semula" : "mapel Anda";
               return (
-                <View key={siswa.id} style={[gaya.barisTidakHadir, i === tidakHadir.length - 1 && { borderBottomWidth: 0, paddingBottom: 0 }]}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <T numberOfLines={2} ukuran={15} tebal>
-                      {siswa.nama}
-                    </T>
-                    <T redup ukuran={13}>
-                      {nilaiSiswa.keterangan || "Tanpa keterangan"}
-                    </T>
-                  </View>
-                  <Ket jenis={nilaiSiswa.status === "H" ? "ok" : nilaiSiswa.status} teks={LABEL_STATUS_SISWA[nilaiSiswa.status]} />
-                </View>
+                <Pressable key={m.id} accessibilityRole="radio" accessibilityLabel={`${m.nama}, ${jenis}`}
+                  accessibilityState={{ checked: dipilih, disabled: !editable }} disabled={!editable}
+                  style={[gaya.mapel, dipilih && { borderColor: W.utama }]}
+                  onPress={() => ubahMapel(m.id)}>
+                  <Ionicons name={dipilih ? "radio-button-on" : "radio-button-off"} size={22} color={dipilih ? W.utamaTua : W.redup} />
+                  <T berat={700} ukuran={16} style={{ flexShrink: 1 }}>{singkatMapel(m.nama)}</T>
+                  <T redup ukuran={14.5} style={{ flexShrink: 0 }}>{jenis}</T>
+                </Pressable>
               );
             })}
+            {mapelGalat && <Tanda nada="salah" teks="Pilih mapel yang Anda ajarkan." />}
           </View>
-        </ScrollView>
-        <TiraiStatus />
-
-        <View style={[gaya.kakiMateri, { paddingBottom: Math.max(12, bottom) }]}>
-          {bolehIsi ? (
-            <View style={gaya.aksiJurnal}>
-              <View style={{ flex: 1 }}>
-                <T redup ukuran={12}>● {keteranganJaringan}</T>
-                <T redup ukuran={12}>● Draf otomatis</T>
+        )}
+        {bolehIsi ? (
+          <View style={{ gap: 6 }}>
+            <T berat={600} ukuran={15}>Materi yang diajarkan</T>
+            <TextInput ref={kolomMateri} accessibilityLabel="Materi yang diajarkan" multiline editable={editable}
+              value={materi} onChangeText={setMateri} style={[gaya.masukan, gaya.materi, huruf(500)]}
+              placeholderTextColor={W.redup}
+              placeholder={`Contoh: ${materiLalu?.materi.trim() || "Pecahan senilai"}`} />
+          </View>
+        ) : <T>{materi || "Materi belum diisi"}</T>}
+        {editable && !adaMateri && !!materiLalu?.materi.trim() && (
+          <Pressable accessibilityRole="button" style={gaya.lalu}
+            onPress={() => { getar(); setMateri(materiLalu.materi); }}>
+            <Ionicons name="arrow-undo" size={18} color={W.utamaTua} />
+            <T style={{ flex: 1, color: W.utamaTua }}>Lanjutkan materi lalu: <T berat={700}>{materiLalu.materi}</T></T>
+          </Pressable>
+        )}
+        <T berat={700} ukuran={16}>{tidakHadir.length ? "Siswa tidak masuk" : "Semua siswa hadir"}</T>
+        {tidakHadir.map(siswa => {
+          const { status, keterangan } = isian[siswa.id];
+          if (status === "H") return null;
+          return (
+            <View key={siswa.id} style={gaya.tidakHadir}>
+              <View style={gaya.identitas}>
+                <T berat={600} style={{ flex: 1 }}>{siswa.nama}</T>
+                <Cap status={status} teks={LABEL_STATUS_SISWA[status]} />
               </View>
-              <Tombol judul="Kirim Pertemuan" onPress={() => void simpan()} memuat={proses} nonaktif={!item.siswa.length} />
+              {bolehIsi ? (
+                <Masukan label={`Keterangan ${siswa.nama}`} sembunyikanLabel editable={editable}
+                  placeholder="Keterangan, boleh kosong" value={keterangan} style={gaya.masukan}
+                  onChangeText={teks => {
+                    setSebelum(null);
+                    setIsian(lama => ({ ...lama, [siswa.id]: { ...lama[siswa.id], keterangan: teks } }));
+                  }} />
+              ) : <T redup ukuran={14.5}>{keterangan || "Tanpa keterangan"}</T>}
             </View>
-          ) : (
-            <Tombol
-              jenis="garis"
-              judul="Kembali ke daftar siswa"
-              onPress={() => setLangkah("siswa")}
-            />
-          )}
+          );
+        })}
+        {tambahan ? <>
+          <Masukan label="KD atau tujuan pembelajaran" placeholder="Boleh kosong"
+            editable={editable} value={kd} onChangeText={setKd} style={gaya.masukan} />
+          <Masukan label="Catatan untuk kepala madrasah" placeholder="Boleh kosong" multiline
+            editable={editable} value={catatan} onChangeText={setCatatan} style={gaya.masukan} />
+        </> : bolehIsi && (
+          <Tombol jenis="teks" judul="Tambah KD atau catatan" onPress={() => setTambahan(true)} nonaktif={!editable} />
+        )}
+      </Ruang>
+    </>}
+  </>;
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: W.putih }} behavior="padding">
+      <Kepala judul={item.kelas.nama} sub={sub} />
+      <View style={gaya.petunjuk}>
+        <T redup ukuran={15} style={{ flex: 1 }}>{petunjuk}</T>
+        {bolehIsi && (!!tidakHadir.length || !!sebelum) && (
+          <Tombol jenis="teks" judul={sebelum ? "Urungkan" : "Hadir semua"} onPress={hadirSemua} nonaktif={!editable} />
+        )}
+      </View>
+      {(pesan || alasan || (bolehIsi && !!draf)) && (
+        <Ruang style={{ paddingTop: 0, paddingBottom: 8, gap: 4 }}>
+          {pesan ? <Pesan {...pesan} /> : !!alasan && <Pesan jenis="galat" teks={alasan} />}
+          {bolehIsi && !!draf && <T redup ukuran={14.5}>Melanjutkan isian yang belum dikirim.</T>}
+        </Ruang>
+      )}
+      <KopTabel />
+      <FlatList
+        ref={daftar}
+        data={item.siswa}
+        getItemLayout={(_, index) => ({ index, length: TINGGI_BARIS, offset: index * TINGGI_BARIS })}
+        keyExtractor={siswa => siswa.id}
+        keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={<Ruang><T redup>Belum ada siswa di kelas ini.</T></Ruang>}
+        ListFooterComponent={jurnal}
+        renderItem={({ item: siswa, index }) => (
+          <BarisSiswa id={siswa.id} nama={siswa.nama} nomor={index + 1}
+            status={belumBuka ? undefined : isian[siswa.id].status} editable={editable} onUbah={gantiStatus} />
+        )}
+      />
+      {/* Di bawah daftar, supaya nama siswa tidak bergeser saat sinyal hilang sewaktu guru mengetuk */}
+      {bolehIsi && (tanpaSinyal || (!!aktif && !alasan)) && (
+        <View style={gaya.sinyal}>
+          <Tanda nada="perhatian" ikon={tanpaSinyal ? "cloud-offline-outline" : "time"}
+            teks={tanpaSinyal ? "Tidak ada sinyal. Isian tetap tersimpan dan terkirim sendiri nanti." : "Isian sebelumnya masih menunggu sinyal."} />
         </View>
-      </KeyboardAvoidingView>
-      <StatusBar style="dark" />
-    </View>
+      )}
+      {bolehIsi && (
+        <Kaki judul={rekap} sub={adaMateri ? "Materi sudah diisi" : "Materi belum diisi"}
+          tombol={{
+            judul: !adaMapel ? "Pilih mapel" : !adaMateri ? "Isi materi" : p ? "Simpan" : "Kirim",
+            ikon: adaMapel && adaMateri ? "send" : "arrow-down",
+            onPress: aksiKaki, nonaktif: !item.siswa.length, memuat: proses,
+          }} />
+      )}
+      {ganti && banyakMapel && (
+        <Lembar buka={pilihMapel} judul="Mapel yang Anda ajarkan" onTutup={() => setPilihMapel(false)}>
+          {[...ganti.pilihan].sort((a, b) => Number(b.id === item.mapel.id) - Number(a.id === item.mapel.id)).map(m => (
+            <Opsi key={m.id} teks={m.id === item.mapel.id ? `${m.nama} (mapel semula)` : m.nama} dipilih={m.id === mapelId} onPress={() => ubahMapel(m.id)} />
+          ))}
+        </Lembar>
+      )}
+    </KeyboardAvoidingView>
   );
 }
 
+const TINGGI_BARIS = 50;
+const WARNA_STATUS = {
+  H: [W.utamaMuda, W.utamaTua],
+  S: [W.biru, W.putih],
+  I: [W.emas, W.emasTua],
+  A: [W.merah, W.putih],
+};
+
+const KopTabel = memo(function KopTabel() {
+  return <View>
+    <View style={gaya.kop}>
+      <T berat={700} ukuran={12.5} redup style={gaya.nomor}>No</T>
+      <T berat={700} ukuran={12.5} redup style={[gaya.nama, { paddingVertical: 7 }]}>Nama siswa</T>
+      {URUTAN.map(status => (
+        <T key={status} berat={700} ukuran={12.5} redup style={gaya.kolomKop}>{LABEL_STATUS_SISWA[status]}</T>
+      ))}
+    </View>
+    <GarisGanda />
+  </View>;
+});
+
+const BarisSiswa = memo(function BarisSiswa({ id, nama, nomor, status, editable, onUbah }: {
+  id: string; nama: string; nomor: number; status?: StatusSiswa; editable: boolean;
+  onUbah: (id: string, status: StatusSiswa) => void;
+}) {
+  const tidakMasuk = status !== undefined && status !== "H";
+  return (
+    <View style={[gaya.baris, tidakMasuk && { backgroundColor: "#F5F7F6" }]}>
+      <T ukuran={14} redup style={gaya.nomor}>{nomor}</T>
+      <View style={gaya.nama}>
+        <T ukuran={15.5} numberOfLines={2} berat={tidakMasuk ? 800 : 600} style={{ lineHeight: 19 }}>{nama}</T>
+      </View>
+      {URUTAN.map(huruf => {
+        const dipilih = huruf === status;
+        const [latar, warna] = WARNA_STATUS[huruf];
+        return (
+          <Pressable key={huruf} accessibilityRole="button" accessibilityLabel={`${nama}, ${LABEL_STATUS_SISWA[huruf]}`}
+            accessibilityState={{ selected: dipilih, disabled: !editable }} disabled={!editable}
+            onPress={() => onUbah(id, huruf)} style={gaya.kolom}>
+            {({ pressed }) => (
+              <View style={[gaya.kotak, dipilih && { backgroundColor: latar }, pressed && { opacity: 0.7 }]}>
+                <T ukuran={16} berat={dipilih ? 800 : 600} style={{ color: dipilih ? warna : "#64736D" }}>{huruf}</T>
+              </View>
+            )}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+});
+
 const gaya = StyleSheet.create({
-  langkah: { flexDirection: "row", alignItems: "flex-start", alignSelf: "center", marginVertical: 8 },
-  tahap: { minWidth: 82, alignItems: "center", gap: 6 },
-  lingkaran: { width: 34, height: 34, borderRadius: 17, backgroundColor: W.garis, alignItems: "center", justifyContent: "center" },
-  lingkaranAktif: { backgroundColor: W.utama },
-  penghubung: { height: 2, width: 68, backgroundColor: W.garis, marginTop: 16 },
-  aksiJurnal: { flexDirection: "row", alignItems: "center", gap: 8 },
-  formJurnal: { gap: 14 },
-  catatanPersen: { paddingHorizontal: 16, paddingVertical: 6, textAlign: "center" },
-  masukanMateri: { minHeight: 44, borderRadius: 8 },
-  masukanPanjang: { minHeight: 82, borderRadius: 8 },
-  layar: { padding: 16, gap: 12, backgroundColor: W.latar, flexGrow: 1 },
-  barisSiswa: {
-    minHeight: 60,
-    width: "100%",
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: W.putih,
-  },
-  identitasSiswa: { flex: 1, minWidth: 0, justifyContent: "center" },
-  tautan: { minHeight: 28, justifyContent: "center", alignSelf: "flex-start" },
-  tombolStatus: { flexDirection: "row", gap: 4 },
-  tombolStatusSiswa: {
-    width: 42,
-    height: 44,
-    borderRadius: 7,
-    borderWidth: 1,
-    borderColor: W.garis,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  garis: { borderBottomWidth: 1, borderBottomColor: "#EDF2EF" },
-  petunjuk: { height: 48, flexDirection: "row", alignItems: "center", gap: 12 },
-  kakiPutih: {
-    minHeight: 76,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    backgroundColor: W.putih,
-    borderTopWidth: 1,
-    borderTopColor: W.garis,
-  },
-  kakiMateri: {
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    backgroundColor: W.putih,
-    borderTopWidth: 1,
-    borderTopColor: W.garis,
-  },
-  materiLalu: {
-    minHeight: 60,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: W.utama,
-    backgroundColor: W.putih,
-  },
-  kartuForm: {
-    padding: 16,
-    gap: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: W.garis,
-    backgroundColor: W.putih,
-  },
-  pilihanMapel: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  mapel: {
-    minHeight: 44,
-    paddingHorizontal: 14,
-    justifyContent: "center",
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: W.garis,
-    backgroundColor: W.putih,
-  },
-  barisTidakHadir: {
-    minHeight: 60,
-    paddingVertical: 8,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#EDF2EF",
-  },
-  lapisan: {
-    flex: 1,
-    justifyContent: "center",
-    padding: 16,
-    backgroundColor: "rgba(16,32,27,0.45)",
-  },
-  dialog: {
-    flexGrow: 0,
-    maxHeight: "90%",
-    borderRadius: 14,
-    backgroundColor: W.putih,
-  },
+  sinyal: { paddingHorizontal: 16, paddingVertical: 8, backgroundColor: W.kuningMuda },
+  petunjuk: { height: 62, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 12 },
+  kop: { flexDirection: "row", borderTopWidth: 1, borderColor: W.garis },
+  baris: { height: TINGGI_BARIS, flexDirection: "row", borderBottomWidth: 1, borderColor: W.garis },
+  nomor: { width: 34, textAlign: "center", textAlignVertical: "center", alignSelf: "center" },
+  nama: { flex: 1, minWidth: 0, paddingLeft: 8, paddingRight: 6, justifyContent: "center", borderLeftWidth: 1, borderColor: "#E6EBE9" },
+  kolom: { width: 44, alignItems: "center", justifyContent: "center", borderLeftWidth: 1, borderColor: "#E6EBE9" },
+  kolomKop: { width: 44, paddingVertical: 7, textAlign: "center", borderLeftWidth: 1, borderColor: "#E6EBE9" },
+  kotak: { width: 36, height: 38, borderRadius: 9, alignItems: "center", justifyContent: "center" },
+  jurnal: { paddingTop: 0, paddingBottom: 28, gap: 12 },
+  mapel: { flexDirection: "row", alignItems: "center", gap: 9, minHeight: 48, paddingHorizontal: 14, borderWidth: 1.5, borderRadius: 12, borderColor: "#B7C4BE" },
+  masukan: { minHeight: 48, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1.5 },
+  materi: { minHeight: 68, borderColor: "#9FB0A8", color: W.teks, fontSize: 16, textAlignVertical: "top" },
+  lalu: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 12, backgroundColor: W.utamaMuda },
+  tidakHadir: { gap: 7, paddingTop: 10, borderTopWidth: 1, borderColor: W.garis },
+  identitas: { flexDirection: "row", alignItems: "center", gap: 8 },
 });
