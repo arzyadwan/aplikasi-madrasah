@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { jamAcuan } from "../src/lib/waktu";
+import { jamAcuan, pekanSekolah } from "../src/lib/waktu";
 
 const kini = new Date("2026-12-14T00:30:00+08:00");
 
@@ -18,4 +18,11 @@ test("jamAcuan menandai tanggal masa depan", () => {
 
 test("jamAcuan mengikuti batas tengah malam WITA", () => {
   assert.equal(jamAcuan("2026-12-14", new Date("2026-12-13T16:30:00Z")), "00:30");
+});
+
+test("pekan sekolah: Sabtu sampai Kamis, dan Jumat sudah melihat pekan depan", () => {
+  const pekan = ["2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"];
+  assert.deepEqual(pekanSekolah("2026-12-19"), pekan);
+  assert.deepEqual(pekanSekolah("2026-12-24"), pekan);
+  assert.equal(pekanSekolah("2026-12-25")[0], "2026-12-26");
 });

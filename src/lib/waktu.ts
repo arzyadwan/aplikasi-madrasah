@@ -78,6 +78,12 @@ export function awalMinggu(tgl: string): string {
   return tambahHari(tgl, -((nomorHari(tgl) + 1) % 7));
 }
 
+/** Hari-hari sekolah pekan ini, Sabtu sampai Kamis. Hari Jumat sudah menampilkan pekan berikutnya. */
+export function pekanSekolah(tgl: string): string[] {
+  const awal = awalMinggu(hariSekolah(tgl) ? tgl : tambahHari(tgl, 1));
+  return rentangTanggal(awal, tambahHari(awal, 6)).filter(hariSekolah);
+}
+
 export function awalBulan(tgl: string): string {
   return tgl.slice(0, 8) + "01";
 }

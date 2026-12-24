@@ -11,7 +11,7 @@ export const GET = tangani(async (req: Request) => {
     ok: true,
     pengguna: u,
     profil,
-    madrasah: { nama: p?.namaMadrasah ?? "Madrasah", lat: p?.lat ?? null, lng: p?.lng ?? null, radiusMeter: p?.radiusMeter ?? 150 },
+    madrasah: { nama: p?.namaMadrasah ?? "Madrasah", lat: p?.lat ?? null, lng: p?.lng ?? null, radiusMeter: p?.radiusMeter ?? 150, tolakLuarRadius: p?.tolakLuarRadius ?? false },
     zona: ZONA,
     tanggal: tanggalLokal(),
     batasSinkronJam: p?.batasSinkronJam ?? 72,
