@@ -132,6 +132,25 @@ export function jpPertemuan(jamMulai: number, jamSelesai: number): number {
   return jamSelesai - jamMulai + 1;
 }
 
+/**
+ * Jam mengajar satu orang. Satu jam pada satu tanggal hanya dihitung sekali walau ia mengisi dua kelas,
+ * misalnya saat kelas digabung; jam pelajarannya sendiri didahulukan dari jam pengganti.
+ */
+export function jamTerhitung(pertemuan: readonly Omit<PertemuanJam, "guruId">[]): { total: number; pengganti: number; ganda: number } {
+  const terpakai = new Set<string>();
+  const hasil = { total: 0, pengganti: 0, ganda: 0 };
+  for (const p of [...pertemuan].sort((a, b) => Number(a.pengganti) - Number(b.pengganti))) {
+    for (let jam = p.jamMulai; jam <= p.jamSelesai; jam++) {
+      const kunci = `${p.tanggal}|${jam}`;
+      if (terpakai.has(kunci)) { hasil.ganda++; continue; }
+      terpakai.add(kunci);
+      hasil.total++;
+      if (p.pengganti) hasil.pengganti++;
+    }
+  }
+  return hasil;
+}
+
 /** `masuk` menentukan hari sekolah; isi dengan hariMasuk(libur) supaya hari libur tidak dihitung. */
 export function mingguEfektif(dari: string, sampai: string, masuk = hariSekolah): number {
   if (dari > sampai) return 0;
@@ -163,7 +182,7 @@ export function hitungGuruJamMengajar(
     ? pertemuan.filter((p) => p.guruId === guru.id && p.tanggal >= s.dari && p.tanggal <= batas)
     : [];
   const target = targetSampaiHariIni(s, hariIni, kuota, masuk);
-  const jp = terlaksana.reduce((n, p) => n + jpPertemuan(p.jamMulai, p.jamSelesai), 0);
+  const { total: jp, pengganti: jpPengganti } = jamTerhitung(terlaksana);
   const jpPerMinggu = milik.reduce((n, j) => n + jpPertemuan(j.jamMulai, j.jamSelesai), 0);
   const hari = batas ? rentangTanggal(s.dari, batas).filter(masuk).map(nomorHari) : [];
   return {
@@ -172,7 +191,7 @@ export function hitungGuruJamMengajar(
     jpPerMinggu,
     jpSeharusnya: hari.reduce((n, h) => n + milik.filter((j) => j.hari === h).reduce((m, j) => m + jpPertemuan(j.jamMulai, j.jamSelesai), 0), 0),
     terlaksana: jp,
-    jpPengganti: terlaksana.filter((p) => p.pengganti).reduce((n, p) => n + jpPertemuan(p.jamMulai, p.jamSelesai), 0),
+    jpPengganti,
     status: target === 0 ? "belum" : jp >= target ? "memenuhi" : jpPerMinggu === 0 ? "belum" : jpPerMinggu < kuota ? "jadwal" : "kurang",
     persen: target === 0 ? null : Math.round((jp * 100) / target),
   };

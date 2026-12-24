@@ -5,6 +5,7 @@ import { randomBytes } from "crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { Peran } from "@prisma/client";
+import { jpPertemuan } from "@/lib/jam-mengajar";
 import { db } from "@/lib/db";
 import { aksiAdmin, angka, GalatAksi, teks } from "@/lib/aksi-admin";
 import { KELOMPOK, type Kelompok } from "@/lib/rekap-pegawai";
@@ -32,7 +33,7 @@ function bacaAkun(form: FormData) {
  * Satu formulir untuk satu orang: data pegawai (rekap honor) dan akun aplikasinya.
  * Keadaan orang dibaca dari database; `caraAkun` hanya berlaku bagi yang memang belum punya akun.
  */
-export const simpanOrang = aksiAdmin(async (form) => {
+export const simpanOrang = aksiAdmin(async (form, saya) => {
   const id = teks(form, "id", false, 100);
   const nama = teks(form, "nama", true, 120);
   const kelompok = teks(form, "kelompok") as Kelompok;
@@ -49,6 +50,7 @@ export const simpanOrang = aksiAdmin(async (form) => {
   const cara = akun ? "sudah" : teks(form, "caraAkun");
   if (!["sudah", "tanpa", "baru", "hubungkan"].includes(cara) || (cara === "sudah" && !akun) || (cara === "hubungkan" && !pegawai)) throw new GalatAksi("Pilihan akun tidak valid.");
   const dataAkun = cara === "sudah" || cara === "baru" ? bacaAkun(form) : null;
+  if (akun?.id === saya.id && dataAkun!.peran !== "ADMIN") throw new GalatAksi("Anda tidak bisa mengubah peran akun sendiri. Minta operator lain melakukannya.");
   const akunId = cara === "hubungkan" ? teks(form, "akunId", true, 100) : null;
   const sandi = cara === "baru" ? teks(form, "sandi", false, 100) || sandiAcak() : "";
   if (cara === "baru" && sandi.length < 6) throw new GalatAksi("Kata sandi awal minimal 6 karakter.");
@@ -100,8 +102,9 @@ export const resetSandi = aksiAdmin(async (form) => {
 export const ubahAktif = aksiAdmin(async (form, saya) => {
   const id = teks(form, "id", true);
   if (id === saya.id) throw new GalatAksi("Anda tidak bisa menonaktifkan akun sendiri.");
-  const u = await db.pengguna.findUniqueOrThrow({ where: { id } });
+  const u = await db.pengguna.findUniqueOrThrow({ where: { id }, include: { jadwal: { select: { jamMulai: true, jamSelesai: true } } } });
   await db.pengguna.update({ where: { id }, data: { aktif: !u.aktif, versiSesi: { increment: 1 } } });
   segarkan();
-  return { ok: true, pesan: u.aktif ? `${u.nama} dinonaktifkan.` : `${u.nama} diaktifkan kembali.` };
+  const jam = u.jadwal.reduce((n, j) => n + jpPertemuan(j.jamMulai, j.jamSelesai), 0);
+  return { ok: true, pesan: u.aktif ? `${u.nama} dinonaktifkan.${jam ? ` Masih ada ${jam} jam pelajaran atas namanya di jadwal. Pindahkan ke guru lain.` : ""}` : `${u.nama} diaktifkan kembali.` };
 });

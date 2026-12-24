@@ -28,7 +28,8 @@ export const POST = tangani(async (req: Request) => {
   if (!hasil.success) throw new GalatApi(400, hasil.error.issues[0]?.message ?? "Data tidak valid.");
   const d = hasil.data;
 
-  const sudah = await db.absensiGuru.findUnique({ where: { idKlien: d.idKlien }, select: { id: true } });
+  const sudah = await db.absensiGuru.findUnique({ where: { idKlien: d.idKlien }, select: { id: true, penggunaId: true } });
+  if (sudah && sudah.penggunaId !== u.id) throw new GalatApi(409, "Absen ini sudah tersimpan atas nama pegawai lain.");
   if (sudah) return NextResponse.json({ ok: true, id: sudah.id, ulang: true });
 
   const pengaturan = await db.pengaturan.findUnique({ where: { id: 1 } });

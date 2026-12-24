@@ -1,4 +1,4 @@
-import { jpPertemuan } from "./jam-mengajar";
+import { jamTerhitung, jpPertemuan } from "./jam-mengajar";
 import { hariMasuk, type Libur } from "./libur";
 import { akhirBulan, hariSekolah, nomorHari, rentangTanggal, tambahHari } from "./waktu";
 import type { StatusGuru } from "./tipe";
@@ -42,6 +42,8 @@ export type BarisRekap = PegawaiRekap & {
   /** Sudah termasuk jam pengganti, sama dengan isi rekapan Excel madrasah */
   jplTerlaksana: number | null;
   jplPengganti: number | null;
+  /** Jam yang tercatat di dua kelas sekaligus. Sudah dihitung sekali saja di jplTerlaksana. */
+  jplGanda: number;
   gaji: number | null;
   kehadiran: number | null;
   /** 0–1 */
@@ -90,7 +92,8 @@ export function hitungRekapPegawai(d: DataRekap): HasilRekap {
     const temu = p.penggunaId ? d.pertemuan.filter((t) => t.guruId === p.penggunaId && t.tanggal >= awal && t.tanggal <= akhir) : [];
     const jp = (x: readonly { jamMulai: number; jamSelesai: number }[]) => x.reduce((n, t) => n + jpPertemuan(t.jamMulai, t.jamSelesai), 0);
     const mengajar = jadwal.length > 0 || temu.length > 0;
-    const terlaksana = mengajar ? jp(temu) : null;
+    const jam = jamTerhitung(temu);
+    const terlaksana = mengajar ? jam.total : null;
 
     let hadir = { kehadiran: m?.kehadiran ?? null, sakit: m?.sakit ?? null, izin: m?.izin ?? null, alpa: m?.alpa ?? null, dinas: m?.dinas ?? null, cuti: m?.cuti ?? null };
     if (p.penggunaId) {
@@ -107,7 +110,8 @@ export function hitungRekapPegawai(d: DataRekap): HasilRekap {
       jplPekan: mengajar ? jp(jadwal) : null,
       jplSeharusnya: mengajar ? hari.reduce((n, t) => n + jp(jadwal.filter((j) => j.hari === nomorHari(t))), 0) : null,
       jplTerlaksana: terlaksana,
-      jplPengganti: mengajar ? jp(temu.filter((t) => t.pengganti)) : null,
+      jplPengganti: mengajar ? jam.pengganti : null,
+      jplGanda: jam.ganda,
       gaji: terlaksana == null || tarif == null ? null : terlaksana * tarif,
       ...hadir,
       persen: hadir.kehadiran == null || !hari.length ? null : Math.min(1, hadir.kehadiran / hari.length), // yang datang saat libur bisa melebihi hari kerja
