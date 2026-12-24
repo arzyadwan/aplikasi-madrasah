@@ -59,6 +59,8 @@ model Pengguna {
   absensi            AbsensiGuru[]
   pegawai            Pegawai?
   koreksiJurnal      KoreksiJurnal[] @relation("PengoreksiJurnal")
+  ditunjuk           PenunjukanPengganti[] @relation("GuruDitunjuk")
+  menunjuk           PenunjukanPengganti[] @relation("PenunjukPengganti")
 }
 
 model Kelas {
@@ -137,10 +139,27 @@ model Jadwal {
   guruId     String
   guru       Pengguna @relation(fields: [guruId], references: [id], onDelete: Cascade)
 
-  pertemuan Pertemuan[]
+  pertemuan  Pertemuan[]
+  penunjukan PenunjukanPengganti[]
 
   @@index([hari, kelasId])
   @@index([guruId])
+}
+
+/// Guru yang ditunjuk operator untuk menggantikan satu jadwal pada satu tanggal. Yang dihitung tetap jurnal yang diisi.
+model PenunjukanPengganti {
+  id         String    @id @default(cuid())
+  tanggal    DateTime  @db.Date
+  jadwalId   String
+  jadwal     Jadwal    @relation(fields: [jadwalId], references: [id], onDelete: Cascade)
+  guruId     String
+  guru       Pengguna  @relation("GuruDitunjuk", fields: [guruId], references: [id], onDelete: Cascade)
+  olehId     String?
+  oleh       Pengguna? @relation("PenunjukPengganti", fields: [olehId], references: [id], onDelete: SetNull)
+  dibuatPada DateTime  @default(now())
+
+  @@unique([jadwalId, tanggal])
+  @@index([tanggal])
 }
 
 /// Satu pertemuan = absen siswa + jurnal mengajar untuk satu jadwal pada satu tanggal

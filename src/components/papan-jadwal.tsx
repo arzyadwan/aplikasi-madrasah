@@ -1,6 +1,7 @@
 "use client";
 
 import { ChipFilter, DeretChip, KosongTenang, Panel, Tabel } from "@/components/ui";
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import type { Blok, Sel, SelPapan } from "@/lib/data-beranda";
 
@@ -12,19 +13,21 @@ const GAYA_SEL: Record<Sel["status"], { kotak: string; status: string; titik: st
   berlangsung: { kotak: "border-utama-600 border-[1.5px] bg-white", status: "font-medium text-utama-700", titik: "bg-utama-600" },
   "belum-absen": { kotak: "border-amber-300/60 border-l-[3px] border-l-amber-500 bg-amber-50", status: "text-amber-800", titik: "bg-amber-500" },
   "tanpa-guru": { kotak: "border-red-300 border-[1.5px] border-l-[3px] border-l-red-500 bg-red-50/60", status: "font-medium text-red-700", titik: "bg-red-600" },
+  ditunjuk: { kotak: "border-amber-300/60 border-l-[3px] border-l-amber-500 bg-amber-50", status: "text-amber-800", titik: "bg-amber-500" },
   terlambat: { kotak: "border-slate-300 border-dashed bg-white", status: "font-medium text-red-700", titik: "bg-red-600" },
   nanti: { kotak: "border-slate-300 border-dashed bg-transparent", status: "", titik: "" },
 };
 
-function SelJadwal({ sel, jp, kosong = "–" }: { sel: Sel | null; jp: number; kosong?: string }) {
+function SelJadwal({ sel, jp, kelas, bolehTunjuk, kosong = "–" }: { sel: Sel | null; jp: number; kelas: string; bolehTunjuk: boolean; kosong?: string }) {
   if (!sel) return <div className="flex min-h-16 items-center justify-center rounded-[10px] text-xs text-slate-400">{kosong}</div>;
   const g = GAYA_SEL[sel.status];
   const teks = sel.keterangan ?? (sel.tidakHadir ? `${sel.tidakHadir} tidak hadir` : "Hadir semua");
   const redup = sel.status === "nanti";
-  return (
-    <div className={`flex min-h-16 flex-col gap-0.5 rounded-[10px] border px-2.5 py-2 ${g.kotak}`}>
+  const bentuk = `flex min-h-16 flex-col gap-0.5 rounded-[10px] border px-2.5 py-2 ${g.kotak}`;
+  const isi = (
+    <>
       <p className={`flex items-start justify-between gap-1.5 text-[13px] font-semibold ${redup ? "text-slate-500" : "text-slate-900"}`}>
-        <span className="line-clamp-2 leading-snug">{sel.mapel}</span>{jp > 1 && <span className="shrink-0 text-[11px] font-normal text-slate-400 tabular-nums">{jp} JP</span>}
+        <span className="line-clamp-2 leading-snug">{sel.mapel}</span>{jp > 1 && <span className="shrink-0 text-[11px] font-normal text-slate-400 tabular-nums">{jp} jam</span>}
       </p>
       <p className={`truncate text-xs ${redup ? "text-slate-500" : "text-slate-600"}`}>{sel.guru}</p>
       {sel.status === "pengganti" && sel.tidakHadir > 0 && <p className="text-xs text-slate-600">{sel.tidakHadir} siswa tidak hadir</p>}
@@ -33,20 +36,25 @@ function SelJadwal({ sel, jp, kosong = "–" }: { sel: Sel | null; jp: number; k
           <span className={`mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full ${g.titik}`} /><span className="line-clamp-2 min-w-0" title={teks}>{teks}</span>
         </p>
       )}
-    </div>
+    </>
+  );
+  if (!sel.ganti || !bolehTunjuk) return <div className={bentuk}>{isi}</div>;
+  return (
+    <Link href={`/beranda?ganti=${sel.ganti}`} scroll={false} className={`${bentuk} transition-shadow hover:ring-2 hover:ring-slate-300`}
+      aria-label={`${kelas}, ${sel.mapel}, ${sel.guru}. ${teks}. ${sel.status === "ditunjuk" ? "Lihat pengganti" : "Pilih pengganti"}`}>{isi}</Link>
   );
 }
 
 const options = [
   { label: "Semua", warna: "", cocok: () => true },
   { label: "Perlu dicek", warna: "bg-red-600", cocok: (s: Sel) => ["belum-absen", "tanpa-guru", "terlambat"].includes(s.status) },
-  { label: "Pengganti", warna: "bg-amber-500", cocok: (s: Sel) => s.status === "pengganti" },
+  { label: "Pengganti", warna: "bg-amber-500", cocok: (s: Sel) => s.status === "pengganti" || s.status === "ditunjuk" },
   { label: "Siswa absen", warna: "bg-emerald-600", cocok: (s: Sel) => s.tidakHadir > 0 },
 ];
 
 type Baris = { id: string; nama: string; siswa: number; sel: SelPapan[] };
 
-export function PapanJadwal({ blok, papan, pilihan }: { blok: Blok[]; papan: Baris[]; pilihan?: ReactNode }) {
+export function PapanJadwal({ blok, papan, pilihan, bolehTunjuk = false }: { blok: Blok[]; papan: Baris[]; pilihan?: ReactNode; bolehTunjuk?: boolean }) {
   const [filter, setFilter] = useState(options[0].label);
   const { cocok } = options.find((opsi) => opsi.label === filter)!;
   const seluruhSel = papan.flatMap((k) => k.sel.flatMap((s) => s.isi ? [s.isi] : []));
@@ -97,7 +105,7 @@ export function PapanJadwal({ blok, papan, pilihan }: { blok: Blok[]; papan: Bar
                     const kini = blok.some((b) => b.kini && b.jamMulai >= s.jamMulai && b.jamMulai <= s.jamSelesai);
                     return (
                       <td key={s.jamMulai} colSpan={span} className={`p-1.5 align-top ${i < baris.length - 1 ? "border-b border-slate-200/80" : ""} ${kini ? "bg-utama-50/40" : ""}`}>
-                        <SelJadwal sel={s.isi && cocok(s.isi) ? s.isi : null} jp={s.isi ? span : 0} />
+                        <SelJadwal sel={s.isi && cocok(s.isi) ? s.isi : null} jp={s.isi ? span : 0} kelas={k.nama} bolehTunjuk={bolehTunjuk} />
                       </td>
                     );
                   })}
@@ -128,7 +136,7 @@ export function PapanJadwal({ blok, papan, pilihan }: { blok: Blok[]; papan: Bar
                   </div>
                   <SelJadwal sel={k.selTerpilih?.isi && cocok(k.selTerpilih.isi) ? k.selTerpilih.isi : null}
                     jp={k.selTerpilih ? k.selTerpilih.jamSelesai - k.selTerpilih.jamMulai + 1 : 0}
-                    kosong="Tidak ada pelajaran" />
+                    kelas={k.nama} bolehTunjuk={bolehTunjuk} kosong="Tidak ada pelajaran" />
                 </div>
               ))}
             </div>}

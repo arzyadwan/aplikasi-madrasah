@@ -2,12 +2,16 @@ import "server-only";
 import { db } from "./db";
 import { liburTanggal } from "./data-libur";
 import { semuaJadwalTanggal } from "./data-guru";
+import { penunjukanTanggal } from "./data-pengganti";
 import { absensiSiswaTanggal, rekapPerKelas } from "./data-pantauan";
+import { teksJam } from "./calon-pengganti";
 import { singkatMapel } from "./mapel-pengganti";
 import { jamAcuan, keDbDate, tanggalLokal } from "./waktu";
 
-export type StatusSel = "terisi" | "pengganti" | "berlangsung" | "belum-absen" | "tanpa-guru" | "terlambat" | "nanti";
-export type Sel = { status: StatusSel; mapel: string; guru: string; tidakHadir: number; keterangan?: string };
+export type StatusSel = "terisi" | "pengganti" | "berlangsung" | "belum-absen" | "tanpa-guru" | "ditunjuk" | "terlambat" | "nanti";
+export type Sel = { status: StatusSel; mapel: string; guru: string; tidakHadir: number; keterangan?: string;
+  /** Jadwal yang masih bisa dipilihkan pengganti */
+  ganti?: string };
 /** Satu sel papan: mapel yang menempati jam pelajaran jamMulai..jamSelesai, atau kosong. */
 export type SelPapan = { jamMulai: number; jamSelesai: number; isi: Sel | null };
 export type Blok = { jamMulai: number; jamSelesai: number; mulai: string; selesai: string; kini: boolean };
@@ -27,7 +31,7 @@ export function panggilan(nama: string): string {
 
 /** Satu hari untuk Beranda operator dan kepala: angka utama, hal yang perlu ditindaklanjuti, papan jadwal, dan kehadiran siswa per kelas. */
 export async function berandaHarian(tanggal: string) {
-  const [jadwal, jam, pegawai, absenGuru, kelas, absensiSiswa, jurnal, libur] = await Promise.all([
+  const [jadwal, jam, pegawai, absenGuru, kelas, absensiSiswa, jurnal, libur, penunjukan] = await Promise.all([
     semuaJadwalTanggal(tanggal),
     db.jamPelajaran.findMany({ orderBy: { jamKe: "asc" } }),
     db.pengguna.findMany({ where: { aktif: true }, select: { id: true, nama: true }, orderBy: { nama: "asc" } }),
@@ -36,6 +40,7 @@ export async function berandaHarian(tanggal: string) {
     absensiSiswaTanggal(tanggal),
     db.pertemuan.aggregate({ where: { tanggal: keDbDate(tanggal) }, _count: { _all: true, diperiksaPada: true } }),
     liburTanggal(tanggal),
+    penunjukanTanggal(tanggal),
   ]);
 
   const hariIni = tanggalLokal();
@@ -43,6 +48,13 @@ export async function berandaHarian(tanggal: string) {
   const mulaiJam = new Map(jam.map((j) => [j.jamKe, j.mulai]));
   const selesaiJam = new Map(jam.map((j) => [j.jamKe, j.selesai]));
   const absen = new Map(absenGuru.map((a) => [a.penggunaId, a]));
+  /** Alasan guru tidak masuk, atau null bila hadir maupun belum absen */
+  const tidakMasuk = (id: string) => { const a = absen.get(id); return a && a.status !== "HADIR" ? LABEL_GURU[a.status] : null; };
+  // Penunjukan hanya berlaku selama guru aslinya memang tidak masuk dan penggantinya sendiri tidak ikut berhalangan
+  const ditunjuk = new Map(jadwal.flatMap((j) => {
+    const g = penunjukan.get(j.id);
+    return g && !j.pertemuan && tidakMasuk(j.guru.id) && !tidakMasuk(g.id) ? [[j.id, g] as const] : [];
+  }));
 
   // Kolom papan = tiap jam pelajaran dari jam pertama s.d. jam terakhir yang terjadwal hari ini.
   // Mapel yang memakai beberapa jam pelajaran menempati beberapa kolom sekaligus.
@@ -79,7 +91,9 @@ export async function berandaHarian(tanggal: string) {
       }
       const a = absen.get(j.guru.id);
       const sudahMulai = b.mulai <= sekarang, sudahSelesai = b.selesai <= sekarang;
-      if (a && a.status !== "HADIR") return { status: "tanpa-guru", mapel, guru: namaGuru, tidakHadir: 0, keterangan: `Guru ${LABEL_GURU[a.status]}, belum ada pengganti` };
+      const pengganti = ditunjuk.get(j.id), ganti = sudahSelesai ? undefined : j.id;
+      if (pengganti) return { status: sudahSelesai ? "terlambat" : "ditunjuk", mapel, guru: namaGuru, tidakHadir: 0, ganti, keterangan: `Diganti ${panggilan(pengganti.nama)}, belum diisi` };
+      if (a && a.status !== "HADIR") return { status: "tanpa-guru", mapel, guru: namaGuru, tidakHadir: 0, ganti, keterangan: `Guru ${LABEL_GURU[a.status]}, ${sudahSelesai ? "tidak ada" : "belum ada"} pengganti` };
       if (!sudahMulai) return { status: "nanti", mapel, guru: namaGuru, tidakHadir: 0 };
       if (sudahSelesai) return { status: "terlambat", mapel, guru: namaGuru, tidakHadir: 0, keterangan: "Jurnal belum diisi" };
       if (!a) return { status: "belum-absen", mapel, guru: namaGuru, tidakHadir: 0, keterangan: "Guru belum absen" };
@@ -90,7 +104,7 @@ export async function berandaHarian(tanggal: string) {
   const jadwalGuru = (id: string) => jadwal.filter((j) => j.guru.id === id);
   const ringkas = (j: (typeof jadwal)[number]) => ({
     id: j.id, kelas: j.kelas.nama, mapel: j.mapel.nama, guru: tanpaGelar(j.guru.nama),
-    jam: j.jamMulai === j.jamSelesai ? `jam ${j.jamMulai}` : `jam ${j.jamMulai}–${j.jamSelesai}`,
+    jam: teksJam(j.jamMulai, j.jamSelesai),
   });
 
   const selesai = jadwal.filter((j) => (selesaiJam.get(j.jamSelesai) ?? "99:99") <= sekarang);
@@ -100,8 +114,8 @@ export async function berandaHarian(tanggal: string) {
 
   // Kelas yang ditinggal guru izin/sakit/dinas/cuti ditampilkan sejak pagi, sebelum jamnya tiba
   const tanpaPengganti = jadwal.flatMap((j) => {
-    const a = absen.get(j.guru.id);
-    return !j.pertemuan && a && a.status !== "HADIR" ? [{ ...ringkas(j), alasan: LABEL_GURU[a.status] }] : [];
+    const alasan = tidakMasuk(j.guru.id);
+    return !j.pertemuan && alasan && !ditunjuk.has(j.id) ? [{ ...ringkas(j), alasan, lewat: selesai.includes(j) }] : [];
   });
   const idTanpaPengganti = new Set(tanpaPengganti.map((j) => j.id));
   // Saat libur absen tidak wajib, termasuk bagi guru yang jurnalnya terlanjur diisi
@@ -129,8 +143,9 @@ export async function berandaHarian(tanggal: string) {
     },
     tindakan: {
       tanpaPengganti,
+      ditunjuk: jadwal.flatMap((j) => { const g = ditunjuk.get(j.id); return g && !selesai.includes(j) ? [{ ...ringkas(j), pengganti: tanpaGelar(g.nama) }] : []; }),
       belumAbsen: belumAbsen.map((g) => ({ id: g.id, nama: tanpaGelar(g.nama), mulai: jadwalGuru(g.id).map(mulaiPel).sort()[0] })),
-      belumJurnal: selesai.filter((j) => !j.pertemuan && !idTanpaPengganti.has(j.id)).map(ringkas),
+      belumJurnal: selesai.filter((j) => !j.pertemuan && !idTanpaPengganti.has(j.id)).map((j) => { const g = ditunjuk.get(j.id); return { ...ringkas(j), ...(g && { guru: tanpaGelar(g.nama) }) }; }),
       luarArea: absenAktif.filter((a) => a.dalamRadius === false).map((a) => ({
         id: a.penggunaId, nama: tanpaGelar(pegawai.find((g) => g.id === a.penggunaId)!.nama), keterangan: a.keterangan,
       })),
