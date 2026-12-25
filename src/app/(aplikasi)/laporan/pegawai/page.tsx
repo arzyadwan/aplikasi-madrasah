@@ -18,7 +18,7 @@ const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 const persen = (n: number | null) => (n == null ? null : `${Math.round(n * 100)}%`);
 const bulanPanjang = (b: string) => `${NAMA_BULAN[Number(b.slice(5)) - 1]} ${b.slice(0, 4)}`;
 
-const ABSENSI = [["sakit", "S", "Sakit"], ["izin", "I", "Izin"], ["alpa", "A", "Alpa"], ["dinas", "DL", "Dinas luar"], ["cuti", "CT", "Cuti"]] as const;
+const ABSENSI = [["sakit", "Sakit"], ["izin", "Izin"], ["alpa", "Alpa"], ["dinas", "Dinas luar"], ["cuti", "Cuti"]] as const;
 const ISIAN = [["wKamar", "W. kamar"], ["piket", "Piket"], ["pengajaranPondok", "Pengajaran pondok"], ["suratTugas", "Surat tugas"], ["lainLain", "Lain-lain"]] as const;
 
 function FormAngka({ kolom, p, maks }: { kolom: readonly (readonly [keyof BarisRekap, string])[]; p: BarisRekap; maks: number }) {
@@ -36,6 +36,7 @@ export default async function HalamanRekapPegawai({ searchParams }: PageProps<"/
     admin ? db.pengguna.findMany({ where: { aktif: true }, select: { id: true, nama: true, pegawai: { select: { id: true } } }, orderBy: { nama: "asc" } }) : [],
   ]);
   const semua = data.kelompok.flatMap((k) => k.baris);
+  const ganda = semua.filter((p) => p.jplGanda > 0);
   const isi = admin && typeof sp.isi === "string" ? semua.find((p) => p.id === sp.isi) : undefined;
   const belumMasuk = akun.filter((a) => !a.pegawai);
 
@@ -47,7 +48,7 @@ export default async function HalamanRekapPegawai({ searchParams }: PageProps<"/
   const lebar = 14 + kolomIsian.length + (adaKet ? 1 : 0) + (admin ? 1 : 0);
   const tanpaAkun = semua.filter((p) => !p.penggunaId).length;
   const panah = "grid size-9 place-items-center rounded-md text-lg leading-none text-slate-500 hover:bg-slate-50 hover:text-slate-900";
-  const sel = (n: ReactNode, gaya = "") => <td className={`px-2 py-2 text-right ${gaya}`}>{n == null ? <span className="text-slate-300">–</span> : n}</td>;
+  const sel = (n: ReactNode, gaya = "") => <td className={`px-2 py-2 text-right ${gaya}`}>{n == null ? <span className="text-slate-400">–</span> : n}</td>;
 
   return (
     <div className="min-w-0 space-y-5">
@@ -68,7 +69,7 @@ export default async function HalamanRekapPegawai({ searchParams }: PageProps<"/
           <input type="hidden" name="pegawaiId" value={isi.id} /><input type="hidden" name="bulan" value={bulan} />
           {!isi.penggunaId && <>
             <p className="rounded-lg bg-slate-50 px-3 py-2 text-[12.5px] text-slate-600">Pegawai ini tidak punya akun, jadi kehadirannya diisi di sini (jumlah hari).</p>
-            <FormAngka p={isi} maks={31} kolom={[["kehadiran", "Hadir"], ...ABSENSI.map(([n, , l]) => [n, l] as const)]} />
+            <FormAngka p={isi} maks={31} kolom={[["kehadiran", "Hadir"], ...ABSENSI]} />
           </>}
           <FormAngka p={isi} maks={99999999} kolom={ISIAN} />
           <label>Keterangan<input name="ket" className="masukan" maxLength={200} defaultValue={isi.ket ?? ""} /></label>
@@ -93,10 +94,10 @@ export default async function HalamanRekapPegawai({ searchParams }: PageProps<"/
           <FormAksi aksi={ambilDariAkun} tombol="Masukkan ke rekap" varianTombol="garis" className="grid gap-2" />
         </div>}
         <DeretKartuAngka>
-          <KartuAngka label="Total gaji JPL" ikon="dokumen" nilai={data.total.gaji == null ? "–" : rp(data.total.gaji)} keterangan={data.tarif == null ? "Tarif per jam belum diatur" : `${rp(data.tarif)} per jam pelajaran`} />
-          <KartuAngka label="JPL terlaksana" ikon="jam" nilai={data.total.jplTerlaksana} penyebut={data.total.jplSeharusnya} keterangan="Termasuk jam pengganti" />
-          <KartuAngka label="JPL pengganti" ikon="guru" nilai={data.total.jplPengganti} keterangan="Jam menggantikan guru lain" />
-          <KartuAngka label="Pegawai" ikon="pengguna" nilai={data.total.pegawai} keterangan={tanpaAkun ? `${tanpaAkun} tanpa akun, kehadiran diisi operator` : "Semua terhubung ke akun"} />
+          <KartuAngka label="Total honor mengajar" nilai={data.total.gaji == null ? "–" : rp(data.total.gaji)} keterangan={data.tarif == null ? "Tarif per jam belum diatur" : `${rp(data.tarif)} per jam pelajaran`} />
+          <KartuAngka label="Jam terlaksana" nilai={data.total.jplTerlaksana} penyebut={data.total.jplSeharusnya} keterangan="Termasuk jam pengganti" />
+          <KartuAngka label="Jam pengganti" nilai={data.total.jplPengganti} keterangan="Jam menggantikan guru lain" />
+          <KartuAngka label="Pegawai" nilai={data.total.pegawai} keterangan={tanpaAkun ? `${tanpaAkun} tanpa akun, kehadiran diisi operator` : "Semua terhubung ke akun"} />
         </DeretKartuAngka>
 
         <PanelDaftar
@@ -104,17 +105,17 @@ export default async function HalamanRekapPegawai({ searchParams }: PageProps<"/
             <div className="inline-flex items-center self-start rounded-lg border border-slate-200 bg-white p-0.5">
               <Link href={alamat(sebelum)} aria-label={`Bulan ${bulanPanjang(sebelum)}`} className={panah}>‹</Link>
               <strong className="min-w-36 text-center text-[13px] font-semibold text-slate-900">{bulanPanjang(bulan)}</strong>
-              {sesudah <= kini ? <Link href={alamat(sesudah)} aria-label={`Bulan ${bulanPanjang(sesudah)}`} className={panah}>›</Link> : <span aria-hidden="true" className="grid size-9 place-items-center text-lg text-slate-300">›</span>}
+              {sesudah <= kini ? <Link href={alamat(sesudah)} aria-label={`Bulan ${bulanPanjang(sesudah)}`} className={panah}>›</Link> : <span aria-hidden="true" className="size-9" />}
             </div>
             <span className="text-[12.5px] text-slate-500">{data.hariKerja} hari kerja, Sabtu sampai Kamis{data.hariLibur > 0 && `, tanpa ${data.hariLibur} hari libur`}{data.berjalan && `. Dihitung sampai ${formatTanggal(data.sampai, false)}`}</span>
           </>}
-          kaki={<span>Terlaksana sudah termasuk jam pengganti.{data.tarif != null && ` Gaji = JPL terlaksana × ${rp(data.tarif)}.`} Persentase kehadiran dibagi {data.hariKerja} hari kerja. Guru dihitung alpa hanya pada hari mengajarnya.</span>}>
+          kaki={<span>Terlaksana sudah termasuk jam pengganti.{data.tarif != null && ` Honor = jam terlaksana × ${rp(data.tarif)}.`} {ganda.length > 0 && `Jam yang tercatat di dua kelas sekaligus dihitung sekali: ${ganda.map((p) => `${p.nama} (${p.jplGanda} jam)`).join(", ")}. `}Persentase kehadiran dibagi {data.hariKerja} hari kerja. Guru dihitung alpa hanya pada hari mengajarnya.</span>}>
           <div className="hidden overflow-x-auto lg:block">
             <table className="w-full border-collapse text-[12.5px] tabular-nums">
-              <thead className="border-b border-slate-200 text-right text-[11.5px] font-semibold text-slate-500 [&_th]:px-2 [&_th]:font-semibold">
+              <thead className="border-b border-slate-200 text-right text-xs font-semibold text-slate-500 [&_th]:px-2 [&_th]:font-semibold">
                 <tr className="[&_th]:pt-3 [&_th]:pb-1">
                   <th rowSpan={2} className="w-9 align-bottom">No</th><th rowSpan={2} className="text-left align-bottom">Nama</th>
-                  <th colSpan={4} className="text-center text-slate-700">Jam pelajaran (JPL)</th><th rowSpan={2} className="align-bottom">Gaji JPL</th>
+                  <th colSpan={4} className="text-center text-slate-700">Jam pelajaran</th><th rowSpan={2} className="align-bottom">Honor mengajar</th>
                   <th colSpan={2} className="text-center text-slate-700">Kehadiran</th><th colSpan={5} className="text-center text-slate-700">Absensi</th>
                   {kolomIsian.map(([n, l]) => <th key={n} rowSpan={2} className="align-bottom">{l}</th>)}
                   {adaKet && <th rowSpan={2} className="text-left align-bottom">Ket.</th>}
@@ -122,7 +123,7 @@ export default async function HalamanRekapPegawai({ searchParams }: PageProps<"/
                 </tr>
                 <tr className="[&_th]:pb-2.5">
                   <th>Per pekan</th><th>Seharusnya</th><th>Terlaksana</th><th>Pengganti</th><th>Hadir</th><th>%</th>
-                  {ABSENSI.map(([n, k, l]) => <th key={n} title={l} className="min-w-8">{k}</th>)}
+                  {ABSENSI.map(([n, l]) => <th key={n} className="min-w-8">{l}</th>)}
                 </tr>
               </thead>
               <tbody>
@@ -132,15 +133,15 @@ export default async function HalamanRekapPegawai({ searchParams }: PageProps<"/
                     {g.baris.map((p) => (
                       <tr key={p.id} className="border-t border-slate-100 text-slate-700 hover:bg-slate-50/60">
                         <td className="px-2 py-2 text-right text-slate-400">{p.no}</td>
-                        <td className="min-w-44 px-2 py-2"><span className="font-semibold text-slate-900">{p.nama}</span>{(p.jabatan || p.tugasTambahan) && <span className="block text-[11.5px] text-slate-500">{[p.jabatan, p.tugasTambahan].filter(Boolean).join(", ")}</span>}</td>
+                        <td className="min-w-44 px-2 py-2"><span className="font-semibold text-slate-900">{p.nama}</span>{(p.jabatan || p.tugasTambahan) && <span className="block text-xs text-slate-500">{[p.jabatan, p.tugasTambahan].filter(Boolean).join(", ")}</span>}</td>
                         {sel(p.jplPekan)}{sel(p.jplSeharusnya)}
                         {sel(p.jplTerlaksana, p.jplTerlaksana != null && p.jplTerlaksana < (p.jplSeharusnya ?? 0) ? "font-semibold text-amber-700" : "font-semibold text-slate-900")}
                         {sel(p.jplPengganti || null)}{sel(p.gaji == null ? null : p.gaji.toLocaleString("id-ID"), "font-semibold text-slate-900")}
                         {sel(p.kehadiran)}{sel(persen(p.persen))}
                         {ABSENSI.map(([n]) => <Fragment key={n}>{sel(p[n] || null, n === "alpa" ? "font-semibold text-red-700" : "")}</Fragment>)}
                         {kolomIsian.map(([n]) => <Fragment key={n}>{sel(p[n]?.toLocaleString("id-ID"))}</Fragment>)}
-                        {adaKet && <td className="max-w-40 px-2 py-2 text-[11.5px] break-words text-slate-500">{p.ket}</td>}
-                        {admin && <td className="px-2 py-1.5 text-right"><TautanTombol kecil varian="garis" scroll={false} href={alamat(bulan, p.id)} aria-label={`Isi ${p.nama}`}>Isi</TautanTombol></td>}
+                        {adaKet && <td className="max-w-40 px-2 py-2 text-xs break-words text-slate-500">{p.ket}</td>}
+                        {admin && <td className="px-2 py-1.5 text-right"><TautanTombol kecil varian="garis" scroll={false} href={alamat(bulan, p.id)} aria-label={`Isi tambahan ${p.nama}`}>Isi tambahan</TautanTombol></td>}
                       </tr>
                     ))}
                   </Fragment>
@@ -160,8 +161,8 @@ export default async function HalamanRekapPegawai({ searchParams }: PageProps<"/
                 <h2 className="bg-slate-50 px-4 py-2 text-[13px] font-semibold text-slate-900">{LABEL_KELOMPOK[g.kelompok]}<span className="ml-2 font-normal text-slate-500">{g.baris.length} orang</span></h2>
                 <ul className="divide-y divide-slate-100">
                   {g.baris.map((p) => {
-                    const absen = ABSENSI.filter(([n]) => p[n]).map(([n, , l]) => `${p[n]} ${l.toLowerCase()}`).join(", ");
-                    const rinci = [p.jplTerlaksana != null && `${p.jplTerlaksana} dari ${p.jplSeharusnya} JPL`, p.kehadiran != null && `hadir ${p.kehadiran} hari`, absen].filter(Boolean).join(", ");
+                    const absen = ABSENSI.filter(([n]) => p[n]).map(([n, l]) => `${p[n]} ${l.toLowerCase()}`).join(", ");
+                    const rinci = [p.jplTerlaksana != null && `${p.jplTerlaksana} dari ${p.jplSeharusnya} jam`, p.jplGanda > 0 && `${p.jplGanda} jam tercatat di dua kelas sekaligus (dihitung sekali)`, p.kehadiran != null && `hadir ${p.kehadiran} hari`, absen].filter(Boolean).join(", ");
                     return (
                       <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-3">
                         <div className="min-w-0 text-[13px]">
@@ -169,7 +170,7 @@ export default async function HalamanRekapPegawai({ searchParams }: PageProps<"/
                           <p className="text-slate-500">{rinci || "Belum ada catatan"}</p>
                           {p.gaji != null && <p className="mt-0.5 font-semibold text-slate-900 tabular-nums">{rp(p.gaji)}</p>}
                         </div>
-                        {admin && <TautanTombol varian="garis" className="min-h-11 shrink-0" scroll={false} href={alamat(bulan, p.id)} aria-label={`Isi ${p.nama}`}>Isi</TautanTombol>}
+                        {admin && <TautanTombol varian="garis" className="min-h-11 shrink-0" scroll={false} href={alamat(bulan, p.id)} aria-label={`Isi tambahan ${p.nama}`}>Isi tambahan</TautanTombol>}
                       </li>
                     );
                   })}

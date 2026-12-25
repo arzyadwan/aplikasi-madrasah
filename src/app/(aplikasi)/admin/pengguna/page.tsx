@@ -7,6 +7,7 @@ import {
 import { wajibLogin } from "@/lib/auth";
 import { DARI_PERAN, gabungPegawai, type BarisPegawai } from "@/lib/daftar-pegawai";
 import { db } from "@/lib/db";
+import { jpPertemuan } from "@/lib/jam-mengajar";
 import { KELOMPOK, LABEL_KELOMPOK } from "@/lib/rekap-pegawai";
 import { imporPegawai } from "../../laporan/pegawai/aksi";
 import { pisahkanAkun, resetSandi, simpanOrang, ubahAktif } from "./aksi";
@@ -51,17 +52,20 @@ function FormOrang({ orang, akunBebas }: { orang?: BarisPegawai; akunBebas: { id
   );
 }
 
-function AksiAkun({ orang }: { orang: BarisPegawai }) {
-  const a = orang.akun;
-  return a && <>
-    <FormAksi aksi={resetSandi} tombol="Reset sandi" varianTombol="garis" kecil konfirmasi={`Buat kata sandi baru untuk ${orang.nama}?`} className="flex flex-col items-start gap-1 md:items-end">
-      <input type="hidden" name="id" value={a.id} />
-    </FormAksi>
-    <FormAksi aksi={ubahAktif} tombol={a.aktif ? "Nonaktifkan" : "Aktifkan"} varianTombol={a.aktif ? "bahaya" : "garis"} kecil
-      konfirmasi={a.aktif ? `Nonaktifkan akun ${orang.nama}? Ia tidak bisa login lagi.` : undefined} className="flex flex-col items-start gap-1 md:items-end">
-      <input type="hidden" name="id" value={a.id} />
-    </FormAksi>
-  </>;
+function AksiAkun({ akun: a, nama }: { akun: NonNullable<BarisPegawai["akun"]>; nama: string }) {
+  return (
+    <section className="mt-7 space-y-5 border-t border-slate-200 pt-5 text-[12.5px] text-slate-600">
+      <FormAksi aksi={resetSandi} tombol="Buat kata sandi baru" varianTombol="garis" konfirmasi={`Buat kata sandi baru untuk ${nama}? Kata sandi lamanya tidak berlaku lagi.`} className="grid justify-items-start gap-2">
+        <input type="hidden" name="id" value={a.id} />
+        <p>Untuk yang lupa kata sandi. Kata sandi baru ditampilkan sekali di sini.</p>
+      </FormAksi>
+      <FormAksi aksi={ubahAktif} tombol={a.aktif ? "Nonaktifkan akun" : "Aktifkan akun"} varianTombol={a.aktif ? "bahaya" : "garis"}
+        konfirmasi={a.aktif ? `Nonaktifkan akun ${nama}? Ia tidak bisa masuk lagi.` : undefined} className="grid justify-items-start gap-2">
+        <input type="hidden" name="id" value={a.id} />
+        <p>{a.aktif ? "Untuk yang sudah berhenti atau cuti panjang. Catatan lamanya tetap tersimpan." : "Akun ini sedang nonaktif, jadi belum bisa masuk."}</p>
+      </FormAksi>
+    </section>
+  );
 }
 
 function Jabatan({ orang: { pegawai: p } }: { orang: BarisPegawai }) {
@@ -75,28 +79,27 @@ function Akun({ orang: { akun: a } }: { orang: BarisPegawai }) {
   if (!a) return <span className="text-xs text-slate-400">Tanpa akun</span>;
   return <span className="flex flex-wrap items-center gap-1.5">
     <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs text-slate-700">{a.username}</span>
-    <Lencana kecil nada={NADA_PERAN[a.peran]}>{LABEL[a.peran]}</Lencana>
+    {a.peran !== "GURU" && <Lencana kecil nada={NADA_PERAN[a.peran]}>{LABEL[a.peran]}</Lencana>}
   </span>;
 }
 
 function Tugas({ orang: { akun: a } }: { orang: BarisPegawai }) {
-  const jadwal = a?._count?.jadwal ?? 0, wali = a?.kelasWali ?? [];
-  if (!jadwal && !wali.length) return <span className="text-slate-300">–</span>;
+  const jam = (a?.jadwal ?? []).reduce((n, j) => n + jpPertemuan(j.jamMulai, j.jamSelesai), 0), wali = a?.kelasWali ?? [];
+  if (!jam && !wali.length) return <span className="text-slate-400">–</span>;
   return <span className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-slate-600">
     {wali.map((k) => <Lencana key={k.nama} kecil nada="hijau">Wali {k.nama}</Lencana>)}
-    {jadwal > 0 && `${jadwal} jadwal`}
+    {jam > 0 && `${jam} jam per pekan`}
   </span>;
 }
 
 const bekerja = (x: BarisPegawai) => x.pegawai?.aktif !== false && x.akun?.aktif !== false;
+/** Hanya yang tidak biasa yang ditandai; orang aktif tidak perlu label. */
 function Status({ orang: x }: { orang: BarisPegawai }) {
-  const teks = x.pegawai?.aktif === false ? "Tidak bekerja lagi" : x.akun?.aktif === false ? "Akun nonaktif" : "Aktif";
-  return <span className={`inline-flex shrink-0 items-center gap-1.5 text-[12.5px] font-medium ${bekerja(x) ? "text-emerald-700" : "text-slate-500"}`}>
-    <span className={`size-1.5 rounded-full ${bekerja(x) ? "bg-emerald-600" : "bg-slate-400"}`} />{teks}
-  </span>;
+  if (bekerja(x)) return null;
+  return <Lencana kecil nada="kuning">{x.pegawai?.aktif === false ? "Tidak bekerja lagi" : "Akun nonaktif"}</Lencana>;
 }
 
-const kontak = ({ akun: a }: BarisPegawai) => a && [a.nip ? `NIP ${a.nip}` : "NIP belum diisi", a.noHp].filter(Boolean).join(", ");
+const kontak = ({ akun: a }: BarisPegawai) => a && [a.nip && `NIP ${a.nip}`, a.noHp].filter(Boolean).join(", ");
 
 export default async function HalamanPegawai({ searchParams }: PageProps<"/admin/pengguna">) {
   await wajibLogin(["ADMIN"]);
@@ -104,7 +107,7 @@ export default async function HalamanPegawai({ searchParams }: PageProps<"/admin
   const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
   const [akun, pegawai] = await Promise.all([
     db.pengguna.findMany({
-      select: { id: true, nama: true, username: true, peran: true, nip: true, noHp: true, aktif: true, kelasWali: { select: { nama: true } }, _count: { select: { jadwal: true } } },
+      select: { id: true, nama: true, username: true, peran: true, nip: true, noHp: true, aktif: true, kelasWali: { select: { nama: true } }, jadwal: { select: { jamMulai: true, jamSelesai: true } } },
     }),
     db.pegawai.findMany(),
   ]);
@@ -137,6 +140,7 @@ export default async function HalamanPegawai({ searchParams }: PageProps<"/admin
       {edit && (
         <PanelGeser key={`${edit.kunci}-${edit.pegawai?.penggunaId}`} terbuka tutupKe={alamat({})} judul={edit.nama} keterangan="Data pegawai dan akun aplikasi">
           <FormOrang orang={edit} akunBebas={akunBebas} />
+          {edit.akun && <AksiAkun akun={edit.akun} nama={edit.nama} />}
           {edit.akun && edit.pegawai && (
             <FormAksi aksi={pisahkanAkun} tombol="Pisahkan akun dari data pegawai" varianTombol="garis" kecil className="mt-7 grid justify-items-start gap-3 border-t border-slate-200 pt-5"
               konfirmasi={`Pisahkan akun ${edit.akun.username} dari data pegawai ${edit.nama}?`}>
@@ -160,20 +164,16 @@ export default async function HalamanPegawai({ searchParams }: PageProps<"/admin
         </>}>
         <div className="hidden md:block">
           <Tabel lengket>
-            <thead><tr><th>Pegawai</th><th>Kelompok &amp; jabatan</th><th>Akun</th><th>Tugas &amp; jadwal</th><th>Status</th><th className="text-right">Aksi</th></tr></thead>
+            <thead><tr><th>Pegawai</th><th>Kelompok &amp; jabatan</th><th>Akun</th><th>Mengajar</th><th><span className="sr-only">Tindakan</span></th></tr></thead>
             <tbody>
-              {!pilihan.baris.length && <tr><td colSpan={6}><KosongTenang>Tidak ada pegawai pada filter ini.</KosongTenang></td></tr>}
+              {!pilihan.baris.length && <tr><td colSpan={5}><KosongTenang>Tidak ada pegawai pada filter ini.</KosongTenang></td></tr>}
               {pilihan.baris.map((x) => (
                 <tr key={x.kunci}>
-                  <td><NamaAvatar nama={x.nama} keterangan={kontak(x)} href={`/pegawai/${x.kunci}`} /></td>
+                  <td><span className="flex flex-wrap items-center gap-2"><NamaAvatar nama={x.nama} keterangan={kontak(x)} href={`/pegawai/${x.kunci}`} /><Status orang={x} /></span></td>
                   <td><Jabatan orang={x} /></td>
                   <td><Akun orang={x} /></td>
                   <td><Tugas orang={x} /></td>
-                  <td><Status orang={x} /></td>
-                  <td><div className="flex flex-wrap justify-end gap-1.5">
-                    <TautanTombol kecil varian="garis" scroll={false} href={alamat({ edit: x.kunci })}>Ubah</TautanTombol>
-                    <AksiAkun orang={x} />
-                  </div></td>
+                  <td className="text-right"><TautanTombol kecil varian="garis" scroll={false} href={alamat({ edit: x.kunci })} aria-label={`Ubah ${x.nama}`}>Ubah</TautanTombol></td>
                 </tr>
               ))}
             </tbody>
@@ -186,10 +186,7 @@ export default async function HalamanPegawai({ searchParams }: PageProps<"/admin
               <div className="flex min-w-0 items-start justify-between gap-3"><NamaAvatar nama={x.nama} keterangan={kontak(x)} href={`/pegawai/${x.kunci}`} /><Status orang={x} /></div>
               <Jabatan orang={x} />
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5"><Akun orang={x} /><Tugas orang={x} /></div>
-              <div className="flex flex-wrap gap-2">
-                <TautanTombol kecil varian="garis" scroll={false} href={alamat({ edit: x.kunci })}>Ubah</TautanTombol>
-                <AksiAkun orang={x} />
-              </div>
+              <TautanTombol kecil varian="garis" scroll={false} href={alamat({ edit: x.kunci })} aria-label={`Ubah ${x.nama}`}>Ubah</TautanTombol>
             </div>
           ))}
         </div>

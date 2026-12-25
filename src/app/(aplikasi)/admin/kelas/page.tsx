@@ -7,6 +7,7 @@ import { wajibLogin } from "@/lib/auth";
 import { SISWA_KELAS } from "@/lib/menu";
 import { db } from "@/lib/db";
 import { FormAksi } from "@/components/form-aksi";
+import { jpPertemuan } from "@/lib/jam-mengajar";
 import { hapusKelas, simpanKelas } from "./aksi";
 
 export const metadata: Metadata = { title: "Kelas" };
@@ -17,7 +18,7 @@ export default async function HalamanKelas({ searchParams }: PageProps<"/admin/k
   const [kelas, guru, jk] = await Promise.all([
     db.kelas.findMany({
       orderBy: [{ tingkat: "asc" }, { nama: "asc" }],
-      include: { waliKelas: { select: { nama: true } }, _count: { select: { siswa: { where: { aktif: true } }, jadwal: true } } },
+      include: { waliKelas: { select: { nama: true } }, _count: { select: { siswa: { where: { aktif: true } } } }, jadwal: { select: { jamMulai: true, jamSelesai: true } } },
     }),
     db.pengguna.findMany({ where: { aktif: true, peran: { in: ["GURU", "KEPALA"] } }, select: { id: true, nama: true }, orderBy: { nama: "asc" } }),
     db.siswa.groupBy({ by: ["kelasId", "jk"], where: { aktif: true }, _count: { _all: true } }),
@@ -39,7 +40,7 @@ export default async function HalamanKelas({ searchParams }: PageProps<"/admin/k
       <label>Tingkat *<input name="tingkat" type="number" min={1} max={12} className="masukan" defaultValue={k?.tingkat ?? 7} required /></label>
       <label className="sm:col-span-2">Wali kelas
         <select name="waliKelasId" className="masukan" defaultValue={k?.waliKelasId ?? ""}>
-          <option value="">— belum ada —</option>
+          <option value="">Belum ada</option>
           {guru.map((g) => <option key={g.id} value={g.id}>{g.nama}</option>)}
         </select>
       </label>
@@ -71,13 +72,13 @@ export default async function HalamanKelas({ searchParams }: PageProps<"/admin/k
                 </div>
                 <div className="flex gap-1.5">
                   <TautanTombol kecil varian="garis" scroll={false} href={alamat({ edit: k.id })}>Ubah</TautanTombol>
-                  <FormAksi aksi={hapusKelas} tombol="Hapus" varianTombol="bahaya" kecil konfirmasi={`Hapus kelas ${k.nama}?`} className="flex flex-col items-end gap-1"><input type="hidden" name="id" value={k.id} /></FormAksi>
+                  <FormAksi aksi={hapusKelas} tombol="Hapus" varianTombol="garis" kecil konfirmasi={`Hapus kelas ${k.nama}?`} className="flex flex-col items-end gap-1"><input type="hidden" name="id" value={k.id} /></FormAksi>
                 </div>
               </div>
               <div className="mt-3 flex items-center gap-3 border-t border-slate-100 pt-3">
                 {k.waliKelas ? <Avatar nama={k.waliKelas.nama} /> : <span className="grid size-8 place-items-center rounded-full border border-dashed border-slate-300 text-xs text-slate-400">?</span>}
                 <div className="min-w-0">
-                  <p className="text-[11.5px] text-slate-400">Wali kelas</p>
+                  <p className="text-xs text-slate-400">Wali kelas</p>
                   <p className="truncate text-[13px] font-medium text-slate-900">{k.waliKelas?.nama ?? "Belum ditetapkan"}</p>
                 </div>
               </div>
@@ -85,11 +86,11 @@ export default async function HalamanKelas({ searchParams }: PageProps<"/admin/k
                 <Link href={`/admin/siswa?kelas=${k.id}`} className="rounded-lg border border-slate-100 bg-slate-50/70 p-3 transition-colors hover:border-slate-200">
                   <p className="text-[13px] text-slate-500"><b className="font-display text-lg text-slate-900 tabular-nums">{k._count.siswa}</b> siswa</p>
                   <p className="mt-1 text-[12.5px] text-slate-600 tabular-nums">{l} laki-laki, {k._count.siswa - l} perempuan</p>
-                  <p className="mt-0.5 text-[11.5px] font-medium text-utama-700">Lihat siswa</p>
+                  <p className="mt-0.5 text-xs font-medium text-utama-700">Lihat siswa</p>
                 </Link>
                 <Link href={`/admin/jadwal?kelas=${k.id}`} className="rounded-lg border border-slate-100 bg-slate-50/70 p-3 transition-colors hover:border-slate-200">
-                  <p className="text-[13px] text-slate-500"><b className="font-display text-lg text-slate-900 tabular-nums">{k._count.jadwal}</b> sesi per pekan</p>
-                  <p className="text-[11.5px] font-medium text-utama-700">Lihat jadwal</p>
+                  <p className="text-[13px] text-slate-500"><b className="font-display text-lg text-slate-900 tabular-nums">{k.jadwal.reduce((n, j) => n + jpPertemuan(j.jamMulai, j.jamSelesai), 0)}</b> jam per pekan</p>
+                  <p className="text-xs font-medium text-utama-700">Lihat jadwal</p>
                 </Link>
               </div>
             </article>

@@ -13,6 +13,17 @@ export function jedaSebelum(daftar: Jam[], i: number) {
   return sblm?.selesai && daftar[i]?.mulai ? Math.max(menit(daftar[i].mulai) - menit(sblm.selesai), 0) : 0;
 }
 
+/** `setelah`: nomor jam pelajaran tepat sebelum istirahat. */
+export type Istirahat = Jam & { setelah: number };
+
+/** Semua istirahat dalam sehari, dari jeda di antara jam pelajaran yang sudah berurutan. */
+export const daftarIstirahat = (jam: readonly (Jam & { jamKe: number })[]): Istirahat[] =>
+  jam.slice(1).flatMap((j, i) => (menit(j.mulai) > menit(jam[i].selesai) ? [{ setelah: jam[i].jamKe, mulai: jam[i].selesai, selesai: j.mulai }] : []));
+
+/** Istirahat yang jatuh di tengah satu pelajaran, bukan yang tepat sebelum atau sesudahnya. */
+export const istirahatDiTengah = <T extends Istirahat>(istirahat: readonly T[], jamMulai: number, jamSelesai: number): T[] =>
+  istirahat.filter((r) => jamMulai <= r.setelah && r.setelah < jamSelesai);
+
 /**
  * Mengatur lama istirahat sebelum jam pada indeks `i`; jam itu dan semua jam sesudahnya ikut bergeser.
  * Mengembalikan null bila pergeseran melewati tengah malam atau waktunya belum lengkap.

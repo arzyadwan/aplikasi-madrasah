@@ -23,6 +23,7 @@ export async function cekLogin(usernameMentah: string, password: string, ip: str
   const u = await db.pengguna.findUnique({ where: { username } });
   const cocok = u ? await bcrypt.compare(password, u.passwordHash) : false;
   if (!u || !cocok || !u.aktif) {
+    if (percobaan.size > 1000) for (const [k, c] of percobaan) if (c.sampai <= Date.now()) percobaan.delete(k);
     const baru = catatan && catatan.sampai > Date.now() ? catatan.n + 1 : 1;
     percobaan.set(kunci, { n: baru, sampai: Date.now() + JEDA_MS });
     return { ok: false, pesan: u && cocok && !u.aktif ? "Akun ini dinonaktifkan." : "Nama pengguna atau kata sandi salah." };

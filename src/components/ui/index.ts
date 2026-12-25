@@ -9,3 +9,4 @@ export * from "./tombol";
 export * from "./panel-geser";
 export * from "./pilih-otomatis";
 export * from "./pindah-halaman";
+export * from "./kotak-cari";

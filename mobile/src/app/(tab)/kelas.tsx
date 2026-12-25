@@ -1,9 +1,10 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Cap, Daftar, GeserTanggal, JudulBagian, Kepala, LayarBuku, Lis, Pilih, Ruang, Waktu } from "@/components/buku";
+import { BarisIstirahat, Cap, Daftar, GeserTanggal, JudulBagian, Kepala, LayarBuku, Lis, Pilih, Ruang, Waktu } from "@/components/buku";
 import { Pesan, T, Tombol, W } from "@/components/ui";
 import { Kerangka } from "@/components/v2";
+import { istirahatPelajaran, istirahatSekarang, selipkanIstirahat, teksIstirahat } from "@/lib/istirahat";
 import { useMuat, useSegarkan } from "@/lib/muat";
 import { singkatMapel } from "@/lib/nama";
 import { useSaya } from "@/lib/sesi";
@@ -76,7 +77,9 @@ export default function KelasSaya() {
       </View>)}</Ruang>}
 
       <JudulBagian kanan={`${sudah} dari ${jadwal.length} sudah diabsen`}>{`Pelajaran ${hari}`}</JudulBagian>
-      {jadwal.length ? <Daftar>{jadwal.map(j => {
+      {jadwal.length ? <Daftar>{selipkanIstirahat(jadwal, data.istirahat).map(x => {
+        if ("istirahat" in x) return <BarisIstirahat key={x.istirahat.mulai} r={x.istirahat} kini={istirahatSekarang(data.istirahat, kini) === x.istirahat} />;
+        const j = x.pelajaran;
         const keadaan = keadaanJadwal(!!j.pertemuan, j.waktu, kini);
         const guru = j.pertemuan?.pengganti ? `${j.pertemuan.namaGuru.split(",")[0]}, pengganti` : j.guru.nama.split(",")[0];
         const bisaIsi = mengajar && u.peran !== "ADMIN" && tanggal === hariIni && !j.pertemuan && (j.guru.id === u.id || keadaan !== "NANTI");
@@ -84,7 +87,8 @@ export default function KelasSaya() {
         return <Lis key={j.id} judul={singkatMapel((j.pertemuan?.mapel ?? j.mapel).nama)}
           kiri={<Waktu mulai={mulai || `Jam ke-${j.jamMulai}`} selesai={selesai} />}
           tanda={[{ teks: guru }, j.pertemuan ? { teks: "Sudah diabsen", nada: "baik", ikon: "checkmark-circle" }
-            : keadaan === "NANTI" ? { teks: "Nanti" } : { teks: "Belum diabsen", nada: "perhatian" }]}
+            : keadaan === "NANTI" ? { teks: "Nanti" } : { teks: "Belum diabsen", nada: "perhatian" },
+            ...(j.pertemuan ? [] : istirahatPelajaran(j.waktu, data.istirahat).map(r => ({ teks: teksIstirahat(r) })))]}
           onPress={bisaIsi ? () => router.push({ pathname: "/isi/[jadwalId]", params: { jadwalId: j.id } }) : undefined} />;
       })}</Daftar> : <Ruang><T redup>Tidak ada jadwal pada tanggal ini.</T></Ruang>}
 

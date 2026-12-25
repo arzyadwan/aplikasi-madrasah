@@ -5,6 +5,7 @@ import { jumlahTatapMuka } from "./data-buku";
 import { db } from "./db";
 import { daftarLibur, liburTanggal } from "./data-libur";
 import { liburPada } from "./libur";
+import { daftarIstirahat } from "./jam-pelajaran";
 import { materiTerakhir } from "./data-tambahan";
 import { pilihanMapelPengganti } from "./mapel-pengganti";
 import { dariDbDate, formatTanggal, keDbDate, nomorHari, pekanSekolah } from "./waktu";
@@ -33,6 +34,9 @@ export async function petaJam(): Promise<Map<number, { mulai: string; selesai: s
   const jam = await db.jamPelajaran.findMany();
   return new Map(jam.map((j) => [j.jamKe, { mulai: j.mulai, selesai: j.selesai }]));
 }
+
+/** Istirahat dalam sehari, untuk aplikasi HP. */
+export const istirahatSehari = async () => daftarIstirahat(await db.jamPelajaran.findMany({ select: { jamKe: true, mulai: true, selesai: true }, orderBy: { jamKe: "asc" } }));
 
 export function teksWaktu(peta: Map<number, { mulai: string; selesai: string }>, a: number, b: number) {
   const m = peta.get(a)?.mulai;

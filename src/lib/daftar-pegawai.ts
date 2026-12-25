@@ -5,7 +5,7 @@ export const DARI_PERAN = {
   ADMIN: { kelompok: "STAF", jabatan: "OPERATOR" },
 } as const;
 
-export type AkunPegawai = { id: string; nama: string; username: string; peran: "GURU" | "KEPALA" | "ADMIN"; nip: string | null; noHp: string | null; aktif: boolean; kelasWali?: readonly { nama: string }[]; _count?: { jadwal: number } };
+export type AkunPegawai = { id: string; nama: string; username: string; peran: "GURU" | "KEPALA" | "ADMIN"; nip: string | null; noHp: string | null; aktif: boolean; kelasWali?: readonly { nama: string }[]; jadwal?: readonly { jamMulai: number; jamSelesai: number }[] };
 export type DataPegawai = { id: string; nama: string; kelompok: string; urutan: number; jabatan: string | null; tugasTambahan: string | null; aktif: boolean; penggunaId: string | null };
 export type BarisPegawai = { kunci: string; nama: string; akun: AkunPegawai | null; pegawai: DataPegawai | null };
 

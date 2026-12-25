@@ -63,6 +63,24 @@ test("jadwal bentrok ditolak", async ({ page }) => {
   await panel.locator('select[name="hari"]').selectOption("1");
   await panel.getByLabel("Jam mulai").selectOption("1");
   await panel.getByLabel("Jam selesai").selectOption("2");
+  await panel.locator('select[name="mapelId"]').selectOption({ index: 1 });
+  await panel.locator('select[name="guruId"]').selectOption({ index: 1 });
   await panel.getByRole("button", { name: "Tambah jadwal", exact: true }).click();
   await expect(page.getByText(/^Bentrok:/)).toBeVisible();
+});
+
+test("jadwal diubah di tempat, tanpa menghapusnya", async ({ page }) => {
+  await page.goto("/admin/jadwal");
+  const kotak = page.getByRole("link", { name: /^Ubah .+, Senin jam 7$/ });
+  const alamat = await kotak.getAttribute("href");
+  await kotak.click();
+  const panel = page.getByRole("dialog", { name: /^Ubah / });
+  await panel.getByLabel("Jam selesai").selectOption("7");
+  await panel.getByRole("button", { name: "Simpan perubahan" }).click();
+  await expect(panel).toBeHidden();
+  await expect(page.getByRole("link", { name: "Isi Senin jam 8" })).toBeVisible();
+  expect(await kotak.getAttribute("href")).toBe(alamat);
+
+  await page.getByRole("link", { name: "Isi Senin jam 8" }).click();
+  await expect(page.getByRole("dialog", { name: "Isi Senin jam 8" }).getByLabel("Jam mulai")).toHaveValue("8");
 });

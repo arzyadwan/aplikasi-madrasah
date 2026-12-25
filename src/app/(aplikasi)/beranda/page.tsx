@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense, type ReactNode } from "react";
+import { Suspense } from "react";
 import { Ikon } from "@/components/ikon";
 import { DeretKartuAngka, KartuAngka, KepalaHalaman, Lencana, Panel, PemilihTanggal, TautanTombol, TeksNada } from "@/components/ui";
 import { wajibLogin } from "@/lib/auth";
 import { berandaHarian } from "@/lib/data-beranda";
 import { liburTanggal } from "@/lib/data-libur";
+import { calonPengganti, penunjukanTanggal } from "@/lib/data-pengganti";
 import { db } from "@/lib/db";
 import { formatTanggal, keDbDate, tanggalLokal, validTanggal } from "@/lib/waktu";
 import { DuaTampilan } from "./dua-tampilan";
+import { PanelPengganti } from "./panel-pengganti";
 import { BerandaLibur } from "./hari-libur";
 import { persen } from "./rekap-kelas";
 
@@ -17,24 +19,28 @@ export const metadata: Metadata = { title: "Beranda" };
 const titik = (jam: string) => jam.replace(":", ".");
 const MAKS_NAMA = 4;
 
-/** Satu jenis masalah dalam satu baris: apa, siapa saja, dan ke mana menindaklanjutinya. */
-function Tindakan({ nada, judul, daftar, catatan, href, aksi }: {
-  nada: "merah" | "kuning" | "netral"; judul: string; daftar?: { id: string; utama: string; rinci: string }[]; catatan?: ReactNode; href: string; aksi: string;
+/** Satu jenis masalah dalam satu baris: apa, siapa saja, dan ke mana menindaklanjutinya. Isi yang punya tombol sendiri selalu tampil semua. */
+function Tindakan({ nada, judul, daftar, href, aksi }: {
+  nada: "merah" | "kuning" | "netral"; judul: string; daftar: { id: string; utama: string; rinci: string; tombol?: { teks: string; href: string } }[]; href?: string; aksi?: string;
 }) {
-  const lain = (daftar?.length ?? 0) - MAKS_NAMA;
+  const bertombol = daftar.some((d) => d.tombol), lain = bertombol ? 0 : daftar.length - MAKS_NAMA;
   return (
     <li className="grid gap-x-6 gap-y-1.5 px-4 py-3.5 lg:grid-cols-[16rem_minmax(0,1fr)_auto] lg:items-baseline">
       <h3 className="flex items-center gap-2.5 text-[13.5px] font-semibold text-slate-900">
         <span className={`size-2 shrink-0 rounded-full ${nada === "merah" ? "bg-red-600" : nada === "kuning" ? "bg-amber-500" : "bg-slate-400"}`} />{judul}
       </h3>
-      <div className="min-w-0 pl-[18px] text-[13px] text-slate-600 lg:pl-0">
-        {daftar && <ul className="flex flex-wrap gap-x-5 gap-y-1">
-          {daftar.slice(0, MAKS_NAMA).map((d) => <li key={d.id}><span className="font-medium text-slate-900">{d.utama}</span> <span className="text-xs text-slate-500">{d.rinci}</span></li>)}
+      <div className={`min-w-0 pl-[18px] text-[13px] text-slate-600 lg:pl-0 ${href ? "" : "lg:col-span-2"}`}>
+        <ul className={bertombol ? "space-y-2" : "flex flex-wrap gap-x-5 gap-y-1"}>
+          {(lain > 0 ? daftar.slice(0, MAKS_NAMA) : daftar).map((d) => (
+            <li key={d.id} className={bertombol ? "flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5" : ""}>
+              <span><span className="font-medium text-slate-900">{d.utama}</span> <span className="text-xs text-slate-500">{d.rinci}</span></span>
+              {d.tombol && <TautanTombol href={d.tombol.href} scroll={false} varian="garis" kecil aria-label={`${d.tombol.teks}: ${d.utama}`}>{d.tombol.teks}</TautanTombol>}
+            </li>
+          ))}
           {lain > 0 && <li className="text-xs leading-5 text-slate-500">dan {lain} lainnya</li>}
-        </ul>}
-        {catatan && <p className="mt-1 text-xs text-slate-500">{catatan}</p>}
+        </ul>
       </div>
-      <Link href={href} className="inline-flex min-h-6 items-center gap-1 pl-[18px] text-xs font-semibold text-utama-700 hover:underline lg:pl-0">{aksi}<Ikon nama="kanan" className="size-3.5" /></Link>
+      {href && <Link href={href} className="inline-flex min-h-6 items-center gap-1 pl-[18px] text-xs font-semibold text-utama-700 hover:underline lg:pl-0">{aksi}<Ikon nama="kanan" className="size-3.5" /></Link>}
     </li>
   );
 }
@@ -73,6 +79,9 @@ export default async function HalamanBeranda({ searchParams }: PageProps<"/beran
     liburTanggal(tanggal),
   ]);
   const { angka: a, tindakan: t } = b;
+  const bolehTunjuk = operator && kini;
+  const pelajaran = bolehTunjuk && typeof sp.ganti === "string" ? await calonPengganti(sp.ganti, hariIni) : null;
+  const ditunjuk = pelajaran && t.ditunjuk.some((j) => j.id === pelajaran.id) ? (await penunjukanTanggal(hariIni)).get(pelajaran.id) : undefined;
   const belumSiap = persiapan.filter((p) => !p.selesai);
 
   const urlPegawai = `/kepala/guru?tanggal=${tanggal}`;
@@ -81,9 +90,10 @@ export default async function HalamanBeranda({ searchParams }: PageProps<"/beran
     : !b.sekarang ? null
     : b.blokKini ? `Jam ke-${b.blokKini.jamMulai} sedang berlangsung`
     : b.sekarang < b.blok[0].mulai ? `Pelajaran mulai pukul ${titik(b.blok[0].mulai)}`
-    : b.sekarang >= b.blok.at(-1)!.selesai ? "Pelajaran sudah selesai" : "Waktu istirahat";
+    : b.sekarang >= b.blok.at(-1)!.selesai ? "Pelajaran sudah selesai"
+    : b.istirahatKini ? `Istirahat sampai pukul ${titik(b.istirahatKini.selesai)}` : null;
 
-  const adaTindakan = t.tanpaPengganti.length + t.belumAbsen.length + t.belumJurnal.length + t.luarArea.length > 0;
+  const adaTindakan = t.tanpaPengganti.length + t.ditunjuk.length + t.belumAbsen.length + t.belumJurnal.length + t.luarArea.length + t.gantiSaatHadir.length > 0;
   const tombolPeriksa = !operator && a.belumDiperiksa > 0;
 
   return (
@@ -133,22 +143,29 @@ export default async function HalamanBeranda({ searchParams }: PageProps<"/beran
           ? <p className="flex items-center gap-2 px-4 py-3.5 text-[13px] text-slate-500"><Ikon nama="centang" className="size-4 text-emerald-600" />Tidak ada yang perlu ditindaklanjuti{kini ? " saat ini" : " pada tanggal ini"}.</p>
           : <ul className="divide-y divide-slate-100">
               {t.tanpaPengganti.length > 0 && <Tindakan nada="merah" judul={`${t.tanpaPengganti.length} pelajaran tanpa guru`}
-                daftar={t.tanpaPengganti.map((j) => ({ id: j.id, utama: `${j.kelas} ${j.jam}`, rinci: `${j.mapel}, ${j.guru} ${j.alasan}` }))}
-                catatan={kini && "Minta guru lain membuka menu Guru pengganti di akunnya, lalu mengisi jurnal kelas ini."}
-                href={urlPegawai + "&status=tidak-masuk"} aksi="Lihat yang tidak masuk" />}
+                daftar={t.tanpaPengganti.map((j) => ({ id: j.id, utama: `${j.kelas} ${j.jam}`, rinci: `${j.mapel}, ${j.guru} ${j.alasan}${kini && j.lewat ? ", jamnya sudah lewat" : ""}`,
+                  tombol: bolehTunjuk && !j.lewat ? { teks: "Pilih pengganti", href: `/beranda?ganti=${j.id}` } : undefined }))}
+                {...(!bolehTunjuk && { href: urlPegawai + "&status=tidak-masuk", aksi: "Lihat yang tidak masuk" })} />}
+              {t.ditunjuk.length > 0 && <Tindakan nada="netral" judul={`${t.ditunjuk.length} pengganti sudah ditunjuk`}
+                daftar={t.ditunjuk.map((j) => ({ id: j.id, utama: `${j.kelas} ${j.jam}`, rinci: `${j.pengganti} menggantikan ${j.guru}, jurnal belum diisi`,
+                  tombol: bolehTunjuk ? { teks: "Lihat", href: `/beranda?ganti=${j.id}` } : undefined }))} />}
               {t.belumAbsen.length > 0 && <Tindakan nada="kuning" judul={kini ? `${t.belumAbsen.length} guru belum absen` : `${t.belumAbsen.length} guru tidak absen`}
                 daftar={t.belumAbsen.map((g) => ({ id: g.id, utama: g.nama, rinci: `mengajar mulai ${titik(g.mulai)}` }))}
                 href={urlPegawai + "&status=belum"} aksi={operator ? "Catat izin atau sakit" : "Lihat kehadiran"} />}
               {t.belumJurnal.length > 0 && <Tindakan nada="kuning" judul={`${t.belumJurnal.length} jurnal belum diisi`}
                 daftar={t.belumJurnal.map((j) => ({ id: j.id, utama: j.guru, rinci: `${j.kelas}, ${j.mapel}, ${j.jam}` }))}
                 href={`${urlJurnal}&status=kosong`} aksi="Lihat jurnal" />}
+              {t.gantiSaatHadir.length > 0 && <Tindakan nada="kuning" judul={`${t.gantiSaatHadir.length} pengganti, gurunya hadir`}
+                daftar={t.gantiSaatHadir.map((j) => ({ id: j.id, utama: `${j.kelas} ${j.jam}`, rinci: `diisi ${j.pengganti}, padahal ${j.guru} absen hadir` }))}
+                href={`${urlJurnal}&status=pengganti`} aksi="Periksa jurnalnya" />}
               {t.luarArea.length > 0 && <Tindakan nada="kuning" judul={`${t.luarArea.length} absen di luar area`}
                 daftar={t.luarArea.map((g) => ({ id: g.id, utama: g.nama, rinci: g.keterangan ?? "tanpa keterangan" }))}
                 href={urlPegawai + "&status=luar"} aksi="Periksa lokasinya" />}
             </ul>}
       </Panel>
 
-      <DuaTampilan key={tanggal} blok={b.blok} papan={b.papan} perKelas={b.perKelas} />
+      {pelajaran && <PanelPengganti p={pelajaran} ditunjuk={ditunjuk} />}
+      <DuaTampilan key={tanggal} blok={b.blok} istirahat={b.istirahat} papan={b.papan} perKelas={b.perKelas} bolehTunjuk={bolehTunjuk} />
       </>}
     </div>
   );

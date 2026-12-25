@@ -13,7 +13,7 @@ const NAMA_PERAN = { ADMIN: "Operator / TU", KEPALA: "Kepala Madrasah", GURU: "G
 export default async function LayoutAplikasi({ children }: LayoutProps<"/">) {
   const u = await wajibLogin();
   const admin = u.peran === "ADMIN";
-  const jurnalBelumDiperiksa = pimpinanAtauTU(u)
+  const jurnalBelumDiperiksa = u.peran === "KEPALA"
     ? await db.pertemuan.count({ where: { tanggal: keDbDate(tanggalLokal()), diperiksaPada: null } })
     : 0;
 

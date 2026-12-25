@@ -44,7 +44,7 @@ export async function HariLibur({ sp }: { sp: Cari }) {
     return (
       <li key={l.id} className="grid grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 sm:gap-3.5">
         <span className={`rounded-lg py-1 text-center leading-tight ${sudah ? "bg-slate-100 text-slate-600" : "bg-amber-100 text-amber-900"}`}>
-          <b className="block font-display text-[17px] font-bold tabular-nums">{Number(l.dari.slice(8))}</b><span className="block text-[11.5px] font-semibold">{NAMA_BULAN[Number(l.dari.slice(5, 7)) - 1].slice(0, 3)}</span>
+          <b className="block font-display text-[17px] font-bold tabular-nums">{Number(l.dari.slice(8))}</b><span className="block text-xs font-semibold">{NAMA_BULAN[Number(l.dari.slice(5, 7)) - 1].slice(0, 3)}</span>
         </span>
         <span className="min-w-0"><b className="block text-sm font-semibold break-words text-slate-900">{l.nama}</b>
           <span className="block text-[12.5px] text-slate-500">{rentang(l)}. {n ? `${n} hari sekolah` : "Tidak mengurangi hari sekolah"}</span></span>

@@ -8,6 +8,7 @@ import { SISWA_KELAS } from "@/lib/menu";
 import { db } from "@/lib/db";
 import { FormAksi } from "@/components/form-aksi";
 import { aksiMassal, imporSiswa, simpanSiswa } from "./aksi";
+import { CentangSemua, JumlahTercentang } from "./centang";
 
 export const metadata: Metadata = { title: "Siswa" };
 
@@ -65,7 +66,7 @@ export default async function HalamanSiswa({ searchParams }: PageProps<"/admin/s
       </label>
       <label>Kelas
         <select name="kelasId" className="masukan" defaultValue={s?.kelasId ?? kelasAwal}>
-          <option value="">— tanpa kelas —</option>
+          <option value="">Tanpa kelas</option>
           {kelas.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}
         </select>
       </label>
@@ -77,7 +78,7 @@ export default async function HalamanSiswa({ searchParams }: PageProps<"/admin/s
       <KepalaHalaman jejak={[{ label: "Data madrasah" }, { label: SISWA_KELAS.judul }]} judul={SISWA_KELAS.judul} tab={{ daftar: SISWA_KELAS.tab, aktif: "/admin/siswa" }}
         keterangan={`${aktif} siswa aktif di ${kelas.length} kelas: ${laki} laki-laki dan ${aktif - laki} perempuan.`}
         aksi={<>
-          <PanelGeser tombol="Impor Excel" ikon="unggah" varian="garis" judul="Impor siswa dari Excel" keterangan="Siswa dengan NIS yang sudah ada akan diperbarui.">
+          <PanelGeser tombol="Impor Excel" ikon="unggah" varian="garis" judul="Impor siswa dari Excel" keterangan="Siswa yang sudah terdaftar diperbarui, sisanya ditambahkan.">
             <p className="mb-3 text-[13px] text-slate-600">Siapkan kolom berurutan: <b>NIS, NISN, Nama, L/P, Kelas</b>. Blok datanya di Excel, salin (Ctrl+C), lalu tempel di bawah.</p>
             <FormAksi aksi={imporSiswa} kosongkan tombol="Impor" className="space-y-3">
               <textarea aria-label="Data siswa dari Excel" name="data" rows={10} className="masukan font-mono text-xs" placeholder={"NIS\tNISN\tNama\tL/P\tKelas"} />
@@ -102,19 +103,21 @@ export default async function HalamanSiswa({ searchParams }: PageProps<"/admin/s
           <span>{cocok ? `Menampilkan ${lewati + 1} sampai ${lewati + siswa.length} dari ${cocok} siswa` : "Tidak ada siswa"}</span>
           <PindahHalaman halaman={hal} jumlah={jumlahHalaman} alamat={(n) => alamat({ hal: String(n) })} />
         </>}>
-        <FormAksi aksi={aksiMassal} kosongkan tombol="Terapkan" varianTombol="garis" kecil gayaTombol="h-9" className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-3 pb-3 [&_[role=status]]:mr-4">
-          <div className="hidden w-full border-b border-slate-200 md:block">
+        <FormAksi aksi={aksiMassal} kosongkan tombol="Terapkan" varianTombol="garis" kecil gayaTombol="h-9" className="group/siswa min-w-0"
+          bilah="sticky bottom-0 z-10 flex max-md:hidden max-md:group-has-[input[name=pilih]:checked]/siswa:flex max-md:group-has-[p[role=status]]/siswa:flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-200 bg-white px-4 py-2.5 text-[12.5px] text-slate-500"
+          isi={<>
+          <div className="hidden md:block">
             <Tabel lengket>
-              <thead><tr><th className="w-10"><span className="sr-only">Pilih</span></th><th>Nama siswa</th><th>NIS</th><th>NISN</th><th>L/P</th><th>Kelas</th><th className="text-right">Aksi</th></tr></thead>
+              <thead><tr><th className="w-10"><CentangSemua /></th><th>Nama siswa</th><th>NIS</th><th>NISN</th><th>L/P</th><th>Kelas</th><th><span className="sr-only">Tindakan</span></th></tr></thead>
               <tbody>
                 {!siswa.length && <tr><td colSpan={7}><KosongTenang>Tidak ada siswa yang sesuai dengan filter.</KosongTenang></td></tr>}
                 {siswa.map((s) => (
                   <tr key={s.id}>
                     <td><input type="checkbox" name="pilih" value={s.id} aria-label={`Pilih ${s.nama}`} className="size-4 accent-utama-700" /></td>
                     <td><NamaAvatar nama={s.nama} href={`/siswa/${s.id}`} /></td>
-                    <td className="font-mono text-[12.5px] text-slate-600">{s.nis || "—"}</td>
-                    <td className="font-mono text-[12.5px] text-slate-600">{s.nisn || "—"}</td>
-                    <td><Lencana kecil nada={s.jk === "L" ? "biru" : "merah"}>{s.jk}</Lencana></td>
+                    <td className="font-mono text-[12.5px] text-slate-600">{s.nis || "–"}</td>
+                    <td className="font-mono text-[12.5px] text-slate-600">{s.nisn || "–"}</td>
+                    <td><span className="text-slate-600">{s.jk}</span></td>
                     <td>{s.kelas ? <Lencana kecil>{s.kelas.nama}</Lencana> : <span className="text-xs text-slate-400">Tanpa kelas</span>}{!s.aktif && <> <Lencana kecil nada="kuning">Nonaktif</Lencana></>}</td>
                     <td className="text-right"><TautanTombol kecil varian="garis" scroll={false} href={alamat({ edit: s.id })}>Ubah</TautanTombol></td>
                   </tr>
@@ -122,7 +125,7 @@ export default async function HalamanSiswa({ searchParams }: PageProps<"/admin/s
               </tbody>
             </Tabel>
           </div>
-          <div className="w-full divide-y divide-slate-100 border-b border-slate-200 md:hidden">
+          <div className="divide-y divide-slate-100 md:hidden">
             {!siswa.length && <KosongTenang>Tidak ada siswa yang sesuai dengan filter.</KosongTenang>}
             {siswa.map((s) => (
               <div key={s.id} className="min-w-0 space-y-3 px-4 py-4">
@@ -131,9 +134,9 @@ export default async function HalamanSiswa({ searchParams }: PageProps<"/admin/s
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-start justify-between gap-3">
                       <NamaAvatar nama={s.nama} href={`/siswa/${s.id}`} />
-                      <Lencana kecil nada={s.jk === "L" ? "biru" : "merah"}>{s.jk}</Lencana>
+                      <span className="text-slate-600">{s.jk}</span>
                     </div>
-                    <p className="mt-1 break-words text-xs text-slate-500">NIS {s.nis || "-"}, NISN {s.nisn || "-"}</p>
+                    <p className="mt-1 break-words text-xs text-slate-500">{[s.nis && `NIS ${s.nis}`, s.nisn && `NISN ${s.nisn}`].filter(Boolean).join(", ") || "NIS belum diisi"}</p>
                     <p className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-slate-500">
                       {s.kelas ? <Lencana kecil>{s.kelas.nama}</Lencana> : <span className="text-slate-400">Tanpa kelas</span>}
                       {!s.aktif && <Lencana kecil nada="kuning">Nonaktif</Lencana>}
@@ -146,15 +149,14 @@ export default async function HalamanSiswa({ searchParams }: PageProps<"/admin/s
               </div>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pl-4 text-[12.5px] text-slate-500">
-            <span>Centang siswa, lalu pilih tindakan</span>
-            <select aria-label="Tindakan untuk siswa terpilih" name="tujuan" className="masukan w-auto min-w-0 py-1.5 sm:text-[13px]" defaultValue="">
-              <option value="">Pilih tindakan</option>
-              {kelas.map((k) => <option key={k.id} value={k.id}>Pindahkan ke {k.nama}</option>)}
-              <option value="nonaktif">Nonaktifkan (lulus/pindah)</option>
-              <option value="aktif">Aktifkan kembali</option>
-            </select>
-          </div>
+          </>}>
+          <JumlahTercentang />
+          <select aria-label="Tindakan untuk siswa terpilih" name="tujuan" required className="masukan mt-0! w-auto min-w-0 py-1.5 sm:text-[13px]" defaultValue="">
+            <option value="">Pilih tindakan</option>
+            {kelas.map((k) => <option key={k.id} value={k.id}>Pindahkan ke {k.nama}</option>)}
+            <option value="nonaktif">Nonaktifkan (lulus atau pindah)</option>
+            <option value="aktif">Aktifkan kembali</option>
+          </select>
         </FormAksi>
       </PanelDaftar>
     </div>

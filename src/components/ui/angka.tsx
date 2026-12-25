@@ -46,7 +46,7 @@ export function KartuAngka({ label, nilai, penyebut, satuan, lencana, sudut, iko
         {satuan && <span className="text-[13px] text-slate-400">{satuan}</span>}
       </dd>
       {progres && <dd className="mt-3"><BarProgres segmen={progres} /></dd>}
-      {keterangan && <dd className="mt-auto min-w-0 break-words pt-3 text-[11px] text-slate-500 line-clamp-2 sm:text-xs sm:line-clamp-none">{keterangan}</dd>}
+      {keterangan && <dd className="mt-auto min-w-0 break-words pt-3 text-xs text-slate-500 line-clamp-2 sm:text-xs sm:line-clamp-none">{keterangan}</dd>}
     </div>
   );
 }

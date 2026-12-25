@@ -36,7 +36,8 @@ export const POST = tangani(async (req: Request) => {
   const d = hasil.data;
 
   // Kirim ulang dari antrean offline: sudah tersimpan sebelumnya
-  const sudah = await db.pertemuan.findUnique({ where: { idKlien: d.idKlien }, select: { id: true } });
+  const sudah = await db.pertemuan.findUnique({ where: { idKlien: d.idKlien }, select: { id: true, guruId: true } });
+  if (sudah && sudah.guruId !== u.id) throw new GalatApi(409, "Isian ini sudah tersimpan atas nama guru lain.");
   if (sudah) return NextResponse.json({ ok: true, id: sudah.id, ulang: true });
 
   const jadwal = await db.jadwal.findUnique({
@@ -63,9 +64,9 @@ export const POST = tangani(async (req: Request) => {
 
   // Semua siswa aktif di kelas harus punya status
   const idSiswaKelas = new Set(jadwal.kelas.siswa.map((s) => s.id));
-  const absensi = d.absensi.filter((a) => idSiswaKelas.has(a.siswaId));
-  const terisi = new Set(absensi.map((a) => a.siswaId));
-  if (terisi.size !== idSiswaKelas.size) {
+  // Siswa yang terkirim dua kali memakai status terakhirnya
+  const absensi = [...new Map(d.absensi.filter((a) => idSiswaKelas.has(a.siswaId)).map((a) => [a.siswaId, a])).values()];
+  if (absensi.length !== idSiswaKelas.size) {
     throw new GalatApi(400, "Status kehadiran semua siswa harus diisi.");
   }
 

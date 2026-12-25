@@ -24,14 +24,14 @@ export default async function HalamanHariIni() {
 
   return (
     <div className="space-y-5">
-      <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: "Jadwal saya" }]} judul="Jadwal saya" samping={<TandaLibur tanggal={tanggal} />} keterangan={`Assalamu’alaikum, ${namaPanggilan(u.nama)} · ${data.tanggalTeks}`} />
+      <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: "Jadwal saya" }]} judul="Jadwal saya" samping={<TandaLibur tanggal={tanggal} />} keterangan={`Assalamu’alaikum, ${namaPanggilan(u.nama)}, ${data.tanggalTeks}`} />
 
       <div className="grid gap-5 2xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] 2xl:grid-rows-[auto_auto_1fr]">
         <div className="2xl:col-start-2 2xl:row-start-1">
           <KartuPerhatian judul="Absen saya" nada={absen || data.libur ? "hijau" : "kuning"} aksi={!absen && <TautanTombol href="/guru/absen">Absen sekarang</TautanTombol>}>
             <p className="text-sm text-slate-600">
               {absen
-                ? `${LABEL_STATUS_GURU[absen.status]} · tercatat ${new Intl.DateTimeFormat("id-ID", { timeZone: ZONA, hour: "2-digit", minute: "2-digit" }).format(absen.waktuMasuk)}`
+                ? `${LABEL_STATUS_GURU[absen.status]}, tercatat ${new Intl.DateTimeFormat("id-ID", { timeZone: ZONA, hour: "2-digit", minute: "2-digit" }).format(absen.waktuMasuk)}`
                 : data.libur ? "Hari ini libur, jadi tidak wajib absen. Tetap bisa absen jika Anda datang ke madrasah." : "Anda belum absen hari ini."}
             </p>
           </KartuPerhatian>

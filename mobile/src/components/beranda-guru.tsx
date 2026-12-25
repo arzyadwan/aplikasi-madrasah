@@ -2,16 +2,17 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Daftar, HeroTugas, JudulBagian, LayarBuku, Lis, Ruang, TANDA, Waktu, type IsiTanda } from "@/components/buku";
+import { BarisIstirahat, Daftar, HeroTugas, JudulBagian, LayarBuku, Lis, Ruang, TANDA, Waktu, type IsiTanda } from "@/components/buku";
 import { Pesan, T, TiraiStatus, Tombol, W } from "@/components/ui";
 import { Kerangka } from "@/components/v2";
 import { useAntrean, useBuktiAbsen } from "@/lib/antrean";
 import { useHariIni } from "@/lib/hari-ini";
+import { istirahatPelajaran, istirahatSekarang, selipkanIstirahat, teksIstirahat, type Istirahat } from "@/lib/istirahat";
 import { useMuat, useSegarkan } from "@/lib/muat";
 import { useSaya } from "@/lib/sesi";
 import { keadaanPelajaran, keadaanPengganti, tugasBerikut } from "@/lib/tugas";
 import { tanpaGelar } from "@/lib/nama";
-import { LABEL_STATUS_GURU, teksRekap, type ItemJadwal, type JadwalUmum, type StatusSiswa } from "@/lib/tipe";
+import { LABEL_STATUS_GURU, teksRekap, type ItemJadwal, type ResponsPengganti, type StatusSiswa } from "@/lib/tipe";
 import { formatTanggal, jamBuka, jamDiZona, jamTitik, rentangWaktu, tanggalDiZona } from "@/lib/waktu";
 
 /** Jam sekarang, diperbarui tiap setengah menit selama layar terbuka. */
@@ -42,7 +43,7 @@ export function useJadwalSaya() {
     const antre = lokal.find((x) => x.path === "/api/pertemuan" && x.body.jadwalId === j.id);
     return { ...j, antre, terisi: !!j.pertemuan || !!antre };
   });
-  return { ...sumber, antrean, hari, kini, segar, libur, jadwal, pagi: lokal.find((x) => x.path === "/api/absen-guru") };
+  return { ...sumber, antrean, hari, kini, segar, libur, jadwal, istirahat: data?.istirahat, pagi: lokal.find((x) => x.path === "/api/absen-guru") };
 }
 export type PelajaranSaya = ReturnType<typeof useJadwalSaya>["jadwal"][number];
 
@@ -59,8 +60,11 @@ export function teksHadir(status: StatusSiswa[]) {
 
 export const mapelDiajar = (j: ItemJadwal) => (j.pertemuan?.mapel ?? j.mapel).nama;
 
-export function DaftarPelajaran({ jadwal, kini, libur }: { jadwal: PelajaranSaya[]; kini: string; libur: boolean }) {
-  return <Daftar>{jadwal.map((j) => {
+export function DaftarPelajaran({ jadwal, istirahat, kini, libur }: { jadwal: PelajaranSaya[]; istirahat?: Istirahat[]; kini: string; libur: boolean }) {
+  const sekarang = istirahatSekarang(istirahat, kini);
+  return <Daftar>{selipkanIstirahat(jadwal, libur ? [] : istirahat).map((x) => {
+    if ("istirahat" in x) return <BarisIstirahat key={x.istirahat.mulai} r={x.istirahat} kini={x.istirahat === sekarang} />;
+    const j = x.pelajaran;
     const keadaan = keadaanPelajaran(j, kini, libur);
     const [mulai, selesai] = rentangWaktu(j.waktu).map(jamTitik);
     const absensi = j.antre ? (j.antre.body.absensi as { status: StatusSiswa }[]) : Object.values(j.pertemuan?.absensi ?? {});
@@ -68,6 +72,7 @@ export function DaftarPelajaran({ jadwal, kini, libur }: { jadwal: PelajaranSaya
       ? [{ teks: teksHadir(absensi.map((x) => x.status)) }, j.antre ? (j.antre.galat ? TANDA.tolak : TANDA.tunggu) : j.pertemuan?.diperiksa ? TANDA.periksa : TANDA.kirim]
       : [{ kini: { teks: "Belum diabsen", nada: "penting" as const }, lewat: { teks: "Terlewat, belum diabsen", nada: "perhatian" as const }, nanti: { teks: `Bisa diisi mulai ${jamTitik(jamBuka(j.waktu))}` }, libur: { teks: "Libur" } }[keadaan]];
     if (j.pertemuan?.pengganti && !j.antre) tanda.push({ teks: `Digantikan ${tanpaGelar(j.pertemuan.namaGuru)}` });
+    if (keadaan === "kini" || keadaan === "nanti") tanda.push(...istirahatPelajaran(j.waktu, istirahat).map((r) => ({ teks: teksIstirahat(r) })));
     const pudar = keadaan === "nanti" || keadaan === "libur";
     return <Lis key={j.id} kini={keadaan === "kini"} pudar={pudar} kiri={<Waktu mulai={mulai} selesai={selesai} pudar={pudar} />} judul={j.kelas.nama} tambahan={mapelDiajar(j)} tanda={tanda}
       label={`${j.kelas.nama}, ${mapelDiajar(j)}, pukul ${mulai}, ${tanda.map((x) => x.teks).join(", ")}`} onPress={pudar ? undefined : () => bukaPelajaran(j)} />;
@@ -76,9 +81,9 @@ export function DaftarPelajaran({ jadwal, kini, libur }: { jadwal: PelajaranSaya
 
 export function BerandaGuru() {
   const { zona, pengguna } = useSaya();
-  const { data, memuat, offline, galat, muat, antrean, hari, kini, segar, libur, jadwal, pagi } = useJadwalSaya();
+  const { data, memuat, offline, galat, muat, antrean, hari, kini, segar, libur, jadwal, istirahat, pagi } = useJadwalSaya();
   const bukti = useBuktiAbsen();
-  const pengganti = useMuat<{ jadwal: JadwalUmum[] }>(segar && !libur ? "/api/m/pengganti" : null);
+  const pengganti = useMuat<ResponsPengganti>(segar && !libur ? "/api/m/pengganti" : null);
   const { muat: muatPengganti } = pengganti;
   const segarkan = useCallback(() => { muat(); muatPengganti(); }, [muat, muatPengganti]);
   useSegarkan(segarkan);
@@ -98,8 +103,9 @@ export function BerandaGuru() {
     if (tugas.jenis === "kini" || tugas.jenis === "lewat" || tugas.jenis === "nanti") {
       const j = tugas.pelajaran;
       const [mulai, selesai] = rentangWaktu(j.waktu);
+      const jeda = istirahatSekarang(istirahatPelajaran(j.waktu, istirahat), kini);
       const isi = { judul: "Absen siswa", ikon: "list" as const, onPress: () => bukaPelajaran(j) };
-      if (tugas.jenis === "kini") return { kecil: mulai && kini < mulai ? `Sebentar lagi, pukul ${jamTitik(mulai)}` : `Sekarang, sampai ${jamTitik(selesai)}`, besar: j.kelas.nama, ket: `${j.mapel.nama}, ${j.siswa.length} siswa`, tombol: isi };
+      if (tugas.jenis === "kini") return { kecil: mulai && kini < mulai ? `Sebentar lagi, pukul ${jamTitik(mulai)}` : jeda ? `Istirahat, lanjut ${jamTitik(jeda.selesai)}` : `Sekarang, sampai ${jamTitik(selesai)}`, besar: j.kelas.nama, ket: `${j.mapel.nama}, ${j.siswa.length} siswa`, tombol: isi };
       if (tugas.jenis === "lewat") return { kecil: `Terlewat, pukul ${jamTitik(mulai)} tadi`, besar: j.kelas.nama, ket: "Belum diabsen. Masih bisa diisi sampai hari ini berakhir.", tombol: isi, telat: true };
       return { kecil: `Berikutnya, pukul ${jamTitik(mulai)}`, besar: j.kelas.nama, ket: `${j.mapel.nama}. Absennya bisa diisi mulai ${jamTitik(jamBuka(j.waktu))}.` };
     }
@@ -133,7 +139,7 @@ export function BerandaGuru() {
 
       {jadwal.length > 0 && <>
         <JudulBagian kanan={libur || !segar ? undefined : `${jadwal.filter((j) => j.terisi).length} dari ${jadwal.length} selesai`}>{segar ? "Jadwal mengajar hari ini" : "Jadwal tersimpan"}</JudulBagian>
-        <DaftarPelajaran jadwal={jadwal} kini={kini} libur={!!libur} />
+        <DaftarPelajaran jadwal={jadwal} istirahat={istirahat} kini={kini} libur={!!libur} />
       </>}
 
       {data && <>

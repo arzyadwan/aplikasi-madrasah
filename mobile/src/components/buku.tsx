@@ -8,6 +8,7 @@ import { StatusBar } from "expo-status-bar";
 import { useCallback, useState, type ComponentProps, type PropsWithChildren, type ReactNode } from "react";
 import { Image, KeyboardAvoidingView, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { Istirahat } from "@/lib/istirahat";
 import { aturLantai, tutupKabar, useKabar } from "@/lib/kabar";
 import { NAMA_APLIKASI } from "@/lib/merek";
 import { inisialNama } from "@/lib/nama";
@@ -161,6 +162,15 @@ export function Waktu({ mulai, selesai, pudar }: { mulai: string; selesai?: stri
   </View>;
 }
 
+/** Istirahat di antara dua pelajaran, jamnya sebaris dengan jam pelajaran di atas dan di bawahnya. */
+export function BarisIstirahat({ r, kini }: { r: Istirahat; kini?: boolean }) {
+  const warna = kini ? W.utamaTua : W.redup;
+  return <View accessible style={g.istirahat}>
+    <T ringkas ukuran={14.5} berat={kini ? 700 : 500} style={{ width: 50, color: warna }}>{jamTitik(r.mulai)}</T>
+    <T ukuran={14.5} berat={kini ? 700 : 500} style={{ flex: 1, color: warna }}>{`${kini ? "Sedang istirahat" : "Istirahat"} sampai ${jamTitik(r.selesai)}`}</T>
+  </View>;
+}
+
 /** Jam sebuah pertemuan yang sudah tercatat; server lama hanya mengirim jam ke berapa. */
 export function WaktuPertemuan({ j }: { j: { jamMulai: number; jamSelesai: number; waktu?: string } }) {
   const [mulai, selesai] = rentangWaktu(j.waktu ?? "").map(jamTitik);
@@ -298,6 +308,7 @@ const g = StyleSheet.create({
   judul: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline", columnGap: 12, paddingTop: 20, paddingHorizontal: 18, paddingBottom: 8 },
   daftar: { borderTopWidth: 1, borderColor: W.garis },
   lis: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 70, paddingVertical: 10, paddingLeft: 18, paddingRight: 14, borderBottomWidth: 1, borderColor: W.garis },
+  istirahat: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 40, paddingVertical: 8, paddingLeft: 18, paddingRight: 14, borderBottomWidth: 1, borderColor: W.garis, backgroundColor: "#F1F4F2" },
   penandaKini: { position: "absolute", left: 0, top: 0, bottom: 0, width: 5, backgroundColor: W.utama },
   tanda: { flexDirection: "row", flexWrap: "wrap", columnGap: 10, rowGap: 1, marginTop: 1 },
   pilih: { flexDirection: "row", gap: 3, padding: 3, borderRadius: 13, backgroundColor: "#E9EEEC" },

@@ -23,7 +23,7 @@ export function PemilihTanggal({ nilai, maks, hariIni = maks }: { nilai: string;
         className="min-w-0 rounded px-1 text-[12.5px] font-semibold text-slate-800 tabular-nums"
         onChange={(e) => { if (e.currentTarget.validity.valid) router.push(alamat(e.currentTarget.value)); }} />
       {nilai === hariIni && <Lencana kecil nada="hijau">Hari ini</Lencana>}
-      {maks && nilai >= maks ? <span aria-hidden="true" className="grid size-8 place-items-center text-lg text-slate-300">›</span>
+      {maks && nilai >= maks ? <span aria-hidden="true" className="size-8" />
         : <Link href={alamat(tambahHari(nilai, 1))} aria-label="Hari berikutnya" className={panah}>›</Link>}
     </div>
   );

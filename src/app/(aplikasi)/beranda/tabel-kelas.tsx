@@ -38,7 +38,7 @@ function Catatan({ kelas }: { kelas: KelasPantauan }) {
       <div className="flex flex-wrap items-center gap-1.5"><strong className="font-medium">{s.nama}</strong>
         {jenis.map((kode) => <Lencana key={kode} nada={nadaStatus[kode]}>{LABEL_STATUS_SISWA[kode]}</Lencana>)}
       </div>
-      <span className="text-xs text-slate-500">{s.status.length} blok · {s.status.join(", ")}</span>
+      <span className="text-xs text-slate-500">{s.status.length} pelajaran: {s.status.join(", ")}</span>
     </li>;
   })}</ul>;
 }

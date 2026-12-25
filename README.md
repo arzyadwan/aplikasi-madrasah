@@ -11,7 +11,7 @@ MTs Al-Ikhlas Amberi (Lambuya, Konawe). Terdiri dari dua bagian yang memakai ser
 ## Fitur tahap 1
 
 **Guru**
-- Jadwal mengajar hari ini, sesuai jadwal pelajaran tetap (Senin–Sabtu).
+- Jadwal mengajar hari ini, sesuai jadwal pelajaran tetap (Sabtu–Kamis; Jumat libur).
 - Absen siswa **per jam pelajaran** (Hadir, Sakit, Izin, Alpa) sekaligus **jurnal mengajar**:
   materi, KD/tujuan pembelajaran, dan catatan kejadian.
 - **Guru pengganti** bisa mengisi jadwal guru yang berhalangan.
@@ -36,8 +36,10 @@ MTs Al-Ikhlas Amberi (Lambuya, Konawe). Terdiri dari dua bagian yang memakai ser
 
 **Operator / TU**
 - Data guru (akun login, reset kata sandi), siswa (termasuk **impor dari Excel** dan pindah kelas massal),
-  kelas dan wali kelas, mata pelajaran, jadwal pelajaran (dengan cek bentrok), jam pelajaran,
+  kelas dan wali kelas, mata pelajaran, jadwal pelajaran (diubah di tempat, dengan cek bentrok), jam pelajaran,
   serta titik lokasi madrasah untuk absen GPS.
+- **Memilih guru pengganti** dari Beranda saat ada guru yang tidak masuk: daftar guru yang jamnya kosong,
+  lalu pesan siap kirim lewat WhatsApp. Pengganti mengajar mapelnya sendiri.
 
 Belum termasuk (tahap berikutnya): portal orang tua, nilai dan rapor, hafalan/tahfidz,
 catatan perilaku, pengumuman, dan SPP/infaq.

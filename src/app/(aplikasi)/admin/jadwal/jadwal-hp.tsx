@@ -1,25 +1,25 @@
 "use client";
 
-import { FormAksi } from "@/components/form-aksi";
+import Link from "next/link";
 import { useState } from "react";
 
 export type BarisHP =
-  | { jenis: "mapel"; id: string; jamMulai: number; jamSelesai: number; mulai: string; selesai: string; nama: string; guru: string }
+  | { jenis: "mapel"; id: string; jamMulai: number; jamSelesai: number; mulai: string; selesai: string; nama: string; guru: string; /** Istirahat di tengah pelajaran */ istirahat: { mulai: string; selesai: string }[] }
   | { jenis: "jeda"; mulai: string; selesai: string }
   | { jenis: "kosong"; jamMulai: number; jamSelesai: number; mulai: string; selesai: string };
-
-type HasilAksi = { ok?: boolean; pesan?: string };
-type Aksi = (sebelum: HasilAksi, form: FormData) => Promise<HasilAksi>;
 
 type Props = {
   hari: readonly number[];
   namaHari: readonly string[];
   baris: readonly BarisHP[][];
   hariAwal: number;
-  hapusJadwal: Aksi;
+  /** Alamat halaman jadwal kelas ini, sudah berisi ?kelas= */
+  alamat: string;
 };
 
-export default function JadwalHP({ hari, namaHari, baris, hariAwal, hapusJadwal }: Props) {
+const titik = (jam: string) => jam.replace(":", ".");
+
+export default function JadwalHP({ hari, namaHari, baris, hariAwal, alamat }: Props) {
   const [terpilih, pilih] = useState(hariAwal);
   const indeks = hari.indexOf(terpilih);
   const barisHari = baris[indeks] ?? [];
@@ -53,49 +53,38 @@ export default function JadwalHP({ hari, namaHari, baris, hariAwal, hapusJadwal 
         {barisHari.map((r, i) => {
           if (r.jenis === "jeda") {
             return (
-              <div key={`jeda-${i}`} className="px-1 py-1 text-[11.5px] text-slate-500 tabular-nums">
-                {r.mulai}–{r.selesai} · Istirahat
+              <div key={`jeda-${i}`} className="px-1 py-1 text-xs text-slate-500 tabular-nums">
+                Istirahat {titik(r.mulai)}–{titik(r.selesai)}
               </div>
             );
           }
 
           if (r.jenis === "kosong") {
             return (
-              <div
-                key={`kosong-${r.jamMulai}`}
-                className="flex items-center justify-between rounded-lg border border-dashed border-slate-200 px-3 py-2.5 text-[12px] text-slate-400"
-              >
+              <Link key={`kosong-${r.jamMulai}`} scroll={false} href={`${alamat}&hari=${terpilih}&jam=${r.jamMulai}`}
+                className="flex min-h-11 items-center justify-between rounded-lg border border-dashed border-slate-200 px-3 py-2.5 text-[12px] text-slate-400">
                 <span className="tabular-nums">Jam {r.jamMulai}{r.jamSelesai !== r.jamMulai ? `–${r.jamSelesai}` : ""}</span>
-                <span className="font-medium">Kosong</span>
-              </div>
+                <span className="font-medium text-utama-700">Kosong, isi</span>
+              </Link>
             );
           }
 
           return (
-            <article key={r.id} className="flex min-w-0 gap-3 rounded-lg border border-slate-200 bg-white p-3">
+            <Link key={r.id} scroll={false} href={`${alamat}&ubah=${r.id}`} className="flex min-w-0 gap-3 rounded-lg border border-slate-200 bg-white p-3">
               <div className="w-[92px] shrink-0">
                 <p className="text-[12px] font-semibold text-slate-800">Jam {r.jamMulai}{r.jamSelesai !== r.jamMulai ? `–${r.jamSelesai}` : ""}</p>
-                <p className="mt-1 text-[11px] text-slate-400 tabular-nums">{r.mulai}–{r.selesai}</p>
+                <p className="mt-1 text-xs text-slate-400 tabular-nums">{titik(r.mulai)}–{titik(r.selesai)}</p>
               </div>
               <div className="flex min-w-0 flex-1 items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <p className="text-[13px] leading-snug font-semibold text-slate-900">{r.nama}</p>
-                  <p className="mt-0.5 truncate text-[11.5px] text-slate-500">{r.guru}</p>
-                  <p className="mt-1 text-[11px] font-medium text-slate-400">{r.jamSelesai - r.jamMulai + 1} JP</p>
+                  <p className="mt-0.5 truncate text-xs text-slate-500">{r.guru}</p>
+                  <p className="mt-1 text-xs font-medium text-slate-400">{r.jamSelesai - r.jamMulai + 1} jam</p>
+                  {r.istirahat.map((x) => <p key={x.mulai} className="mt-0.5 text-xs text-slate-500 tabular-nums">Diselingi istirahat {titik(x.mulai)}–{titik(x.selesai)}</p>)}
                 </div>
-                <FormAksi
-                  aksi={hapusJadwal}
-                  tombol="Hapus"
-                  varianTombol="teks"
-                  kecil
-                  gayaTombol="h-8 px-2.5 text-xs text-red-700! hover:bg-red-50"
-                  konfirmasi={`Hapus ${r.nama} ${namaHari[terpilih]} jam ${r.jamMulai}–${r.jamSelesai}?`}
-                  className="shrink-0"
-                >
-                  <input type="hidden" name="id" value={r.id} />
-                </FormAksi>
+                <span className="shrink-0 text-xs font-semibold text-utama-700">Ubah</span>
               </div>
-            </article>
+            </Link>
           );
         })}
       </div>

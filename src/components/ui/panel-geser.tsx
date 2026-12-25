@@ -48,7 +48,7 @@ export function PanelGeser({ tombol, ikon = "tambah", varian = "utama", judul, l
         <div className="flex h-full flex-col">
           <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
             <div className="min-w-0">
-              {label && <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</p>}
+              {label && <p className="text-xs font-semibold text-slate-500">{label}</p>}
               <h2 id={idJudul} className="mt-0.5 font-display text-[17px] font-bold text-slate-900">{judul}</h2>
               {keterangan && <p className="mt-0.5 text-[12.5px] text-slate-500">{keterangan}</p>}
             </div>

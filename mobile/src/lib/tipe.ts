@@ -1,4 +1,5 @@
 // Tipe data dari server (lihat src/lib/tipe.ts di aplikasi web)
+import type { Istirahat } from "./istirahat";
 
 export type Peran = "ADMIN" | "KEPALA" | "GURU";
 export type StatusSiswa = "H" | "S" | "I" | "A";
@@ -83,6 +84,8 @@ export type AbsenSaya = {
 
 export type ResponsHariIni = {
   data: DataHariIni; absenSaya: AbsenSaya | null;
+  /** Belum ada pada server lama */
+  istirahat?: Istirahat[];
   /** Sabtu sampai Kamis pekan ini; belum ada pada server lama */
   sepekan?: { tanggal: string; libur: string | null; jadwal: { id: string; waktu: string; kelas: string; mapel: string }[] }[];
 };
@@ -107,11 +110,15 @@ export type Pertemuan = {
   diperiksa: boolean; catatanKepala: string | null;
 };
 
+export type ResponsPengganti = { jadwal: JadwalUmum[]; /** Belum ada pada server lama */ istirahat?: Istirahat[] };
+
 export type ResponsWali = {
   kelasWali: { id: string; nama: string }[];
   kelas: { id: string; nama: string };
   tanggal: string;
   jadwal: JadwalUmum[];
+  /** Belum ada pada server lama */
+  istirahat?: Istirahat[];
   siswa: { id: string; nama: string; nis: string | null }[];
   status: Record<string, Record<string, StatusSiswa>>;
   /** Alasan tidak masuk per siswa; belum ada pada server lama */
@@ -141,6 +148,8 @@ export type ResponsPantauan = {
   /** Papan kelas x jam; belum ada pada server lama */
   papan?: JadwalPapan[];
   jamKe?: number[];
+  /** Belum ada pada server lama */
+  istirahat?: Istirahat[];
   jamKini?: number | null;
   luarArea?: { id: string; nama: string; keterangan: string | null }[];
   siswa: { persenHadir: number | null; persenPekanLalu?: number | null };

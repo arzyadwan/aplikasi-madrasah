@@ -23,11 +23,11 @@ function Capaian({ g }: { g: HasilJamMengajar }) {
   return (
     <div className="space-y-1.5">
       <p className="flex items-baseline justify-between gap-3 text-[12.5px] text-slate-600 tabular-nums">
-        <span><b className="text-slate-900">{g.terlaksana}</b> {g.jpSeharusnya > 0 && `dari ${g.jpSeharusnya} `}JP</span>
+        <span><b className="text-slate-900">{g.terlaksana}</b> {g.jpSeharusnya > 0 && `dari ${g.jpSeharusnya} `}jam</span>
         {persen != null && <span className="font-semibold text-slate-900">{persen}%</span>}
       </p>
       {persen != null && <BarProgres segmen={[{ nilai: persen, nada: "hijau" }]} />}
-      {g.jpPengganti > 0 && <p className="text-xs text-slate-500">Termasuk {g.jpPengganti} JP sebagai pengganti</p>}
+      {g.jpPengganti > 0 && <p className="text-xs text-slate-500">Termasuk {g.jpPengganti} jam menggantikan guru lain</p>}
     </div>
   );
 }
@@ -73,14 +73,14 @@ export default async function HalamanJamMengajar({ searchParams }: PageProps<"/k
               <ChipFilter aktif={!filter} jumlah={data.daftar.length} href={tautan(semester.kode, "")}>Semua guru</ChipFilter>
               {PILIHAN.map((f) => <ChipFilter key={f} aktif={filter === f} jumlah={data.daftar.filter((g) => g.status === f).length} href={tautan(semester.kode, f)}>{STATUS[f].label}</ChipFilter>)}
             </DeretChip>
-            <p className="text-[12.5px] text-slate-500">Dihitung sejak {formatTanggal(mulai, false)}{mulai !== semester.dari && ", saat jurnal pertama diisi"}. Kuota {atur.kuota} JP per pekan{target > 0 && `, jadi ${target} JP sampai ${hariIni < semester.sampai ? "hari ini" : "akhir semester"}`}.</p>
+            <p className="text-[12.5px] text-slate-500">Dihitung sejak {formatTanggal(mulai, false)}{mulai !== semester.dari && ", saat jurnal pertama diisi"}. Kuota {atur.kuota} jam per pekan{target > 0 && `, jadi ${target} jam sampai ${hariIni < semester.sampai ? "hari ini" : "akhir semester"}`}.</p>
           </>}
-          kaki={<span>Menampilkan {daftar.length} dari {data.daftar.length} guru. JP = jam pelajaran, dihitung dari jurnal yang diisi.</span>}>
+          kaki={<span>Menampilkan {daftar.length} dari {data.daftar.length} guru. Jam pelajaran dihitung dari jurnal yang diisi.</span>}>
           <div className="divide-y divide-slate-100 md:hidden">
             {!daftar.length && <KosongTenang>Tidak ada guru pada filter ini.</KosongTenang>}
             {daftar.map((g) => (
               <article key={g.id} className="min-w-0 space-y-3 p-4">
-                <NamaAvatar nama={g.nama} href={`/pegawai/${g.id}`} keterangan={g.jpPerMinggu ? `Jadwal ${g.jpPerMinggu} JP per pekan` : "Tanpa jadwal tetap"} />
+                <NamaAvatar nama={g.nama} href={`/pegawai/${g.id}`} keterangan={g.jpPerMinggu ? `Jadwal ${g.jpPerMinggu} jam per pekan` : "Tanpa jadwal tetap"} />
                 <Capaian g={g} />
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Lencana nada={STATUS[g.status].nada}>{STATUS[g.status].label}</Lencana>
@@ -96,9 +96,9 @@ export default async function HalamanJamMengajar({ searchParams }: PageProps<"/k
                 {!daftar.length && <tr><td colSpan={5}><KosongTenang>Tidak ada guru pada filter ini.</KosongTenang></td></tr>}
                 {daftar.map((g) => <tr key={g.id}>
                   <td><NamaAvatar nama={g.nama} href={`/pegawai/${g.id}`} /></td>
-                  <td className="text-slate-600 tabular-nums">{g.jpPerMinggu ? <><b className="text-slate-900">{g.jpPerMinggu}</b> dari {atur.kuota} JP</> : "Tanpa jadwal tetap"}</td>
+                  <td className="text-slate-600 tabular-nums">{g.jpPerMinggu ? <><b className="text-slate-900">{g.jpPerMinggu}</b> dari {atur.kuota} jam</> : "Tanpa jadwal tetap"}</td>
                   <td className="pr-10"><Capaian g={g} /></td>
-                  <td className="text-slate-600 tabular-nums">{g.persen == null ? "–" : <><b className="text-slate-900">{g.persen}%</b> dari {target} JP</>}</td>
+                  <td className="text-slate-600 tabular-nums">{g.persen == null ? "–" : <><b className="text-slate-900">{g.persen}%</b> dari {target} jam</>}</td>
                   <td><Lencana nada={STATUS[g.status].nada}>{STATUS[g.status].label}</Lencana></td>
                 </tr>)}
               </tbody>
