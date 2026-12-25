@@ -90,7 +90,8 @@ export default async function HalamanBeranda({ searchParams }: PageProps<"/beran
     : !b.sekarang ? null
     : b.blokKini ? `Jam ke-${b.blokKini.jamMulai} sedang berlangsung`
     : b.sekarang < b.blok[0].mulai ? `Pelajaran mulai pukul ${titik(b.blok[0].mulai)}`
-    : b.sekarang >= b.blok.at(-1)!.selesai ? "Pelajaran sudah selesai" : "Waktu istirahat";
+    : b.sekarang >= b.blok.at(-1)!.selesai ? "Pelajaran sudah selesai"
+    : b.istirahatKini ? `Istirahat sampai pukul ${titik(b.istirahatKini.selesai)}` : null;
 
   const adaTindakan = t.tanpaPengganti.length + t.ditunjuk.length + t.belumAbsen.length + t.belumJurnal.length + t.luarArea.length + t.gantiSaatHadir.length > 0;
   const tombolPeriksa = !operator && a.belumDiperiksa > 0;
@@ -164,7 +165,7 @@ export default async function HalamanBeranda({ searchParams }: PageProps<"/beran
       </Panel>
 
       {pelajaran && <PanelPengganti p={pelajaran} ditunjuk={ditunjuk} />}
-      <DuaTampilan key={tanggal} blok={b.blok} papan={b.papan} perKelas={b.perKelas} bolehTunjuk={bolehTunjuk} />
+      <DuaTampilan key={tanggal} blok={b.blok} istirahat={b.istirahat} papan={b.papan} perKelas={b.perKelas} bolehTunjuk={bolehTunjuk} />
       </>}
     </div>
   );

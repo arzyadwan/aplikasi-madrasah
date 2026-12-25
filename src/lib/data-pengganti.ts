@@ -3,6 +3,7 @@ import { hitungCalon } from "./calon-pengganti";
 import { petaJam, teksWaktu } from "./data-guru";
 import { liburTanggal } from "./data-libur";
 import { db } from "./db";
+import { daftarIstirahat, istirahatDiTengah } from "./jam-pelajaran";
 import { awalBulan, jamAcuan, keDbDate, nomorHari } from "./waktu";
 
 /** Guru yang ditunjuk operator pada tanggal ini, menurut jadwal yang digantikan. */
@@ -43,9 +44,13 @@ export async function calonPengganti(jadwalId: string, tanggal: string) {
   const alasan = status.get(j.guruId);
   if (!alasan || alasan === "HADIR") return null;
 
+  // Pengganti perlu tahu bila pelajarannya terpotong istirahat
+  const istirahat = daftarIstirahat([...peta].map(([jamKe, w]) => ({ jamKe, ...w })).sort((a, b) => a.jamKe - b.jamKe));
+  const waktu = [teksWaktu(peta, j.jamMulai, j.jamSelesai), ...istirahatDiTengah(istirahat, j.jamMulai, j.jamSelesai).map((r) => `istirahat ${r.mulai}–${r.selesai}`)];
+
   return {
     id: j.id, kelas: j.kelas.nama, mapel: j.mapel.nama, guru: j.guru.nama, alasan,
-    jamMulai: j.jamMulai, jamSelesai: j.jamSelesai, waktu: teksWaktu(peta, j.jamMulai, j.jamSelesai).replaceAll(":", "."),
+    jamMulai: j.jamMulai, jamSelesai: j.jamSelesai, waktu: waktu.join(", ").replaceAll(":", "."),
     ...hitungCalon({
       sasaran: j, jadwalPekan, mapel,
       guru: guru.map((g) => ({ ...g, absen: status.get(g.id) ?? null })),

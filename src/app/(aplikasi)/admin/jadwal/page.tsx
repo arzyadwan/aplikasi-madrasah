@@ -10,6 +10,7 @@ import { HARI_SEKOLAH, NAMA_HARI, nomorHari, tanggalLokal } from "@/lib/waktu";
 import Link from "next/link";
 import { FormAksi } from "@/components/form-aksi";
 import { jpPertemuan } from "@/lib/jam-mengajar";
+import { daftarIstirahat, istirahatDiTengah } from "@/lib/jam-pelajaran";
 import { kodeMapel } from "@/lib/mapel-pengganti";
 import { hapusJadwal, simpanJadwal } from "./aksi";
 import JadwalHP, { type BarisHP } from "./jadwal-hp";
@@ -44,9 +45,11 @@ export default async function HalamanJadwal({ searchParams }: PageProps<"/admin/
   // Baris matriks = tiap jam pelajaran; jeda waktu di antaranya jadi baris istirahat.
   // Mapel yang lebih dari satu jam pelajaran menempati beberapa baris (rowSpan).
   const baris: ({ jam: number } | { jeda: [string, string] })[] = [];
-  jam.forEach((x, i) => {
-    if (i > 0 && jam[i - 1].selesai < x.mulai) baris.push({ jeda: [jam[i - 1].selesai, x.mulai] });
+  const istirahat = daftarIstirahat(jam);
+  jam.forEach((x) => {
     baris.push({ jam: x.jamKe });
+    const r = istirahat.find((y) => y.setelah === x.jamKe);
+    if (r) baris.push({ jeda: [r.mulai, r.selesai] });
   });
   const indeksJam = (k: number) => baris.findIndex((b) => "jam" in b && b.jam === k);
   const barisHP: BarisHP[][] = HARI.map((hari) => {
@@ -73,6 +76,7 @@ export default async function HalamanJadwal({ searchParams }: PageProps<"/admin/
           selesai: selesai(j.jamSelesai),
           nama: j.mapel.nama,
           guru: tanpaGelar(j.guru.nama),
+          istirahat: istirahatDiTengah(istirahat, j.jamMulai, j.jamSelesai),
         });
         i = indeksJam(j.jamSelesai) + 1;
         continue;
@@ -196,7 +200,7 @@ export default async function HalamanJadwal({ searchParams }: PageProps<"/admin/
               {baris.map((r, ri) => (
                 <tr key={ri} className={"jeda" in r ? "border-b border-slate-100 bg-slate-50/80" : "border-b border-slate-100 last:border-0"}>
                   {"jeda" in r ? (
-                    <td className="px-4 py-1.5 text-xs text-slate-500 tabular-nums">{titik(r.jeda[0])}–{titik(r.jeda[1])}<span className="ml-1.5">Istirahat</span></td>
+                    <td className="px-4 py-1.5 text-xs text-slate-500 tabular-nums"><span className="block font-medium text-slate-700">Istirahat</span><span className="whitespace-nowrap">{titik(r.jeda[0])}–{titik(r.jeda[1])}</span></td>
                   ) : (
                     <td className="px-4 py-2 align-middle">
                       <p className="text-[13px] font-semibold text-slate-900">Jam {r.jam}</p>
@@ -221,6 +225,7 @@ export default async function HalamanJadwal({ searchParams }: PageProps<"/admin/
                             </span>
                             <span className="mt-1.5 text-[12.5px] leading-snug font-semibold text-slate-900">{j.mapel.nama}</span>
                             <span className="truncate text-xs text-slate-500">{tanpaGelar(j.guru.nama)}</span>
+                            {istirahatDiTengah(istirahat, j.jamMulai, j.jamSelesai).length > 0 && <span className="text-xs text-slate-500">Diselingi istirahat</span>}
                             {!guru.some((g) => g.id === j.guruId) && <span className="text-xs font-medium text-red-700">Guru nonaktif, pilih guru lain</span>}
                           </Link>
                         ) : (

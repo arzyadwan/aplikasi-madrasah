@@ -5,6 +5,7 @@ import { semuaJadwalTanggal } from "./data-guru";
 import { penunjukanTanggal } from "./data-pengganti";
 import { absensiSiswaTanggal, rekapPerKelas } from "./data-pantauan";
 import { teksJam } from "./calon-pengganti";
+import { daftarIstirahat, istirahatDiTengah, type Istirahat } from "./jam-pelajaran";
 import { singkatMapel } from "./mapel-pengganti";
 import { jamAcuan, keDbDate, tanggalLokal } from "./waktu";
 
@@ -15,6 +16,7 @@ export type Sel = { status: StatusSel; mapel: string; guru: string; tidakHadir: 
 /** Satu sel papan: mapel yang menempati jam pelajaran jamMulai..jamSelesai, atau kosong. */
 export type SelPapan = { jamMulai: number; jamSelesai: number; isi: Sel | null };
 export type Blok = { jamMulai: number; jamSelesai: number; mulai: string; selesai: string; kini: boolean };
+export type IstirahatPapan = Istirahat & { kini: boolean };
 
 const LABEL_GURU = { IZIN: "izin", SAKIT: "sakit", DINAS: "dinas luar", CUTI: "cuti" } as const;
 
@@ -62,6 +64,9 @@ export async function berandaHarian(tanggal: string) {
   const blok: Blok[] = jam.filter((j) => j.jamKe >= jamAwal && j.jamKe <= jamAkhir)
     .map((j) => ({ jamMulai: j.jamKe, jamSelesai: j.jamKe, mulai: j.mulai, selesai: j.selesai, kini: j.mulai <= sekarang && sekarang < j.selesai }));
   const blokKini = blok.find((b) => b.kini) ?? null;
+  const istirahat: IstirahatPapan[] = daftarIstirahat(jam).filter((r) => jamAwal <= r.setelah && r.setelah < jamAkhir)
+    .map((r) => ({ ...r, kini: r.mulai <= sekarang && sekarang < r.selesai }));
+  const istirahatKini = istirahat.find((r) => r.kini) ?? null;
 
   const papan = kelas.map((k) => {
     const sel: SelPapan[] = [];
@@ -97,7 +102,8 @@ export async function berandaHarian(tanggal: string) {
       if (!sudahMulai) return { status: "nanti", mapel, guru: namaGuru, tidakHadir: 0 };
       if (sudahSelesai) return { status: "terlambat", mapel, guru: namaGuru, tidakHadir: 0, keterangan: "Jurnal belum diisi" };
       if (!a) return { status: "belum-absen", mapel, guru: namaGuru, tidakHadir: 0, keterangan: "Guru belum absen" };
-      return { status: "berlangsung", mapel, guru: namaGuru, tidakHadir: 0, keterangan: "Berlangsung" };
+      const jeda = istirahatDiTengah(istirahat, j.jamMulai, j.jamSelesai).find((r) => r.kini);
+      return { status: "berlangsung", mapel, guru: namaGuru, tidakHadir: 0, keterangan: jeda ? `Istirahat, lanjut ${jeda.selesai.replace(":", ".")}` : "Berlangsung" };
   }
 
   const mulaiPel = (j: (typeof jadwal)[number]) => mulaiJam.get(j.jamMulai) ?? "99:99";
@@ -133,7 +139,7 @@ export async function berandaHarian(tanggal: string) {
 
   return {
     sekarang: tanggal === hariIni ? sekarang : null,
-    blok, blokKini, papan, perKelas,
+    blok, blokKini, istirahat, istirahatKini, papan, perKelas,
     angka: {
       pegawai: pegawai.length, hadir, tidakMasuk: absenAktif.length - hadir, belumAbsen: pegawai.length - absenAktif.length,
       jadwalSelesai: selesai.length, terisiSelesai: selesai.filter((j) => j.pertemuan).length, jadwalTotal: jadwal.length,

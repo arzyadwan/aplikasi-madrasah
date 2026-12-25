@@ -2,8 +2,9 @@
 
 import { ChipFilter, DeretChip, KosongTenang, Panel, Tabel } from "@/components/ui";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
-import type { Blok, Sel, SelPapan } from "@/lib/data-beranda";
+import { Fragment, useState, type ReactNode } from "react";
+import type { Blok, IstirahatPapan, Sel, SelPapan } from "@/lib/data-beranda";
+import { istirahatDiTengah, lamaJam } from "@/lib/jam-pelajaran";
 
 const titik = (jam: string) => jam.replace(":", ".");
 
@@ -56,12 +57,17 @@ const options = [
 
 type Baris = { id: string; nama: string; siswa: number; sel: SelPapan[] };
 
-export function PapanJadwal({ blok, papan, pilihan, bolehTunjuk = false }: { blok: Blok[]; papan: Baris[]; pilihan?: ReactNode; bolehTunjuk?: boolean }) {
+export function PapanJadwal({ blok, istirahat, papan, pilihan, bolehTunjuk = false }: { blok: Blok[]; istirahat: IstirahatPapan[]; papan: Baris[]; pilihan?: ReactNode; bolehTunjuk?: boolean }) {
   const [filter, setFilter] = useState(options[0].label);
   const { cocok } = options.find((opsi) => opsi.label === filter)!;
   const seluruhSel = papan.flatMap((k) => k.sel.flatMap((s) => s.isi ? [s.isi] : []));
   const baris = filter === "Semua" ? papan : papan.filter((k) => k.sel.some((s) => s.isi && cocok(s.isi)));
-  const [jamTerpilih, setJamTerpilih] = useState(() => blok.find((k) => k.kini)?.jamMulai ?? blok[0]?.jamMulai ?? null);
+  const jedaSetelah = (jam: number) => istirahat.find((r) => r.setelah === jam);
+  // Saat istirahat yang dibuka jam berikutnya, bukan kembali ke jam pertama
+  const [jamTerpilih, setJamTerpilih] = useState(() => {
+    const jeda = istirahat.find((r) => r.kini);
+    return (blok.find((k) => k.kini) ?? blok.find((k) => jeda && k.jamMulai > jeda.setelah) ?? blok[0])?.jamMulai ?? null;
+  });
   const blokTerpilih = blok.find((k) => k.jamMulai === jamTerpilih) ?? blok[0];
   const barisJam = blokTerpilih
     ? baris.map((k) => ({ ...k, selTerpilih: k.sel.find((s) => s.jamMulai <= blokTerpilih.jamMulai && blokTerpilih.jamMulai <= s.jamSelesai) }))
@@ -83,16 +89,19 @@ export function PapanJadwal({ blok, papan, pilihan, bolehTunjuk = false }: { blo
       ) : baris.length === 0 ? (
         <KosongTenang>Tidak ada jadwal yang cocok dengan filter ini.</KosongTenang>
       ) : (
-        <div className="hidden md:block"><Tabel style={{ minWidth: 96 + 112 * blok.length }} className="w-full table-fixed border-separate border-spacing-0">
+        <div className="hidden md:block"><Tabel style={{ minWidth: 96 + 100 * blok.length + 64 * istirahat.length }} className="w-full table-fixed border-separate border-spacing-0">
             <thead>
               <tr>
                 <th scope="col" className="sticky left-0 w-[96px] border-y border-slate-200/80 bg-slate-50 py-2 pr-2.5 pl-4 text-left text-xs font-medium text-slate-600">Kelas</th>
-                {blok.map((k) => (
-                  <th key={k.jamMulai} className={`border-y border-l border-slate-200/80 px-2.5! py-2 text-left text-xs font-medium tabular-nums ${k.kini ? "bg-utama-50 text-utama-700" : "bg-slate-50/70 text-slate-600"}`}>
+                {blok.map((k) => { const jeda = jedaSetelah(k.jamMulai); return <Fragment key={k.jamMulai}>
+                  <th className={`border-y border-l border-slate-200/80 px-2.5! py-2 text-left text-xs font-medium tabular-nums ${k.kini ? "bg-utama-50 text-utama-700" : "bg-slate-50/70 text-slate-600"}`}>
                     <span className={`block text-[13px] font-medium ${k.kini ? "text-utama-900" : "text-slate-900"}`}>Jam {k.jamMulai}{k.kini ? ", sekarang" : ""}</span>
                     <span className="text-xs font-normal text-slate-400">{titik(k.mulai)}–{titik(k.selesai)}</span>
                   </th>
-                ))}
+                  {jeda && <th title={`Istirahat ${titik(jeda.mulai)}–${titik(jeda.selesai)}`} className={`w-[64px] border-y border-l border-slate-200/80 px-1! py-2 text-center text-xs tabular-nums ${jeda.kini ? "bg-utama-50 font-medium text-utama-700" : "bg-slate-100/80 font-normal text-slate-600"}`}>
+                    <span className="block leading-[19px]">Istirahat</span>{jeda.kini ? "sekarang" : `${lamaJam(jeda)} menit`}
+                  </th>}
+                </Fragment>; })}
               </tr>
             </thead>
             <tbody>
@@ -104,11 +113,17 @@ export function PapanJadwal({ blok, papan, pilihan, bolehTunjuk = false }: { blo
                   </th>
                   {k.sel.map((s) => {
                     const span = s.jamSelesai - s.jamMulai + 1;
-                    const kini = blok.some((b) => b.kini && b.jamMulai >= s.jamMulai && b.jamMulai <= s.jamSelesai);
+                    // Pelajaran yang melewati istirahat ikut menempati kolom istirahatnya
+                    const lewat = istirahatDiTengah(istirahat, s.jamMulai, s.jamSelesai), jeda = jedaSetelah(s.jamSelesai);
+                    const garis = i < baris.length - 1 ? "border-b border-slate-200/80" : "";
+                    const kini = lewat.some((r) => r.kini) || blok.some((b) => b.kini && b.jamMulai >= s.jamMulai && b.jamMulai <= s.jamSelesai);
                     return (
-                      <td key={s.jamMulai} colSpan={span} className={`p-1.5! align-top ${i < baris.length - 1 ? "border-b border-slate-200/80" : ""} ${kini ? "bg-utama-50/40" : ""}`}>
+                      <Fragment key={s.jamMulai}>
+                      <td colSpan={span + lewat.length} className={`p-1.5! align-top ${garis} ${kini ? "bg-utama-50/40" : ""}`}>
                         <SelJadwal sel={s.isi && cocok(s.isi) ? s.isi : null} jp={s.isi ? span : 0} kelas={k.nama} bolehTunjuk={bolehTunjuk} />
                       </td>
+                      {jeda && <td className={`${garis} ${jeda.kini ? "bg-utama-50" : "bg-slate-100/80"}`} />}
+                      </Fragment>
                     );
                   })}
                 </tr>
@@ -119,12 +134,13 @@ export function PapanJadwal({ blok, papan, pilihan, bolehTunjuk = false }: { blo
       {blok.length > 0 && <div className="md:hidden">
         <div className="border-b border-slate-100 px-4 py-3">
           <DeretChip label="Pilih jam" className="flex-nowrap overflow-x-auto">
-            {blok.map((k) => (
-              <ChipFilter key={k.jamMulai} aktif={jamTerpilih === k.jamMulai} onClick={() => setJamTerpilih(k.jamMulai)}>
+            {blok.map((k) => { const jeda = jedaSetelah(k.jamMulai); return <Fragment key={k.jamMulai}>
+              <ChipFilter aktif={jamTerpilih === k.jamMulai} onClick={() => setJamTerpilih(k.jamMulai)}>
                 <span className="whitespace-nowrap">Jam {k.jamMulai}</span>
                 <span className="text-xs font-normal opacity-80">{titik(k.mulai)}</span>
               </ChipFilter>
-            ))}
+              {jeda && <span className={`shrink-0 self-center text-xs whitespace-nowrap tabular-nums ${jeda.kini ? "font-semibold text-utama-700" : "text-slate-500"}`}>Istirahat {titik(jeda.mulai)}</span>}
+            </Fragment>; })}
           </DeretChip>
         </div>
         {barisJam.length === 0

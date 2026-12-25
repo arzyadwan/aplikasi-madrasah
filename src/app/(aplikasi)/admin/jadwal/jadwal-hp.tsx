@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 export type BarisHP =
-  | { jenis: "mapel"; id: string; jamMulai: number; jamSelesai: number; mulai: string; selesai: string; nama: string; guru: string }
+  | { jenis: "mapel"; id: string; jamMulai: number; jamSelesai: number; mulai: string; selesai: string; nama: string; guru: string; /** Istirahat di tengah pelajaran */ istirahat: { mulai: string; selesai: string }[] }
   | { jenis: "jeda"; mulai: string; selesai: string }
   | { jenis: "kosong"; jamMulai: number; jamSelesai: number; mulai: string; selesai: string };
 
@@ -80,6 +80,7 @@ export default function JadwalHP({ hari, namaHari, baris, hariAwal, alamat }: Pr
                   <p className="text-[13px] leading-snug font-semibold text-slate-900">{r.nama}</p>
                   <p className="mt-0.5 truncate text-xs text-slate-500">{r.guru}</p>
                   <p className="mt-1 text-xs font-medium text-slate-400">{r.jamSelesai - r.jamMulai + 1} jam</p>
+                  {r.istirahat.map((x) => <p key={x.mulai} className="mt-0.5 text-xs text-slate-500 tabular-nums">Diselingi istirahat {titik(x.mulai)}–{titik(x.selesai)}</p>)}
                 </div>
                 <span className="shrink-0 text-xs font-semibold text-utama-700">Ubah</span>
               </div>

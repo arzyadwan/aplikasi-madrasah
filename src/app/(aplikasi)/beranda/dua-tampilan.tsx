@@ -2,15 +2,15 @@
 
 import { useState } from "react";
 import { PapanJadwal } from "@/components/papan-jadwal";
-import type { Blok, SelPapan } from "@/lib/data-beranda";
+import type { Blok, IstirahatPapan, SelPapan } from "@/lib/data-beranda";
 import type { KelasPantauan } from "./rekap-kelas";
 import { TabelKelas } from "./tabel-kelas";
 
 const TAMPILAN = [{ id: "papan", label: "Papan jadwal" }, { id: "siswa", label: "Kehadiran siswa" }] as const;
 
 /** Satu panel dengan dua sudut pandang atas hari yang sama: kelas × jam, atau siswa per kelas. */
-export function DuaTampilan({ blok, papan, perKelas, bolehTunjuk }: {
-  blok: Blok[]; papan: { id: string; nama: string; siswa: number; sel: SelPapan[] }[]; perKelas: KelasPantauan[]; bolehTunjuk: boolean;
+export function DuaTampilan({ blok, istirahat, papan, perKelas, bolehTunjuk }: {
+  blok: Blok[]; istirahat: IstirahatPapan[]; papan: { id: string; nama: string; siswa: number; sel: SelPapan[] }[]; perKelas: KelasPantauan[]; bolehTunjuk: boolean;
 }) {
   const [tampil, setTampil] = useState<(typeof TAMPILAN)[number]["id"]>("papan");
   const pilihan = (
@@ -21,5 +21,5 @@ export function DuaTampilan({ blok, papan, perKelas, bolehTunjuk }: {
       ))}
     </span>
   );
-  return tampil === "papan" ? <PapanJadwal blok={blok} papan={papan} pilihan={pilihan} bolehTunjuk={bolehTunjuk} /> : <TabelKelas kelas={perKelas} pilihan={pilihan} />;
+  return tampil === "papan" ? <PapanJadwal blok={blok} istirahat={istirahat} papan={papan} pilihan={pilihan} bolehTunjuk={bolehTunjuk} /> : <TabelKelas kelas={perKelas} pilihan={pilihan} />;
 }
