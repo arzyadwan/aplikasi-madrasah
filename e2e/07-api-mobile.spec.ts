@@ -45,6 +45,16 @@ test("login aplikasi HP: sandi salah ditolak, token dipakai untuk API", async ({
   expect(palsu.status()).toBe(401);
 });
 
+test("aplikasi HP menerima jam istirahat untuk guru, pengganti, wali kelas, dan kepala", async ({ request }) => {
+  const kepala = auth(await token(request, "kepala"));
+  const harapan = [{ setelah: 3, mulai: "09:30", selesai: "09:45" }, { setelah: 6, mulai: "11:45", selesai: "12:30" }];
+  for (const alamat of ["/api/m/hari-ini", "/api/m/pengganti", "/api/m/pantauan"]) {
+    expect((await (await request.get(alamat, { headers: kepala })).json()).istirahat, alamat).toEqual(harapan);
+  }
+  const wali = auth(await token(request, "guru01"));
+  expect((await (await request.get("/api/m/wali", { headers: wali })).json()).istirahat).toEqual(harapan);
+});
+
 test("guru mengirim absen + jurnal dan absen GPS lewat token", async ({ request, page }) => {
   const { t, tanggal, jadwalId } = await siapkanJurnal(request, "Diisi dari aplikasi HP", ["guru06", "guru09", "guru10"]);
 

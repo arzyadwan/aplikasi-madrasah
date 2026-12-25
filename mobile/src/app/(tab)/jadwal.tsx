@@ -2,9 +2,10 @@ import { Redirect } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { DaftarPelajaran, useJadwalSaya } from "@/components/beranda-guru";
-import { Daftar, Habis, Kepala, LayarBuku, Lis, Ruang, Waktu } from "@/components/buku";
+import { BarisIstirahat, Daftar, Habis, Kepala, LayarBuku, Lis, Ruang, Waktu } from "@/components/buku";
 import { Pesan, T, Tombol, W } from "@/components/ui";
 import { getar, Kerangka } from "@/components/v2";
+import { istirahatPelajaran, selipkanIstirahat, teksIstirahat } from "@/lib/istirahat";
 import { useSegarkan } from "@/lib/muat";
 import { useSaya } from "@/lib/sesi";
 import { formatTanggal, jamTitik, rentangWaktu } from "@/lib/waktu";
@@ -18,7 +19,7 @@ const tanpaTahun = (tanggal: string) => formatTanggal(tanggal).replace(/ \d{4}$/
 
 function JadwalMengajar() {
   const { pengguna } = useSaya();
-  const { data, memuat, offline, galat, muat, hari, kini, segar, libur, jadwal } = useJadwalSaya();
+  const { data, memuat, offline, galat, muat, hari, kini, segar, libur, jadwal, istirahat } = useJadwalSaya();
   useSegarkan(muat);
   const [dipilih, setDipilih] = useState<string | null>(null);
   const sepekan = data?.sepekan ?? [];
@@ -45,11 +46,14 @@ function JadwalMengajar() {
     {!data && offline && <Ruang><Pesan jenis="antre" teks="Belum ada jadwal tersimpan di HP ini. Sambungkan internet dulu." /></Ruang>}
     {data && kosong && <Habis ikon="calendar-outline" judul={namaLibur ? "Libur" : "Tidak ada jadwal mengajar"} ket={namaLibur ?? undefined} />}
     {!kosong && (lain
-      ? <Daftar>{lain.jadwal.map((j) => {
+      ? <Daftar>{selipkanIstirahat(lain.jadwal, istirahat).map((x) => {
+        if ("istirahat" in x) return <BarisIstirahat key={x.istirahat.mulai} r={x.istirahat} />;
+        const j = x.pelajaran, jeda = istirahatPelajaran(j.waktu, istirahat).map(teksIstirahat);
         const [mulai, selesai] = rentangWaktu(j.waktu).map(jamTitik);
-        return <Lis key={j.id} kiri={<Waktu mulai={mulai} selesai={selesai} />} judul={j.kelas} tambahan={j.mapel} label={`${j.kelas}, ${j.mapel}, pukul ${mulai} sampai ${selesai}`} />;
+        return <Lis key={j.id} kiri={<Waktu mulai={mulai} selesai={selesai} />} judul={j.kelas} tambahan={j.mapel} tanda={jeda.map((teks) => ({ teks }))}
+          label={[j.kelas, j.mapel, `pukul ${mulai} sampai ${selesai}`, ...jeda].join(", ")} />;
       })}</Daftar>
-      : <DaftarPelajaran jadwal={jadwal} kini={kini} libur={!!libur} />)}
+      : <DaftarPelajaran jadwal={jadwal} istirahat={istirahat} kini={kini} libur={!!libur} />)}
     {data && <T redup ukuran={14.5} style={{ padding: 18 }}>Jumat libur. Jadwal diatur operator madrasah.</T>}
   </LayarBuku>;
 }

@@ -7,6 +7,7 @@ import { Daftar, GeserTanggal, HeroTugas, JudulBagian, LayarBuku, Lembar, Lis, R
 import { getar, Kerangka } from "@/components/v2";
 import { useAntrean, useBuktiAbsen } from "@/lib/antrean";
 import { useHariIni } from "@/lib/hari-ini";
+import { istirahatPelajaran, istirahatSekarang, teksIstirahat, type Istirahat } from "@/lib/istirahat";
 import { aturBelumDiperiksa } from "@/lib/lencana";
 import { useMuat, useSegarkan } from "@/lib/muat";
 import { kodeMapel, singkatMapel } from "@/lib/nama";
@@ -20,7 +21,10 @@ const SEL: Record<KeadaanJadwal, { latar: string; teks: string; garis: string; l
   BERJALAN: { latar: W.putih, teks: "#5E3B00", garis: W.emas, label: "Sedang belajar", tanda: { ikon: "ellipse-outline" } },
   NANTI: { latar: "#E9EEEB", teks: "#4C5E57", garis: "#E9EEEB", label: "Nanti", tanda: { ikon: "time-outline" } },
 };
-const LEGENDA: [KeadaanJadwal, string][] = [["LEWAT", "Belum beres"], ["TERISI", "Sudah diabsen"], ["BERJALAN", "Sedang belajar"], ["NANTI", "Nanti"]];
+
+/** Pelajaran yang berjalan saat istirahat pasti sedang terpotong istirahat itu. */
+const labelSel = (k: KeadaanJadwal, jeda: Istirahat | null) => k === "BERJALAN" && jeda ? "Sedang istirahat" : SEL[k].label;
+const LEGENDA: KeadaanJadwal[] = ["LEWAT", "TERISI", "BERJALAN", "NANTI"];
 
 const statusUbin = (j: JadwalPapan) => j.pertemuan ? "isi" : j.statusGuru === "HADIR" ? "ajar" : "kosong";
 const UBIN = {
@@ -51,6 +55,8 @@ export function LayarPapan({ beranda = true }: { beranda?: boolean }) {
   const ubahTanggal = (t: string) => { setTanggal(t); setPilihan(undefined); setKotak(undefined); setBuka(undefined); };
   const papan = p?.papan ?? [];
   const jamKini = sekarang && !p?.libur ? p?.jamKini : null;
+  // Hanya bila server juga bilang tidak ada jam yang berjalan, supaya judul dan papan tidak berbeda sebelum dimuat ulang
+  const jeda = jamKini == null && sekarang && !p?.libur && papan.length ? istirahatSekarang(p?.istirahat, jamDiZona(zona, new Date())) : null;
   const berjalan = jamKini == null ? [] : papan.filter(j => j.jamMulai <= jamKini && j.jamSelesai >= jamKini);
   const kosong = berjalan.filter(j => statusUbin(j) === "kosong");
   const terpilih = berjalan.find(j => j.id === pilihan) ?? kosong[0] ?? berjalan[0];
@@ -71,6 +77,7 @@ export function LayarPapan({ beranda = true }: { beranda?: boolean }) {
       ? `${belum} pelajaran belum diabsen` : "Pelajaran belum dimulai";
   const labelTanggal = formatTanggal(tanggal).replace(/ \d{4}$/, "");
   const kecil = jamKini != null ? `Sekarang, jam ke-${jamKini}`
+    : jeda ? `Istirahat, lanjut ${jamTitik(jeda.selesai)}`
     : sekarang ? "Hari ini" : tanggal === tambahHari(hariIni, -1) ? "Kemarin" : labelTanggal;
 
   return <>
@@ -132,10 +139,11 @@ export function LayarPapan({ beranda = true }: { beranda?: boolean }) {
 
         <JudulBagian kanan={`${p.jadwal.terisi} dari ${p.jadwal.total} sudah diabsen`}>Jadwal semua kelas</JudulBagian>
         {papan.length > 0 && <View style={s.papan}>
-          <Papan kelas={p.perKelas} papan={papan} jamKe={p.jamKe ?? []} jamKini={jamKini ?? null} terpilih={kotak}
+          <Papan kelas={p.perKelas} papan={papan} jamKe={p.jamKe ?? []} istirahat={p.istirahat ?? []} jeda={jeda} jamKini={jamKini ?? null} terpilih={kotak}
             onPilih={id => { getar(); setKotak(id); }} />
-          <View style={s.legenda}>{LEGENDA.map(([k, teks]) => <T key={k} ukuran={13}
-            style={[s.keterangan, { backgroundColor: SEL[k].latar, borderColor: SEL[k].garis, color: SEL[k].teks }]}>{teks}</T>)}</View>
+          <View style={s.legenda}>{LEGENDA.map(k => <T key={k} ukuran={13}
+            style={[s.keterangan, { backgroundColor: SEL[k].latar, borderColor: SEL[k].garis, color: SEL[k].teks }]}>{labelSel(k, jeda)}</T>)}</View>
+          {!!p.istirahat?.length && <T redup ukuran={13.5} style={{ paddingTop: 10 }}>{`Celah: istirahat ${p.istirahat.map(r => `${jamTitik(r.mulai)}\u2013${jamTitik(r.selesai)}`).join(" dan ")}`}</T>}
         </View>}
         {!p.papan && <Ruang><Pesan jenis="info" teks="Papan jam belum tersedia di server ini. Perbarui server lebih dulu." /></Ruang>}
       </>}
@@ -144,7 +152,7 @@ export function LayarPapan({ beranda = true }: { beranda?: boolean }) {
     </LayarBuku>
     <TiraiStatus />
     {rincian && <Lembar buka onTutup={() => setKotak(undefined)} judul={`${rincian.kelas.nama}, ${namaMapel(rincian)}`}>
-      <Rincian j={rincian} hariIni={sekarang} bisaIsi={bisaIsi}
+      <Rincian j={rincian} jeda={jeda} istirahat={p?.istirahat} hariIni={sekarang} bisaIsi={bisaIsi}
         onCatatan={() => { setKotak(undefined); keTab("/jurnal", rincian.pertemuan?.id); }}
         onGantikan={() => { setKotak(undefined); gantikan(rincian.id); }} />
     </Lembar>}
@@ -180,13 +188,18 @@ function ringkasStatus(status: string[]) {
 /** Yang benar-benar diajarkan: guru pengganti membawa mapelnya sendiri. */
 const namaMapel = (j: JadwalPapan) => (j.pertemuan?.mapel ?? j.mapel).nama;
 
-function Papan({ kelas, papan, jamKe, jamKini, terpilih, onPilih }: {
-  kelas: { id: string; nama: string }[]; papan: JadwalPapan[]; jamKe: number[]; jamKini: number | null; terpilih?: string; onPilih: (id: string) => void;
+/** Lebar celah istirahat di papan, di luar jarak antarkotak */
+const CELAH = 10, JARAK = 4;
+
+function Papan({ kelas, papan, jamKe, istirahat, jeda, jamKini, terpilih, onPilih }: {
+  kelas: { id: string; nama: string }[]; papan: JadwalPapan[]; jamKe: number[]; istirahat: Istirahat[]; jeda: Istirahat | null; jamKini: number | null; terpilih?: string; onPilih: (id: string) => void;
 }) {
+  // Istirahat di ujung kotak menjadi celah; yang di tengah pelajaran ikut dilewati kotaknya
+  const celah = (jam: number) => istirahat.some(r => r.setelah === jam) && jam !== jamKe.at(-1) ? { marginRight: CELAH } : null;
   return <View>
     <View style={[s.baris, { minHeight: 30 }]}>
       <View style={s.kelas} />
-      {jamKe.map(jam => <View key={jam} style={[s.jam, jam === jamKini && { backgroundColor: W.utamaTua }]}>
+      {jamKe.map(jam => <View key={jam} style={[s.jam, celah(jam), jam === jamKini && { backgroundColor: W.utamaTua }]}>
         <T berat={700} ukuran={13} style={{ color: jam === jamKini ? W.putih : W.redup }}>{jam}</T>
       </View>)}
     </View>
@@ -197,13 +210,14 @@ function Papan({ kelas, papan, jamKe, jamKini, terpilih, onPilih }: {
         <View style={s.kelas}><T ringkas berat={700} ukuran={13}>{k.nama}</T></View>
         {jamKe.map(jam => {
           const j = milik.find(x => x.jamMulai <= jam && x.jamSelesai >= jam);
-          if (!j) return <View key={jam} style={{ flex: 1 }} />;
+          if (!j) return <View key={jam} style={[{ flex: 1 }, celah(jam)]} />;
           if (j.jamMulai !== jam) return null; // sudah digambar selebar jamnya
           const lebar = jamKe.filter(x => x >= j.jamMulai && x <= j.jamSelesai).length;
+          const lewat = istirahat.filter(r => j.jamMulai <= r.setelah && r.setelah < j.jamSelesai).length;
           const warna = SEL[j.keadaan];
           return <Pressable key={j.id} accessibilityRole="button" accessibilityState={{ selected: j.id === terpilih }}
-            accessibilityLabel={`${k.nama}, ${namaMapel(j)}, jam ${teksJam(j.jamMulai, j.jamSelesai)}, ${warna.label}`} onPress={() => onPilih(j.id)}
-            style={[s.sel, { flex: lebar, backgroundColor: warna.latar, borderColor: j.id === terpilih ? W.teks : warna.garis }]}>
+            accessibilityLabel={`${k.nama}, ${namaMapel(j)}, jam ${teksJam(j.jamMulai, j.jamSelesai)}, ${labelSel(j.keadaan, jeda)}`} onPress={() => onPilih(j.id)}
+            style={[s.sel, celah(j.jamSelesai), { flexGrow: lebar, flexShrink: 1, flexBasis: (lebar - 1) * JARAK + lewat * CELAH, backgroundColor: warna.latar, borderColor: j.id === terpilih ? W.teks : warna.garis }]}>
             <T ringkas berat={700} ukuran={12} style={{ color: warna.teks }}>{kodeMapel(namaMapel(j), lebar > 1)}</T>
           </Pressable>;
         })}
@@ -212,7 +226,7 @@ function Papan({ kelas, papan, jamKe, jamKini, terpilih, onPilih }: {
   </View>;
 }
 
-function Rincian({ j, hariIni, bisaIsi, onGantikan, onCatatan }: { j: JadwalPapan; hariIni: boolean; bisaIsi: boolean; onGantikan: () => void; onCatatan: () => void }) {
+function Rincian({ j, jeda, istirahat, hariIni, bisaIsi, onGantikan, onCatatan }: { j: JadwalPapan; /** Istirahat yang sedang berlangsung */ jeda: Istirahat | null; istirahat?: Istirahat[]; hariIni: boolean; bisaIsi: boolean; onGantikan: () => void; onCatatan: () => void }) {
   const r = j.pertemuan?.rekap;
   const tidakHadir = r ? r.S + r.I + r.A : 0;
   const penjelasan = j.pertemuan && r
@@ -220,9 +234,10 @@ function Rincian({ j, hariIni, bisaIsi, onGantikan, onCatatan }: { j: JadwalPapa
     : j.statusGuru && j.statusGuru !== "HADIR" ? `Guru ${LABEL_STATUS_GURU[j.statusGuru].toLowerCase()} ${hariIni ? "hari ini" : "hari itu"}${j.keteranganGuru ? `: ${j.keteranganGuru}` : ""}.`
     : j.keadaan === "NANTI" ? "Belum waktunya."
     : j.statusGuru === "HADIR" ? "Gurunya hadir, tetapi absen siswa belum dikirim." : hariIni ? "Gurunya belum absen." : "Gurunya tidak absen.";
+  const selingan = istirahatPelajaran(j.waktu, istirahat);
   return <>
-    <Tanda {...SEL[j.keadaan].tanda} teks={SEL[j.keadaan].label} />
-    <T ukuran={15}>{j.guru.nama.split(",")[0]}{namaMapel(j) === j.mapel.nama ? "" : ` (${singkatMapel(j.mapel.nama)})`}, jam {teksJam(j.jamMulai, j.jamSelesai)} ({j.waktu.replace(/:/g, ".")})</T>
+    <Tanda {...SEL[j.keadaan].tanda} teks={j.keadaan === "BERJALAN" && jeda ? `Istirahat, lanjut ${jamTitik(jeda.selesai)}` : SEL[j.keadaan].label} />
+    <T ukuran={15}>{j.guru.nama.split(",")[0]}{namaMapel(j) === j.mapel.nama ? "" : ` (${singkatMapel(j.mapel.nama)})`}, jam {teksJam(j.jamMulai, j.jamSelesai)} ({[j.waktu.replace(/:/g, "."), ...selingan.map(r => teksIstirahat(r).toLowerCase())].join(", ")})</T>
     <T redup>{penjelasan}</T>
     <View style={{ height: 2 }} />
     {j.pertemuan ? <Tombol jenis="garis" judul="Baca jurnalnya" onPress={onCatatan} />
@@ -256,7 +271,7 @@ const s = StyleSheet.create({
   ganti: { minHeight: 48, paddingHorizontal: 18, borderRadius: 13, backgroundColor: W.putih, justifyContent: "center" },
   anak: { paddingLeft: 48 },
   papan: { paddingHorizontal: 14, paddingTop: 4, paddingBottom: 24 },
-  baris: { flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 4 },
+  baris: { flexDirection: "row", alignItems: "center", gap: JARAK, marginBottom: 4 },
   kelas: { width: 46 },
   jam: { flex: 1, height: 26, borderRadius: 7, alignItems: "center", justifyContent: "center" },
   garisGanda: { height: 4, borderTopWidth: 1, borderBottomWidth: 1, borderColor: "#8FA89D", marginBottom: 5 },

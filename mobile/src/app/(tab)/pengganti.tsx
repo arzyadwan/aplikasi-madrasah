@@ -6,10 +6,11 @@ import { useKini } from "@/components/beranda-guru";
 import { Daftar, Habis, JudulBagian, Kepala, LayarBuku, Lis, Ruang, Waktu } from "@/components/buku";
 import { Masukan, Pesan, T, Tombol, W } from "@/components/ui";
 import { Kerangka } from "@/components/v2";
+import { istirahatPelajaran, teksIstirahat } from "@/lib/istirahat";
 import { useMuat, useSegarkan } from "@/lib/muat";
 import { tanpaGelar } from "@/lib/nama";
 import { useSaya } from "@/lib/sesi";
-import { LABEL_STATUS_GURU, type JadwalUmum } from "@/lib/tipe";
+import { LABEL_STATUS_GURU, type JadwalUmum, type ResponsPengganti } from "@/lib/tipe";
 import { keadaanPengganti } from "@/lib/tugas";
 import { formatTanggal, jamBuka, jamDiZona, jamTitik, rentangWaktu, tanggalDiZona } from "@/lib/waktu";
 
@@ -19,7 +20,7 @@ function kataCari(teks: string) {
 
 export default function Pengganti() {
   const { zona } = useSaya();
-  const { data, galat, memuat, muat } = useMuat<{ jadwal: JadwalUmum[] }>("/api/m/pengganti");
+  const { data, galat, memuat, muat } = useMuat<ResponsPengganti>("/api/m/pengganti");
   useSegarkan(muat);
   const [cari, setCari] = useState("");
   const [semua, setSemua] = useState(false);
@@ -35,15 +36,16 @@ export default function Pengganti() {
     const [mulai, selesai] = rentangWaktu(j.waktu);
     const buka = jamBuka(j.waktu);
     const waktuBuka = !j.pertemuan && buka && jam < buka ? `Bisa diisi mulai ${jamTitik(buka)}` : "";
+    const jeda = j.pertemuan ? [] : istirahatPelajaran(j.waktu, data?.istirahat).map(teksIstirahat);
     const hadir = j.statusGuru === "HADIR";
     const sebab = j.statusGuru ? (hadir ? "Sudah datang" : LABEL_STATUS_GURU[j.statusGuru]) : "Belum datang";
     const guru = tanpaGelar(j.guru.nama);
     const pengisi = j.pertemuan ? `Diisi ${tanpaGelar(j.pertemuan.namaGuru)}` : "";
     return <Lis key={j.id} kiri={<Waktu mulai={jamTitik(mulai)} selesai={jamTitik(selesai)} pudar={!bisa} />}
       judul={j.kelas.nama} tambahan={j.mapel.nama} tanda={pengisi ? [{ teks: pengisi, nada: "baik" }] : [
-        { teks: guru }, { teks: sebab, nada: hadir ? "baik" : "perhatian" }, !!waktuBuka && { teks: waktuBuka },
+        { teks: guru }, { teks: sebab, nada: hadir ? "baik" : "perhatian" }, !!waktuBuka && { teks: waktuBuka }, ...jeda.map(teks => ({ teks })),
       ]}
-      label={[`Jam ${jamTitik(mulai)} sampai ${jamTitik(selesai)}`, j.kelas.nama, j.mapel.nama, pengisi || guru, !pengisi && sebab, waktuBuka].filter(Boolean).join(", ")}
+      label={[`Jam ${jamTitik(mulai)} sampai ${jamTitik(selesai)}`, j.kelas.nama, j.mapel.nama, pengisi || guru, !pengisi && sebab, waktuBuka, ...jeda].filter(Boolean).join(", ")}
       onPress={bisa ? () => router.push({ pathname: "/isi/[jadwalId]", params: { jadwalId: j.id } }) : undefined} />;
   }
 
