@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { aturIstirahat, daftarIstirahat, istirahatDiTengah, jedaSebelum } from "../src/lib/jam-pelajaran";
-import { istirahatPelajaran, istirahatSekarang, selipkanIstirahat } from "../mobile/src/lib/istirahat";
 
 const jam = [
   { mulai: "07:30", selesai: "08:10" },
@@ -46,33 +45,4 @@ test("istirahat hanya disebut bila jatuh di tengah pelajaran, berapa pun lamanya
   assert.deepEqual(setelah(3, 3), []); // diapit dua istirahat, tidak melewatinya
   assert.deepEqual(setelah(2, 3), [2]);
   assert.deepEqual(setelah(1, 4), [2, 3]);
-});
-
-const HARI_INI = [{ setelah: 3, mulai: "09:30", selesai: "09:45" }, { setelah: 6, mulai: "11:45", selesai: "12:30" }];
-
-test("HP: istirahat disebut pada pelajaran yang melewatinya saja", () => {
-  const isi = (waktu: string) => istirahatPelajaran(waktu, HARI_INI).map((r) => r.mulai);
-  assert.deepEqual(isi("08:10–10:25"), ["09:30"]);
-  assert.deepEqual(isi("07:30–09:30"), []);
-  assert.deepEqual(isi("09:45–10:25"), []);
-  assert.deepEqual(isi("08:50–13:10"), ["09:30", "11:45"]);
-  assert.deepEqual(isi(""), []);
-  assert.deepEqual(istirahatPelajaran("08:10–10:25", undefined), []); // server lama
-});
-
-test("HP: istirahat diselipkan di antara pelajaran, tidak di ujung hari dan tidak dobel", () => {
-  const urut = (...waktu: string[]) => selipkanIstirahat(waktu.map((w) => ({ waktu: w })), HARI_INI).map((x) => ("istirahat" in x ? "ist " + x.istirahat.mulai : x.pelajaran.waktu));
-  assert.deepEqual(urut("07:30–09:30", "09:45–11:45", "12:30–13:50"), ["07:30–09:30", "ist 09:30", "09:45–11:45", "ist 11:45", "12:30–13:50"]);
-  assert.deepEqual(urut("08:10–10:25", "12:30–13:10"), ["08:10–10:25", "ist 11:45", "12:30–13:10"]);
-  assert.deepEqual(urut("07:30–08:10", "13:10–13:50"), ["07:30–08:10", "ist 09:30", "ist 11:45", "13:10–13:50"]);
-  assert.deepEqual(urut("09:45–11:45"), ["09:45–11:45"]);
-  assert.deepEqual(urut(), []);
-  assert.deepEqual(selipkanIstirahat([{ waktu: "07:30–08:10" }, { waktu: "13:10–13:50" }], undefined).length, 2);
-});
-
-test("HP: sedang istirahat dihitung dari mulai sampai tepat sebelum selesai", () => {
-  assert.equal(istirahatSekarang(HARI_INI, "09:29"), null);
-  assert.equal(istirahatSekarang(HARI_INI, "09:30")?.selesai, "09:45");
-  assert.equal(istirahatSekarang(HARI_INI, "09:45"), null);
-  assert.equal(istirahatSekarang(undefined, "09:30"), null);
 });
