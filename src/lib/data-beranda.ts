@@ -103,7 +103,7 @@ export async function berandaHarian(tanggal: string) {
       if (sudahSelesai) return { status: "terlambat", mapel, guru: namaGuru, tidakHadir: 0, keterangan: "Jurnal belum diisi" };
       if (!a) return { status: "belum-absen", mapel, guru: namaGuru, tidakHadir: 0, keterangan: "Guru belum absen" };
       const jeda = istirahatDiTengah(istirahat, j.jamMulai, j.jamSelesai).find((r) => r.kini);
-      return { status: "berlangsung", mapel, guru: namaGuru, tidakHadir: 0, keterangan: jeda ? `Istirahat, lanjut ${jeda.selesai.replace(":", ".")}` : "Berlangsung" };
+      return { status: "berlangsung", mapel, guru: namaGuru, tidakHadir: 0, keterangan: jeda ? `Istirahat, lanjut ${jeda.selesai.replace(":", ".")}` : "Sedang belajar" };
   }
 
   const mulaiPel = (j: (typeof jadwal)[number]) => mulaiJam.get(j.jamMulai) ?? "99:99";
