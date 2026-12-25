@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Fragment, useState, type ReactNode } from "react";
 import type { Blok, IstirahatPapan, Sel, SelPapan } from "@/lib/data-beranda";
 import { istirahatDiTengah, lamaJam } from "@/lib/jam-pelajaran";
+import { penggalKata } from "@/lib/penggal-kata";
 
 const titik = (jam: string) => jam.replace(":", ".");
 
@@ -19,6 +20,9 @@ const GAYA_SEL: Record<Sel["status"], { kotak: string; status: string; titik: st
   nanti: { kotak: "border-slate-300 border-dashed bg-transparent", status: "", titik: "" },
 };
 
+/** Kata panjang tetap utuh selama muat sebaris, dan baru dipenggal per suku kata bila kotaknya lebih sempit dari katanya. */
+const Teks = ({ isi }: { isi: string }) => isi.split(/(\S*\p{L}{8,}\S*)/u).map((k, i) => i % 2 ? <span key={i} className="inline-block max-w-full">{penggalKata(k)}</span> : k);
+
 function SelJadwal({ sel, jp, kelas, bolehTunjuk, kosong = "–" }: { sel: Sel | null; jp: number; kelas: string; bolehTunjuk: boolean; kosong?: string }) {
   if (!sel) return <div className="flex min-h-16 items-center justify-center rounded-[10px] text-xs text-slate-400">{kosong}</div>;
   const g = GAYA_SEL[sel.status];
@@ -26,19 +30,21 @@ function SelJadwal({ sel, jp, kelas, bolehTunjuk, kosong = "–" }: { sel: Sel |
   const redup = sel.status === "nanti";
   // Pelajaran 1 jam hanya selebar satu kolom: teksnya turun baris, tidak dipotong
   const sempit = jp === 1;
-  const bentuk = `flex min-h-16 flex-col gap-0.5 rounded-[10px] border py-2 ${sempit ? "px-2" : "px-2.5"} ${g.kotak}`;
+  const bentuk = `flex min-h-16 flex-col gap-0.5 rounded-[10px] border py-2 ${sempit ? "px-2 @max-6xl:px-1.5" : "px-2.5"} ${g.kotak}`;
   const isi = (
     <>
       <p className={`flex items-start justify-between gap-1.5 text-[13px] font-semibold ${redup ? "text-slate-500" : "text-slate-900"}`}>
-        <span className={`min-w-0 leading-snug ${sempit ? "break-words" : "line-clamp-2"}`}>{sel.mapel}</span>{jp > 1 && <span className="shrink-0 text-xs font-normal text-slate-400 tabular-nums">{jp} jam</span>}
+        <span className="min-w-0 leading-snug break-words"><Teks isi={sel.mapel} /></span>{jp > 1 && <span className="shrink-0 text-xs font-normal text-slate-400 tabular-nums">{jp} jam</span>}
       </p>
-      <p className={`text-xs ${sempit ? "break-words" : "truncate"} ${redup ? "text-slate-500" : "text-slate-600"}`}>{sel.guru}</p>
+      <p className={`text-xs ${sempit ? "break-words" : "truncate"} ${redup ? "text-slate-500" : "text-slate-600"}`}>{sempit ? <Teks isi={sel.guru} /> : sel.guru}</p>
       {sel.status === "pengganti" && sel.tidakHadir > 0 && <p className="text-xs text-slate-600">{sel.tidakHadir} siswa tidak hadir</p>}
-      {!redup && (
+      {!redup && (sempit ? (
+        <p className={`mt-auto text-xs break-words tabular-nums ${g.status}`}><span className={`mr-1.5 inline-block size-[7px] rounded-full align-[1px] ${g.titik}`} /><Teks isi={teks} /></p>
+      ) : (
         <p className={`mt-auto flex items-start gap-1.5 text-xs tabular-nums ${g.status}`}>
-          <span className={`mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full ${g.titik}`} /><span className={`min-w-0 ${sempit ? "break-words" : "line-clamp-2"}`} title={teks}>{teks}</span>
+          <span className={`mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full ${g.titik}`} /><span className="line-clamp-2 min-w-0" title={teks}>{teks}</span>
         </p>
-      )}
+      ))}
     </>
   );
   if (!sel.ganti || !bolehTunjuk) return <div className={bentuk}>{isi}</div>;
@@ -89,16 +95,17 @@ export function PapanJadwal({ blok, istirahat, papan, pilihan, bolehTunjuk = fal
       ) : baris.length === 0 ? (
         <KosongTenang>Tidak ada jadwal yang cocok dengan filter ini.</KosongTenang>
       ) : (
-        <div className="hidden md:block"><Tabel style={{ minWidth: 96 + 100 * blok.length + 64 * istirahat.length }} className="w-full table-fixed border-separate border-spacing-0">
+        // Di ruang sempit (laptop kecil) kolom dan jaraknya dihemat, supaya 9 jam dan 2 istirahat terlihat tanpa digeser
+        <div className="@container hidden md:block"><Tabel style={{ minWidth: 80 + 84 * blok.length + 60 * istirahat.length }} className="w-full table-fixed border-separate border-spacing-0">
             <thead>
               <tr>
-                <th scope="col" className="sticky left-0 w-[96px] border-y border-slate-200/80 bg-slate-50 py-2 pr-2.5 pl-4 text-left text-xs font-medium text-slate-600">Kelas</th>
+                <th scope="col" className="sticky left-0 w-[96px] @max-6xl:w-[80px] border-y border-slate-200/80 bg-slate-50 py-2 pr-2.5 pl-4 text-left text-xs font-medium text-slate-600">Kelas</th>
                 {blok.map((k) => { const jeda = jedaSetelah(k.jamMulai); return <Fragment key={k.jamMulai}>
-                  <th className={`border-y border-l border-slate-200/80 px-2.5! py-2 text-left text-xs font-medium tabular-nums ${k.kini ? "bg-utama-50 text-utama-700" : "bg-slate-50/70 text-slate-600"}`}>
-                    <span className={`block text-[13px] font-medium ${k.kini ? "text-utama-900" : "text-slate-900"}`}>Jam {k.jamMulai}{k.kini ? ", sekarang" : ""}</span>
-                    <span className="text-xs font-normal text-slate-400">{titik(k.mulai)}–{titik(k.selesai)}</span>
+                  <th className={`border-y border-l border-slate-200/80 px-2.5! @max-6xl:pr-0! @max-6xl:pl-1! py-2 text-left text-xs font-medium tabular-nums ${k.kini ? "bg-utama-50 text-utama-700" : "bg-slate-50/70 text-slate-600"}`}>
+                    <span className={`block text-[13px] font-medium ${k.kini ? "text-utama-900" : "text-slate-900"}`}>Jam {k.jamMulai}</span>
+                    <span className={`text-xs font-normal ${k.kini ? "" : "text-slate-400"}`}>{k.kini ? "sampai " : `${titik(k.mulai)}–`}{titik(k.selesai)}</span>
                   </th>
-                  {jeda && <th title={`Istirahat ${titik(jeda.mulai)}–${titik(jeda.selesai)}`} className={`w-[64px] border-y border-l border-slate-200/80 px-1! py-2 text-center text-xs tabular-nums ${jeda.kini ? "bg-utama-50 font-medium text-utama-700" : "bg-slate-100/80 font-normal text-slate-600"}`}>
+                  {jeda && <th title={`Istirahat ${titik(jeda.mulai)}–${titik(jeda.selesai)}`} className={`w-[64px] @max-6xl:w-[60px] border-y border-l border-slate-200/80 px-1! @max-6xl:px-0! py-2 text-center text-xs tabular-nums ${jeda.kini ? "bg-utama-50 font-medium text-utama-700" : "bg-slate-100/80 font-normal text-slate-600"}`}>
                     <span className="block leading-[19px]">Istirahat</span>{jeda.kini ? "sekarang" : `${lamaJam(jeda)} menit`}
                   </th>}
                 </Fragment>; })}
@@ -119,7 +126,7 @@ export function PapanJadwal({ blok, istirahat, papan, pilihan, bolehTunjuk = fal
                     const kini = lewat.some((r) => r.kini) || blok.some((b) => b.kini && b.jamMulai >= s.jamMulai && b.jamMulai <= s.jamSelesai);
                     return (
                       <Fragment key={s.jamMulai}>
-                      <td colSpan={span + lewat.length} className={`p-1.5! align-top ${garis} ${kini ? "bg-utama-50/40" : ""}`}>
+                      <td colSpan={span + lewat.length} className={`p-1.5! @max-6xl:px-1! align-top ${garis} ${kini ? "bg-utama-50/40" : ""}`}>
                         <SelJadwal sel={s.isi && cocok(s.isi) ? s.isi : null} jp={s.isi ? span : 0} kelas={k.nama} bolehTunjuk={bolehTunjuk} />
                       </td>
                       {jeda && <td className={`${garis} ${jeda.kini ? "bg-utama-50" : "bg-slate-100/80"}`} />}
