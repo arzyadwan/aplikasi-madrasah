@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   // Aplikasi ini seluruhnya butuh login, jadi semua halaman dirender per permintaan.
   output: "standalone",
   poweredByHeader: false,
+  // Jam per semester sudah digantikan rekap bulanan
+  redirects: async () => [{ source: "/kepala/jam-mengajar", destination: "/laporan/pegawai", permanent: false }],
   headers: async () => [{
     source: "/:path*",
     headers: [

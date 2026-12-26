@@ -37,7 +37,7 @@ export default async function LayoutAplikasi({ children }: LayoutProps<"/">) {
     ] });
   }
   if (pimpinanAtauTU(u)) grup.push({ judul: "Laporan", item: [
-    { href: "/laporan/pegawai", label: "Honor & jam mengajar", ikon: "jam", cocok: ["/kepala/jam-mengajar"] },
+    { href: "/laporan/pegawai", label: "Honor & jam mengajar", ikon: "jam" },
     { href: "/laporan", label: "Laporan Excel", ikon: "laporan" },
   ] });
   if (admin) grup.push({ judul: "Sistem", item: [{ href: "/admin/pengaturan", label: "Pengaturan", ikon: "pengaturan" }] });

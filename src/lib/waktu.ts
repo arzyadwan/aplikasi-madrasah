@@ -73,6 +73,12 @@ export function formatTanggal(tgl: string, denganHari = true): string {
   return denganHari ? `${NAMA_HARI[d.getUTCDay()]}, ${s}` : s;
 }
 
+/** "26 November sampai 25 Desember 2026"; tahun awalnya hanya disebut bila berbeda */
+export const formatRentang = (a: string, b: string) => `${a.slice(0, 4) === b.slice(0, 4) ? formatTanggal(a, false).slice(0, -5) : formatTanggal(a, false)} sampai ${formatTanggal(b, false)}`;
+
+/** "2026-12" menjadi "Desember 2026" */
+export const namaBulan = (bulan: string) => `${NAMA_BULAN[Number(bulan.slice(5, 7)) - 1]} ${bulan.slice(0, 4)}`;
+
 /** Sabtu (awal pekan sekolah) dari pekan yang memuat tanggal tsb. */
 export function awalMinggu(tgl: string): string {
   return tambahHari(tgl, -((nomorHari(tgl) + 1) % 7));

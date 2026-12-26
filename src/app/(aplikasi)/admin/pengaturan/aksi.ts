@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { aksiAdmin, angka, GalatAksi, teks } from "@/lib/aksi-admin";
+import { validTutup } from "@/lib/periode";
 import { keDbDate, validTanggal } from "@/lib/waktu";
 
 /** Tiap kartu hanya mengubah kolomnya sendiri, jadi menyimpan satu kartu tidak menimpa kartu lain. */
@@ -41,12 +42,10 @@ export const simpanAturanAbsen = aksiAdmin(async (form) => {
   return ubahPengaturan({ tolakLuarRadius: luar === "tolak", batasSinkronJam: hari * 24 });
 });
 
-export const simpanKuota = aksiAdmin(async (form) => {
-  const kuota = angka(form, "kuotaJpPerMinggu");
-  if (kuota == null || !Number.isInteger(kuota) || kuota < 1 || kuota > 60) {
-    throw new GalatAksi("Kuota jam mengajar harus bilangan bulat 1 sampai 60.");
-  }
-  return ubahPengaturan({ kuotaJpPerMinggu: kuota });
+export const simpanTutup = aksiAdmin(async (form) => {
+  const tanggal = angka(form, "tanggalTutup");
+  if (!validTutup(tanggal)) throw new GalatAksi("Tanggal tutup harus bilangan bulat 1 sampai 31.");
+  return ubahPengaturan({ tanggalTutup: tanggal });
 });
 
 const POLA_JAM = /^([01]\d|2[0-3]):[0-5]\d$/;

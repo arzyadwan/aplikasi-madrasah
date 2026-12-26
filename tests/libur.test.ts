@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { cekLibur, hariMasuk, kiraLibur, liburPada, masukBerikutnya, type Libur } from "../src/lib/libur";
-import { hitungGuruJamMengajar, mingguEfektif, semesterDari } from "../src/lib/jam-mengajar";
+import { mingguEfektif } from "../src/lib/jam-mengajar";
 import { hitungRekapPegawai, type DataRekap } from "../src/lib/rekap-pegawai";
 
 const rapat: Libur = { id: "r", nama: "Rapat kerja", dari: "2026-12-12", sampai: "2026-12-12" };
@@ -42,18 +42,13 @@ test("isian libur ditolak bila terbalik, terlalu panjang, tidak nyata, atau bert
   assert.match(cekLibur({ ...isi, nama: " " }, libur)!, /nama/i);
 });
 
-test("libur mengurangi pekan efektif dan jam mengajar seharusnya", () => {
+test("libur mengurangi pekan efektif", () => {
   assert.equal(mingguEfektif("2026-12-12", "2026-12-17"), 1);
   assert.equal(mingguEfektif("2026-12-12", "2026-12-17", hariMasuk(libur)), 0);
-  const s = { ...semesterDari("2026-12-12"), dari: "2026-12-05" };
-  const jadwal = [{ guruId: "g", hari: 6, jamMulai: 1, jamSelesai: 3 }];
-  const hitung = (masuk?: (t: string) => boolean) => hitungGuruJamMengajar(s, "2026-12-13", { id: "g", nama: "G" }, jadwal, [], 24, masuk).jpSeharusnya;
-  assert.equal(hitung(), 6);
-  assert.equal(hitung(hariMasuk(libur)), 3);
 });
 
 const data = (d: Partial<DataRekap>): DataRekap => ({
-  bulan: "2026-12", hariIni: "2026-12-16", mulaiAbsen: "2026-12-01", jadwal: [], pertemuan: [], absensi: [], manual: [], tarif: [{ berlakuMulai: "2026-07-01", rupiah: 11000 }],
+  bulan: "2026-12", tutup: 31, seharusnya: [], hariIni: "2026-12-16", mulaiAbsen: "2026-12-01", jadwal: [], pertemuan: [], absensi: [], manual: [], tarif: [{ berlakuMulai: "2026-07-01", rupiah: 11000 }],
   pegawai: [{ id: "tu", nama: "TU", kelompok: "STAF", urutan: 0, jabatan: null, tugasTambahan: null, aktif: true, penggunaId: "u" }], ...d,
 });
 const baris = (d: Partial<DataRekap>) => { const h = hitungRekapPegawai(data(d)); return { h, b: h.kelompok[0].baris[0] }; };
@@ -76,5 +71,6 @@ test("jam yang terlanjur diajar saat libur tetap dibayar", () => {
   const { b } = baris({ libur, jadwal: [{ guruId: "u", hari: 6, jamMulai: 1, jamSelesai: 2 }], pertemuan: [{ guruId: "u", tanggal: "2026-12-12", jamMulai: 1, jamSelesai: 2, pengganti: false }] });
   assert.equal(b.jplTerlaksana, 2);
   assert.equal(b.gaji, 22000);
-  assert.equal(b.jplSeharusnya, 2); // hanya Sabtu 5 Desember
+  assert.equal(b.jplSampaiKini, 2); // hanya Sabtu 5 Desember
+  assert.equal(b.jplSeharusnya, 4); // Sabtu 5 dan 19 Desember, tanpa 12 dan 26 yang libur
 });

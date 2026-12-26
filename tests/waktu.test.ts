@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { jamAcuan, pekanSekolah } from "../src/lib/waktu";
+import { formatRentang, jamAcuan, pekanSekolah } from "../src/lib/waktu";
 
 const kini = new Date("2026-12-14T00:30:00+08:00");
 
@@ -25,4 +25,9 @@ test("pekan sekolah: Sabtu sampai Kamis, dan Jumat sudah melihat pekan depan", (
   assert.deepEqual(pekanSekolah("2026-12-19"), pekan);
   assert.deepEqual(pekanSekolah("2026-12-24"), pekan);
   assert.equal(pekanSekolah("2026-12-25")[0], "2026-12-26");
+});
+
+test("rentang tanggal menyebut tahun awal hanya bila berbeda", () => {
+  assert.equal(formatRentang("2026-11-26", "2026-12-25"), "26 November sampai 25 Desember 2026");
+  assert.equal(formatRentang("2026-12-26", "2027-01-25"), "26 Desember 2026 sampai 25 Januari 2027");
 });
