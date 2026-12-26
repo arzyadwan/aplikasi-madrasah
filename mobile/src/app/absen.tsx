@@ -63,7 +63,7 @@ export default function AbsenSaya() {
   const { madrasah, zona } = useSaya();
   const { perbaruiSaya } = useSesi();
   const { data, memuat, offline, galat, muat } = useHariIni();
-  const { antreanId } = useLocalSearchParams<{ antreanId?: string }>();
+  const { antreanId, status } = useLocalSearchParams<{ antreanId?: string; status?: string }>();
   const antrean = useAntrean();
   const bukti = useBuktiAbsen();
   const tanggal = tanggalDiZona(zona);
@@ -101,6 +101,7 @@ export default function AbsenSaya() {
       <FormAbsen
         key={lokal?.id ?? tanggal}
         lokal={lokal}
+        halangan={status && status in HALANGAN ? status as keyof typeof HALANGAN : undefined}
         tanggal={tanggal}
         memuat={memuat}
         onSelesai={muat}
@@ -156,18 +157,21 @@ export default function AbsenSaya() {
 function FormAbsen({
   tanggal,
   lokal,
+  halangan,
   memuat,
   onSelesai,
 }: {
   tanggal: string;
   lokal?: ItemAntrean;
+  /** Dibuka langsung dari "Saya tidak bisa masuk hari ini" */
+  halangan?: keyof typeof HALANGAN;
   memuat: boolean;
   onSelesai: () => void;
 }) {
   const { madrasah, zona } = useSaya();
   const [jamFoto, setJamFoto] = useState<number | null>(null);
   const [status, setStatus] = useState<StatusGuru>(
-    (lokal?.body.status as StatusGuru) ?? "HADIR",
+    (lokal?.body.status as StatusGuru) ?? halangan ?? "HADIR",
   );
   const [lokasi, setLokasi] = useState<Lokasi | null>(() => {
     if (typeof lokal?.body.lat !== "number" || typeof lokal.body.lng !== "number") {
@@ -454,9 +458,10 @@ function FormAbsen({
 
   const kembaliHadir = useCallback(() => {
     if (kunci.current) return;
+    if (halangan) return kembaliBeranda();
     setPesan(null);
     setStatus("HADIR");
-  }, []);
+  }, [halangan]);
 
   useFocusEffect(useCallback(() => {
     if (status === "HADIR") return;

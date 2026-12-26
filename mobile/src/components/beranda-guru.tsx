@@ -12,7 +12,7 @@ import { useMuat, useSegarkan } from "@/lib/muat";
 import { useSaya } from "@/lib/sesi";
 import { keadaanPelajaran, keadaanPengganti, tugasBerikut } from "@/lib/tugas";
 import { tanpaGelar } from "@/lib/nama";
-import { LABEL_STATUS_GURU, teksRekap, type ItemJadwal, type ResponsPengganti, type StatusSiswa } from "@/lib/tipe";
+import { LABEL_STATUS_GURU, teksHadir, type ItemJadwal, type ResponsPengganti, type StatusSiswa } from "@/lib/tipe";
 import { formatTanggal, jamBuka, jamDiZona, jamTitik, rentangWaktu, tanggalDiZona } from "@/lib/waktu";
 
 /** Jam sekarang, diperbarui tiap setengah menit selama layar terbuka. */
@@ -51,13 +51,6 @@ export function bukaPelajaran(j: PelajaranSaya) {
   router.push({ pathname: "/isi/[jadwalId]", params: j.antre?.galat ? { jadwalId: j.id, antreanId: j.antre.id } : { jadwalId: j.id } });
 }
 
-/** "22 hadir, 1 sakit, 1 izin" */
-export function teksHadir(status: StatusSiswa[]) {
-  const jumlah = { H: 0, S: 0, I: 0, A: 0 };
-  for (const k of status) jumlah[k]++;
-  return teksRekap(jumlah);
-}
-
 export const mapelDiajar = (j: ItemJadwal) => (j.pertemuan?.mapel ?? j.mapel).nama;
 
 export function DaftarPelajaran({ jadwal, istirahat, kini, libur }: { jadwal: PelajaranSaya[]; istirahat?: Istirahat[]; kini: string; libur: boolean }) {
@@ -79,9 +72,11 @@ export function DaftarPelajaran({ jadwal, istirahat, kini, libur }: { jadwal: Pe
   })}</Daftar>;
 }
 
-export function BerandaGuru() {
-  const { zona, pengguna } = useSaya();
-  const { data, memuat, offline, galat, muat, antrean, hari, kini, segar, libur, jadwal, istirahat, pagi } = useJadwalSaya();
+/** Semua yang dibutuhkan Beranda guru, apa pun tampilannya. */
+export function useBeranda() {
+  const { zona } = useSaya();
+  const saya = useJadwalSaya();
+  const { data, muat, hari, segar, libur, pagi } = saya;
   const bukti = useBuktiAbsen();
   const pengganti = useMuat<ResponsPengganti>(segar && !libur ? "/api/m/pengganti" : null);
   const { muat: muatPengganti } = pengganti;
@@ -90,9 +85,15 @@ export function BerandaGuru() {
 
   const absen = segar ? data?.absenSaya : null;
   const status = absen?.status ?? (pagi && !pagi.galat ? pagi.body.status as keyof typeof LABEL_STATUS_GURU : bukti === hari ? "HADIR" : null);
-  const datang = pagi?.galat ? "ditolak" : !status ? "belum" : status === "HADIR" ? "hadir" : "halangan";
-  const tugas = tugasBerikut({ jadwal, kini, libur: !!libur, datang });
+  const datang: "belum" | "hadir" | "halangan" | "ditolak" = pagi?.galat ? "ditolak" : !status ? "belum" : status === "HADIR" ? "hadir" : "halangan";
   const keAbsen = () => router.push(pagi?.galat ? { pathname: "/absen", params: { antreanId: pagi.id } } : "/absen");
+  return { ...saya, pengganti, segarkan, absen, status, datang, keAbsen, jamDatang: absen ? jamDiZona(zona, absen.waktuMasuk) : null };
+}
+
+export function BerandaGuru() {
+  const { pengguna } = useSaya();
+  const { data, memuat, offline, galat, antrean, hari, kini, segar, libur, jadwal, istirahat, pagi, pengganti, segarkan, absen, status, datang, keAbsen, jamDatang } = useBeranda();
+  const tugas = tugasBerikut({ jadwal, kini, libur: !!libur, datang });
   const gagal = antrean.filter((x) => x.galat).length;
   const kosong = pengganti.data?.jadwal.filter((j) => keadaanPengganti(j, kini) === "kini").length ?? 0;
   const pertama = jadwal[0];
@@ -119,14 +120,13 @@ export function BerandaGuru() {
     }
   })();
 
-  const jamDatang = absen ? jamTitik(jamDiZona(zona, absen.waktuMasuk)) : null;
   return <View style={{ flex: 1 }}>
     <LayarBuku segarkan={segarkan} memuat={memuat}>
       <HeroTugas tanggal={formatTanggal(hari).replace(/ \d{4}$/, "")} nama={pengguna.nama} {...hero} />
       {datang === "hadir" && <Pressable accessibilityRole="button" accessibilityLabel="Lihat absen datang" onPress={keAbsen} style={s.datang}>
         <Ionicons name={pagi ? "time" : "checkmark-circle"} size={20} color={pagi ? W.kuning : W.utamaTua} />
         <T berat={600} ukuran={15} style={{ color: pagi ? W.kuning : W.utamaTua }}>
-          {pagi ? "Absen datang menunggu sinyal" : `Anda sudah absen datang${jamDatang ? `, pukul ${jamDatang}` : ""}${absen?.dalamRadius === false ? ", di luar madrasah" : ""}`}
+          {pagi ? "Absen datang menunggu sinyal" : `Anda sudah absen datang${jamDatang ? `, pukul ${jamTitik(jamDatang)}` : ""}${absen?.dalamRadius === false ? ", di luar madrasah" : ""}`}
         </T>
       </Pressable>}
       {antrean.length > 0 && <Pressable accessibilityRole="button" onPress={() => router.navigate("/antrean")} style={s.tunda}>

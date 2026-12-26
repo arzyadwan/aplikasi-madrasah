@@ -1,9 +1,7 @@
-import { useNetInfo } from "@react-native-community/netinfo";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router, useLocalSearchParams } from "expo-router";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { useLocalSearchParams } from "expo-router";
+import { memo, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
-  AppState,
   FlatList,
   KeyboardAvoidingView,
   Pressable,
@@ -13,42 +11,29 @@ import {
   TextInput,
 } from "react-native";
 import { GalatJaringan, GalatServer, minta } from "@/lib/api";
-import { idBaru, isiAntrean, kirimAtauAntre, useAntrean, type ItemAntrean } from "@/lib/antrean";
+import { isiAntrean, type ItemAntrean } from "@/lib/antrean";
 import { cacheHariIni } from "@/lib/hari-ini";
-import { konfirmasi } from "@/lib/konfirmasi";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { bacaJson, hapus, simpanJson } from "@/lib/penyimpanan";
 import { useSaya } from "@/lib/sesi";
-import { LABEL_STATUS_SISWA, type ItemJadwal, type ResponsHariIni, type StatusSiswa } from "@/lib/tipe";
-import { singkatMapel, tanpaGelar } from "@/lib/nama";
-import { jamBuka, jamDiZona, jamTitik, tanggalDiZona } from "@/lib/waktu";
+import { useTampilanKartu } from "@/lib/tampilan";
+import { LABEL_STATUS_SISWA, teksHadir, type ItemJadwal, type ResponsHariIni, type StatusSiswa } from "@/lib/tipe";
+import { singkatMapel } from "@/lib/nama";
+import { tanggalDiZona } from "@/lib/waktu";
 import { getar, Kerangka } from "@/components/v2";
-import { huruf, Masukan, Pesan, T, Tombol, W, type JenisPesan } from "@/components/ui";
+import { huruf, Masukan, Pesan, T, Tombol, W } from "@/components/ui";
 import { GarisGanda, Pemilih, Opsi, Lembar, Cap, JudulBagian, Kaki, Kepala, Ruang, Tanda, kembali } from "@/components/buku";
-import { teksHadir } from "@/components/beranda-guru";
-import { kabarkan } from "@/lib/kabar";
+import { FormKartu, KepalaKartu } from "@/components/form-kartu";
+import { useIsian, type Draf, type MateriLalu, type PropsIsian } from "@/components/isian";
 
 const URUTAN: StatusSiswa[] = ["H", "S", "I", "A"];
-
-function akhiriKalimat(teks: string) {
-  const kalimat = teks.trimEnd();
-  return /[.!?]$/.test(kalimat) ? kalimat : `${kalimat}.`;
-}
-
-type Draf = {
-  /** Hanya bila menggantikan guru lain */
-  mapelId?: string | null;
-  materi: string;
-  kd: string;
-  catatan: string;
-  isian: Record<string, { status: StatusSiswa; keterangan: string }>;
-};
-
-type MateriLalu = { materi: string; tanggal?: string };
 
 export default function IsiPertemuan() {
   const { jadwalId, antreanId } = useLocalSearchParams<{ jadwalId: string; antreanId?: string }>();
   const { pengguna, zona } = useSaya();
+  const kartu = useTampilanKartu();
+  const Atas = kartu ? KepalaKartu : Kepala;
+  const judul = kartu ? "Absen dan materi" : "Absen dan jurnal";
   const hari = tanggalDiZona(zona);
   const prefix = `draf_v1/${encodeURIComponent(pengguna.id)}/`;
   const kunci = `${prefix}${hari}/${jadwalId}`;
@@ -145,7 +130,8 @@ export default function IsiPertemuan() {
   if (muatan?.kunci !== kunci) {
     return (
       <View style={{ flex: 1, backgroundColor: W.latar }}>
-        <LayarMemuat />
+        <Atas judul={judul} sub="Memuat daftar siswa…" />
+        <Ruang><Kerangka baris={6} /></Ruang>
       </View>
     );
   }
@@ -153,7 +139,7 @@ export default function IsiPertemuan() {
   if (!muatan.item) {
     return (
       <View style={{ flex: 1, backgroundColor: W.latar }}>
-        <Kepala judul="Absen dan jurnal" />
+        <Atas judul={judul} />
         <ScrollView>
           <Ruang>
           <Pesan
@@ -171,8 +157,9 @@ export default function IsiPertemuan() {
     );
   }
 
+  const Isian = kartu ? FormKartu : Form;
   return (
-    <Form
+    <Isian
       key={kunci}
       kunci={kunci}
       lokal={muatan.lokal}
@@ -185,258 +172,29 @@ export default function IsiPertemuan() {
   );
 }
 
-function LayarMemuat() {
-  return (
-    <>
-      <Kepala judul="Absen dan jurnal" sub="Memuat daftar siswa…" />
-      <Ruang><Kerangka baris={6} /></Ruang>
-    </>
-  );
-}
-
-function Form({
-  item,
-  materiLalu: materiLaluJadwal,
-  tanggal,
-  offline,
-  kunci,
-  lokal,
-  draf,
-}: {
-  kunci: string;
-  lokal?: ItemAntrean;
-  draf?: Draf | null;
-  item: ItemJadwal;
-  materiLalu?: MateriLalu;
-  tanggal: string;
-  offline: boolean;
-}) {
-  const { pengguna, zona } = useSaya();
-  const p = item.pertemuan;
-  const [kini, setKini] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setKini(new Date()), 15000);
-    return () => clearInterval(timer);
-  }, []);
-  const hariIni = tanggalDiZona(zona);
-  const buka = jamBuka(item.waktu);
-  const belumBuka = !!buka && tanggal === hariIni && jamDiZona(zona, kini) < buka;
-  const bisaUbah = !belumBuka && (!p || (p.guruId === pengguna.id && !p.diperiksa)) && tanggal === hariIni;
-  const bolehIsi = bisaUbah && pengguna.peran !== "ADMIN";
-  const pengganti = !item.milikSaya;
-  const antrean = useAntrean();
-  const aktif = antrean.find(
-    x => x.path === "/api/pertemuan" && x.body.tanggal === tanggal && x.body.jadwalId === item.id,
-  );
-  const body = lokal?.body;
-  const absen = (body?.absensi ?? []) as {
-    siswaId: string;
-    status: StatusSiswa;
-    keterangan?: string | null;
-  }[];
-
-  const jaringan = useNetInfo();
-  const tanpaSinyal = offline || jaringan.isConnected === false || jaringan.isInternetReachable === false;
-  const [isian, setIsian] = useState<Draf["isian"]>(() => {
-    const salinan = Object.fromEntries(absen.map(a => [a.siswaId, a]));
-    return Object.fromEntries(
-      item.siswa.map(s => {
-        const nilai = draf?.isian[s.id] ?? salinan[s.id] ?? p?.absensi?.[s.id];
-        return [
-          s.id,
-          {
-            status: nilai?.status ?? "H",
-            keterangan: nilai?.keterangan ?? "",
-          },
-        ];
-      }),
-    );
-  });
-  const [materi, setMateri] = useState(
-    draf?.materi ?? String(body ? body.materi ?? "" : p?.materi ?? ""),
-  );
-  const [kd, setKd] = useState(draf?.kd ?? String(body ? body.kd ?? "" : p?.kd ?? ""));
-  const [catatan, setCatatan] = useState(
-    draf?.catatan ?? String(body ? body.catatan ?? "" : p?.catatan ?? ""),
-  );
-  // Guru pengganti mengajarkan mapelnya sendiri, kecuali ia memilih mapel semula
-  const ganti = pengganti ? item.pengganti : undefined;
-  const [mapelId, setMapelId] = useState<string | null>(
-    draf?.mapelId ?? (body?.mapelId as string | undefined) ?? p?.mapel?.id ?? ganti?.awal ?? null,
-  );
-  const [mapelGalat, setMapelGalat] = useState(false);
-  const [pilihMapel, setPilihMapel] = useState(false);
-  const pilihan = ganti?.pilihan.find(m => m.id === mapelId);
-  const mapel = ganti ? pilihan : item.mapel;
-  const materiLalu: MateriLalu | undefined = ganti ? pilihan?.materiLalu ?? undefined : materiLaluJadwal;
-  const [proses, setProses] = useState(false);
-  const [pesan, setPesan] = useState<{ jenis: JenisPesan; teks: string } | null>(null);
-  const [sebelum, setSebelum] = useState<Draf["isian"] | null>(null);
-  const [tambahan, setTambahan] = useState(() => Boolean(kd || catatan));
+function Form(props: PropsIsian) {
+  const { item, draf } = props;
   const daftar = useRef<FlatList<ItemJadwal["siswa"][number]>>(null);
   const kolomMateri = useRef<ComponentRef<typeof TextInput>>(null);
-
-  const nilai = useMemo(() => ({ mapelId, materi, kd, catatan, isian }), [catatan, isian, kd, mapelId, materi]);
-  const awal = useRef(nilai);
-  const tertunda = useRef<Draf | null>(null);
-  const selesai = useRef(false);
-  const sibuk = useRef(false);
-  const tulis = useRef(Promise.resolve());
-
-  const flush = useMemo(
-    () => () => {
-      const d = tertunda.current;
-      if (!d || selesai.current) return;
-      tertunda.current = null;
-      tulis.current = tulis.current
-        .then(async () => {
-          await simpanJson(kunci, d);
-        })
-        .catch(() => setPesan({ jenis: "galat", teks: "Draf gagal disimpan di HP." }));
-    },
-    [kunci],
-  );
-
-  useEffect(() => {
-    if (!bolehIsi || selesai.current || nilai === awal.current) return;
-    tertunda.current = nilai;
-    const timer = setTimeout(flush, 350);
-    return () => clearTimeout(timer);
-  }, [bolehIsi, flush, nilai]);
-
-  useEffect(() => {
-    const sub = AppState.addEventListener("change", state => {
-      if (state !== "active") flush();
-    });
-    return () => {
-      sub.remove();
-      flush();
-    };
-  }, [flush]);
-
-  const editable = bolehIsi && !proses && !selesai.current;
-  const tidakHadir = useMemo(() => item.siswa.filter(s => isian[s.id].status !== "H"), [item.siswa, isian]);
+  const {
+    p, belumBuka, bolehIsi, editable, terkunci, pengganti, namaGuru, aktif, tanpaSinyal, proses, pesan, alasan,
+    isian, tidakHadir, gantiStatus, ubahKeterangan, sebelum, hadirSemua,
+    materi, setMateri, materiLalu, kd, setKd, catatan, setCatatan,
+    ganti, mapel, mapelId, ubahMapel, mapelGalat, setMapelGalat, pilihMapel, setPilihMapel, simpan,
+  } = useIsian(props, () => daftar.current?.scrollToOffset({ offset: 0 }));
+  const [tambahan, setTambahan] = useState(() => Boolean(kd || catatan));
   const rekap = useMemo(() => teksHadir(Object.values(isian).map(x => x.status)), [isian]);
-
-  const gantiStatus = useCallback((id: string, status: StatusSiswa) => {
-    if (!editable) return;
-    getar();
-    setSebelum(null);
-    setIsian(lama => {
-      const sekarang = lama[id];
-      const berikutnya = sekarang.status === status ? "H" : status;
-      return {
-        ...lama,
-        [id]: { status: berikutnya, keterangan: berikutnya === "H" ? "" : sekarang.keterangan },
-      };
-    });
-  }, [editable]);
-
-  async function kirim() {
-    if (!mapel) {
-      setMapelGalat(true);
-      return;
-    }
-    if (!materi.trim()) return;
-    if (tanggal !== tanggalDiZona(zona)) {
-      setPesan({ jenis: "galat", teks: "Tanggal sudah berganti." });
-      return;
-    }
-
-    setProses(true);
-    setPesan(null);
-
-    const hasil = await kirimAtauAntre(
-      "/api/pertemuan",
-      {
-        idKlien: idBaru(),
-        jadwalId: item.id,
-        tanggal,
-        ...(ganti ? { mapelId: mapel.id } : {}),
-        materi: materi.trim(),
-        kd: kd.trim() || null,
-        catatan: catatan.trim() || null,
-        diisiDiPerangkat: new Date().toISOString(),
-        absensi: Object.entries(isian).map(([siswaId, x]) => ({
-          siswaId,
-          status: x.status,
-          keterangan: x.keterangan.trim() || null,
-        })),
-      },
-      `${mapel.nama}, ${item.kelas.nama} (${tanggal})`,
-      lokal?.id,
-      item,
-    );
-
-    if (hasil.status !== "ditolak") {
-      selesai.current = true;
-      getar("sukses");
-      await tulis.current;
-      await hapus(kunci);
-      const akhir = hasil.status === "diantre" ? "tersimpan, terkirim sendiri nanti" : p ? "diperbarui" : "terkirim";
-      kabarkan(`Absen ${item.kelas.nama} ${akhir}`, {
-        label: "Ubah",
-        lakukan: () => router.push({
-          pathname: "/isi/[jadwalId]",
-          params: { jadwalId: item.id, ...(hasil.status === "diantre" ? { antreanId: hasil.id } : {}) },
-        }),
-      });
-      kembali();
-      return;
-    }
-
-    setPesan({ jenis: "galat", teks: hasil.pesan });
-    daftar.current?.scrollToOffset({ offset: 0 });
-  }
-
-  async function simpan() {
-    if (!mapel) {
-      setMapelGalat(true);
-      return;
-    }
-    if (sibuk.current || selesai.current) return;
-    sibuk.current = true;
-    try {
-      if (pengganti && !(await konfirmasi(
-        "Guru pengganti",
-        akhiriKalimat(`Anda menggantikan ${namaGuru} di kelas ${item.kelas.nama} dan mengajarkan ${mapel.nama}`),
-      ))) return;
-      await kirim();
-    } catch {
-      setPesan({ jenis: "galat", teks: "Gagal menyimpan di HP. Coba lagi." });
-    } finally {
-      sibuk.current = false;
-      setProses(false);
-    }
-  }
 
   const adaMapel = !!mapel;
   const adaMateri = !!materi.trim();
-  const namaGuru = tanpaGelar(item.guru.nama);
   const sub = pengganti
     ? `Menggantikan ${namaGuru}`
     : [singkatMapel(item.mapel.nama), item.tatapMukaKe ? `pertemuan ke-${item.tatapMukaKe}` : ""].filter(Boolean).join(", ");
-  const petunjuk = belumBuka ? `Absennya bisa diisi mulai ${jamTitik(buka)}.`
-    : p?.diperiksa ? "Sudah diperiksa kepala madrasah, jadi tidak bisa diubah."
-      : p && p.guruId !== pengguna.id ? `Sudah diisi ${tanpaGelar(p.namaGuru)}, jadi hanya bisa dilihat.`
-      : !bolehIsi ? "Hanya bisa dilihat."
-        : tidakHadir.length ? `${tidakHadir.length} siswa ditandai tidak masuk.`
-          : "Semua sudah ditandai hadir. Ketuk hanya yang tidak masuk.";
-  const alasan = aktif?.galat ?? lokal?.galat;
-
-  function hadirSemua() {
-    if (sebelum) {
-      setIsian(sebelum);
-      setSebelum(null);
-      return;
-    }
-    setSebelum(isian);
-    setIsian(Object.fromEntries(item.siswa.map(s => [s.id, { status: "H", keterangan: "" }])));
-  }
+  const petunjuk = terkunci ?? (tidakHadir.length ? `${tidakHadir.length} siswa ditandai tidak masuk.`
+    : "Semua sudah ditandai hadir. Ketuk hanya yang tidak masuk.");
 
   // Yang tidak mengampu mapel ditawari semua mapel: terlalu panjang untuk dijajarkan
   const banyakMapel = (ganti?.pilihan.length ?? 0) > 4;
-  const ubahMapel = (id: string) => { getar(); setMapelId(id); setMapelGalat(false); setPilihMapel(false); };
 
   function aksiKaki() {
     if (adaMapel && adaMateri) {
@@ -504,10 +262,7 @@ function Form({
               {bolehIsi ? (
                 <Masukan label={`Keterangan ${siswa.nama}`} sembunyikanLabel editable={editable}
                   placeholder="Keterangan, boleh kosong" value={keterangan} style={gaya.masukan}
-                  onChangeText={teks => {
-                    setSebelum(null);
-                    setIsian(lama => ({ ...lama, [siswa.id]: { ...lama[siswa.id], keterangan: teks } }));
-                  }} />
+                  onChangeText={teks => ubahKeterangan(siswa.id, teks)} />
               ) : <T redup ukuran={14.5}>{keterangan || "Tanpa keterangan"}</T>}
             </View>
           );

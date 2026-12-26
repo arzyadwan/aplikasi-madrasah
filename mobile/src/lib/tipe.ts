@@ -172,3 +172,12 @@ export type ItemKehadiranGuru = {
 /** "26 hadir, 1 sakit"; yang nol tidak disebut. */
 export const teksRekap = (r: Rekap) => (["H", "S", "I", "A"] as const).filter((k) => k === "H" || r[k])
   .map((k) => `${r[k] ?? 0} ${LABEL_STATUS_SISWA[k].toLowerCase()}`).join(", ");
+
+export function hitungHadir(status: StatusSiswa[]): Rekap {
+  const jumlah = { H: 0, S: 0, I: 0, A: 0 };
+  for (const k of status) jumlah[k]++;
+  return jumlah;
+}
+
+/** "22 hadir, 1 sakit, 1 izin" */
+export const teksHadir = (status: StatusSiswa[]) => teksRekap(hitungHadir(status));
