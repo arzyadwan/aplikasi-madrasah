@@ -1,4 +1,4 @@
-/** Absen dan materi dalam satu layar: seluruh kelas terlihat, guru hanya menyentuh yang tidak masuk. Tampilan coba, dinyalakan di Akun. */
+/** Absen dan materi dalam satu layar: seluruh kelas terlihat, guru hanya menyentuh yang tidak masuk. */
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect } from "expo-router";
 import { memo, useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";

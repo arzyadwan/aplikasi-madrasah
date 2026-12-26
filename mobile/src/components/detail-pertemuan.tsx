@@ -1,5 +1,6 @@
 import { View } from "react-native";
-import { Cap, JudulBagian, Kepala, LayarBuku, Ruang, Tanda, TANDA } from "@/components/buku";
+import { Cap, JudulBagian, Kepala, LayarBuku, Ruang } from "@/components/buku";
+import { Kartu, RekapKartu, RUPA } from "@/components/kartu";
 import { T, W } from "@/components/ui";
 import { tanpaGelar } from "@/lib/nama";
 import { useSaya } from "@/lib/sesi";
@@ -25,16 +26,20 @@ export function DetailPertemuan({ p, ke, onKembali }: { p: Pertemuan; ke?: numbe
   ];
   return <LayarBuku kepala={<Kepala judul={`${p.kelas}, ${p.mapel}`}
     sub={`${ke == null ? "" : `Pertemuan ke-${ke}, `}${formatTanggal(p.tanggal).replace(/ \d{4}$/, "").replace(",", "")}`} onKembali={onKembali} />}>
-    <Ruang style={{ padding: 18, gap: 11 }}>
-      <Tanda {...(p.diperiksa ? TANDA.periksa : TANDA.kirim)} />
-      {!!pengganti && <Tanda nada="perhatian" teks={pengganti} />}
-      {isi.map(([label, teks]) => teks ? <View key={label} style={{ gap: 3 }}>
-        <T redup ukuran={14.5}>{label}</T><T berat={600} ukuran={17}>{teks}</T>
+    <Ruang style={{ paddingHorizontal: 14, paddingTop: 6 }}>
+      <Kartu rupa="isi" diperiksa={p.diperiksa}>
+        <T ukuran={14.5} style={{ color: RUPA.isi.redup }}>{isi[0][1]}</T>
+        <T berat={800} ukuran={20} style={{ color: RUPA.isi.teks, paddingVertical: 4 }}>{p.materi || "Materi belum diisi"}</T>
+        <RekapKartu r={p.rekap} />
+        <T ukuran={14.5} style={{ color: RUPA.isi.redup, paddingTop: 6 }}>{[p.diperiksa ? "Sudah diperiksa kepala madrasah" : "Terkirim, belum diperiksa", pengganti].filter(Boolean).join(". ")}</T>
+      </Kartu>
+      {isi.slice(3).map(([label, teks]) => teks ? <View key={label} style={{ gap: 2, paddingHorizontal: 4 }}>
+        <T redup ukuran={14.5}>{label}</T><T berat={600} ukuran={16.5}>{teks}</T>
       </View> : null)}
-      {!!p.catatanKepala && <View style={{ paddingVertical: 12, paddingHorizontal: 14, borderRadius: 13, backgroundColor: W.utamaMuda }}>
-        <T ukuran={14.5} style={{ color: W.utamaTua }}>Catatan kepala madrasah</T>
-        <T berat={600} style={{ color: W.utamaTua }}>{p.catatanKepala}</T>
-      </View>}
+      {!!p.catatanKepala && <Kartu rupa="polos">
+        <T redup ukuran={14.5}>Catatan kepala madrasah</T>
+        <T berat={600} ukuran={16.5}>{p.catatanKepala}</T>
+      </Kartu>}
     </Ruang>
     {!!p.tidakHadir.length && <>
       <JudulBagian>Siswa tidak masuk</JudulBagian>

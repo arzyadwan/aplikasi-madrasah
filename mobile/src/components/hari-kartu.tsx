@@ -1,4 +1,4 @@
-/** Beranda guru sebagai satu garis: dari tiba di madrasah sampai pelajaran terakhir. Tampilan coba, dinyalakan di Akun. */
+/** Beranda guru sebagai satu garis: dari tiba di madrasah sampai pelajaran terakhir. */
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { Fragment, useState, type PropsWithChildren, type ReactNode } from "react";
@@ -9,7 +9,6 @@ import { bagianLewat, gambarPekan, lamaMengajar, letakDatang, rentang, susunHari
 import { istirahatPelajaran, istirahatSekarang, type Istirahat } from "@/lib/istirahat";
 import { inisialNama, tanpaGelar } from "@/lib/nama";
 import { useSaya } from "@/lib/sesi";
-import { aturTampilanKartu } from "@/lib/tampilan";
 import { hitungHadir, LABEL_STATUS_GURU, type JadwalUmum, type Rekap, type ResponsHariIni, type StatusGuru, type StatusSiswa } from "@/lib/tipe";
 import { keadaanPelajaran, keadaanPengganti, type KeadaanPelajaran } from "@/lib/tugas";
 import { formatTanggal, jamBuka, jamTitik } from "@/lib/waktu";
@@ -132,10 +131,6 @@ export function HariKartu() {
           <Lis ikon="book" judul="Nilai siswa" onPress={() => router.navigate("/nilai")} />
         </>}
       </Daftar>}
-      <View style={s.coba}>
-        <T redup ukuran={14.5}>Ini tampilan coba.</T>
-        <TautanKartu judul="Kembali ke tampilan biasa" onPress={() => void aturTampilanKartu(false).catch(() => {})} />
-      </View>
     </View>}
   </LayarBuku>;
 }
@@ -382,5 +377,4 @@ const s = StyleSheet.create({
   tombol: { paddingTop: 10, paddingBottom: 2 },
   datang: { flexDirection: "row", alignItems: "center", gap: 7, minHeight: 44, marginTop: -11 },
   putih: { color: W.putih },
-  coba: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, paddingHorizontal: 18, paddingTop: 10 },
 });

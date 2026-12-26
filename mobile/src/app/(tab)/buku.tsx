@@ -1,7 +1,8 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { BackHandler, View } from "react-native";
-import { Daftar, JudulBagian, Kepala, LayarBuku, Lembar, Lis, Opsi, Pemilih, Pilih, Ruang, TANDA, Waktu } from "@/components/buku";
+import { JudulBagian, Kepala, LayarBuku, Lembar, Opsi, Pemilih, Pilih, Ruang, TANDA } from "@/components/buku";
+import { BarisKartu, RekapKartu } from "@/components/kartu";
 import { DetailPertemuan, teksPengganti } from "@/components/detail-pertemuan";
 import { TabelSiswa } from "@/components/tabel-siswa";
 import { Pesan, T, Tombol } from "@/components/ui";
@@ -92,17 +93,18 @@ export default function Riwayat() {
         {sumber.data && !daftar.length && <Ruang><T redup>{gabungan ? "Belum ada pertemuan pada bulan ini." : "Belum ada pertemuan di kelas ini."}</T></Ruang>}
         {!tabel && [...grup].map(([tgl, isi]) => <View key={tgl}>
           <JudulBagian>{tgl === hariIni ? "Hari ini" : formatTanggal(tgl).replace(/ \d{4}$/, "")}</JudulBagian>
-          <Daftar>{isi.map(p => {
-            const [mulai, selesai] = rentangWaktu(p.waktu ?? "").map(jamTitik);
+          {isi.map(p => {
+            const [mulai, selesai] = rentangWaktu(p.waktu ?? "");
             const ke = p.ke ?? buku.data?.pertemuan.find(item => item.id === p.id)?.ke;
-            const jam = mulai || `Jam ke-${teksJam(p.jamMulai, p.jamSelesai)}`;
+            const jam = jamTitik(mulai) || `Jam ke-${teksJam(p.jamMulai, p.jamSelesai)}`;
             const status = p.diperiksa ? TANDA.periksa : TANDA.kirim;
             const pengganti = teksPengganti(p, pengguna.nama);
-            return <Lis key={p.id} kiri={<Waktu mulai={jam} selesai={selesai} />} judul={p.kelas}
-              tambahan={p.materi || "Materi belum diisi"} tanda={[{ teks: teksRekap(p.rekap) }, status, pengganti ? { teks: pengganti } : null]}
+            return <BarisKartu key={p.id} rupa="isi" diperiksa={p.diperiksa} mulai={mulai} selesai={selesai} judul={p.kelas} mapel={p.materi || "Materi belum diisi"} ket={pengganti || undefined}
               label={[jam, p.kelas, p.materi, teksRekap(p.rekap), status.teks, pengganti].filter(Boolean).join(", ")}
-              onPress={() => setDetail({ ...p, ke })} />;
-          })}</Daftar>
+              onPress={() => setDetail({ ...p, ke })}>
+              <RekapKartu r={p.rekap} />
+            </BarisKartu>;
+          })}
         </View>)}
       </LayarBuku>
     </View>

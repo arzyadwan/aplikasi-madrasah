@@ -4,7 +4,6 @@ import { aturKoneksi, aturSaatTidakSah, GalatJaringan, GalatServer, minta, rapik
 import { hapusAkunUji, simpanAkunUji, tokenAkunUji, type AkunUji } from "./akun-uji";
 import { isiAntrean, kosongkanAntrean, muatAntrean, titipAntrean, pulihkanAntrean } from "./antrean";
 import { bacaJson, bacaRahasia, hapus, simpanJson, simpanRahasia } from "./penyimpanan";
-import { muatTampilan } from "./tampilan";
 import type { Saya } from "./tipe";
 
 const KUNCI_TOKEN = "token";
@@ -81,7 +80,7 @@ export function PenyediaSesi({ children }: PropsWithChildren) {
       const al = a ?? ALAMAT_BAWAAN;
       setAlamat(al);
       aturKoneksi(al, t);
-      await Promise.all([muatAntrean(), muatTampilan()]);
+      await muatAntrean();
       if (t && s) {
         setToken(t);
         setSaya(s);

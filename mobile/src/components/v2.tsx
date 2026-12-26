@@ -3,9 +3,9 @@ import { useEffect, useRef } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 
 const styles = StyleSheet.create({
-  kerangka: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14 },
-  kerangkaBulat: { width: 38, height: 38, borderRadius: 19, backgroundColor: "#E3EBE7" },
-  kerangkaGaris: { height: 10, borderRadius: 5, backgroundColor: "#E3EBE7" },
+  kerangka: { flexDirection: "row", gap: 12 },
+  kerangkaJam: { width: 38, height: 13, marginTop: 11, borderRadius: 3, backgroundColor: "#EEF2F0" },
+  kerangkaKartu: { flex: 1, height: 74, borderRadius: 5, backgroundColor: "#EEF2F0" },
 });
 
 /** Getaran halus untuk umpan balik ketukan (diam bila perangkat tidak mendukung). */
@@ -25,13 +25,10 @@ export function Kerangka({ baris = 3 }: { baris?: number }) {
     a.start();
     return () => a.stop();
   }, [nilai]);
-  return <View accessibilityRole="progressbar" accessibilityLabel="Memuat data" style={{ gap: 10 }}>
+  return <View accessibilityRole="progressbar" accessibilityLabel="Memuat data" style={{ gap: 6 }}>
     {Array.from({ length: baris }, (_, i) => <Animated.View key={i} style={[styles.kerangka, { opacity: nilai }]}>
-      <View style={styles.kerangkaBulat} />
-      <View style={{ flex: 1, gap: 8 }}>
-        <View style={[styles.kerangkaGaris, { width: "70%" }]} />
-        <View style={[styles.kerangkaGaris, { width: "45%" }]} />
-      </View>
+      <View style={styles.kerangkaJam} />
+      <View style={styles.kerangkaKartu} />
     </Animated.View>)}
   </View>;
 }

@@ -13,25 +13,6 @@ export function keadaanPelajaran(j: { waktu: string; terisi: boolean }, kini: st
   return selesai <= kini ? "lewat" : "kini";
 }
 
-export type Tugas<J> =
-  | { jenis: "perbaiki" | "libur" | "datang" | "halangan" | "selesai" | "kosong" }
-  | { jenis: "kini" | "lewat" | "nanti"; pelajaran: J };
-
-/** Satu hal paling penting untuk dikerjakan guru saat ini. */
-export function tugasBerikut<J extends { waktu: string; terisi: boolean }>(d: {
-  jadwal: J[]; kini: string; libur: boolean; datang: "belum" | "hadir" | "halangan" | "ditolak";
-}): Tugas<J> {
-  if (d.datang === "ditolak") return { jenis: "perbaiki" };
-  if (d.datang === "halangan") return { jenis: "halangan" };
-  if (d.libur) return { jenis: "libur" };
-  if (d.datang === "belum") return { jenis: "datang" };
-  for (const jenis of ["kini", "lewat", "nanti"] as const) {
-    const pelajaran = d.jadwal.find((j) => keadaanPelajaran(j, d.kini) === jenis);
-    if (pelajaran) return { jenis, pelajaran };
-  }
-  return { jenis: d.jadwal.length ? "selesai" : "kosong" };
-}
-
 /** Kelas yang gurunya berhalangan, atau belum datang padahal jamnya sudah mulai. null: tidak perlu digantikan. */
 export function keadaanPengganti(j: { waktu: string; statusGuru?: string | null; pertemuan: unknown }, kini: string): "nanti" | "kini" | "lewat" | null {
   if (j.pertemuan || j.statusGuru === "HADIR") return null;

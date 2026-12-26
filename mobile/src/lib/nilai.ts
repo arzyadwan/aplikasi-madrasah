@@ -33,7 +33,7 @@ export type BukuNilai = {
   siswa: { id: string; nis: string | null; nama: string; persen: number | null; nilai: Nilai; hasil: ReturnType<typeof hitungNilai> }[];
 };
 
-export const formatNilai = (n: number | null) => n === null ? "—" : n.toLocaleString("id-ID", { maximumFractionDigits: 2 });
+export const formatNilai = (n: number | null) => n === null ? "-" : n.toLocaleString("id-ID", { maximumFractionDigits: 2 });
 
 export function nilaiDariTeks(teks: string) {
   if (!teks.trim()) return null;

@@ -2,7 +2,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import type { PropsWithChildren } from "react";
+import type { ComponentProps, PropsWithChildren } from "react";
+import { jamTitik } from "@/lib/waktu";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { LABEL_STATUS_SISWA, type Rekap, type StatusSiswa } from "@/lib/tipe";
@@ -37,6 +38,30 @@ export function Kartu({ rupa, berlangsung, diperiksa, tinggi, onPress, label, ch
   return onPress
     ? <Pressable accessible={!!label} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [gaya, pressed && { opacity: 0.75 }]}>{isi}</Pressable>
     : <View accessible={!!label} accessibilityLabel={label} style={gaya}>{isi}</View>;
+}
+
+/** Satu pelajaran di daftar mana pun: jam di kiri, kartunya di kanan, sama seperti di garis hari. */
+export function BarisKartu({ mulai, selesai, judul, mapel, ket, children, ...kartu }: ComponentProps<typeof Kartu> & { mulai?: string; selesai?: string; judul: string; mapel?: string; ket?: string }) {
+  const r = RUPA[kartu.rupa];
+  return <View style={s.barisKartu}>
+    <View style={{ width: 47, paddingTop: 9 }}>
+      <T ringkas berat={700} ukuran={14.5}>{jamTitik(mulai)}</T>
+      {!!selesai && <T ringkas redup ukuran={13}>{jamTitik(selesai)}</T>}
+    </View>
+    <View style={{ flex: 1, minWidth: 0 }}><Kartu {...kartu}>
+      <T numberOfLines={2} berat={800} ukuran={17.5} style={{ color: r.teks }}>{judul}{!!mapel && <T berat={500} ukuran={15} style={{ color: r.redup }}>{"  "}{mapel}</T>}</T>
+      {!!ket && <T numberOfLines={2} ukuran={14.5} style={{ color: r.redup }}>{ket}</T>}
+      {children}
+    </Kartu></View>
+  </View>;
+}
+
+/** Istirahat di antara dua kartu. */
+export function SelaKartu({ mulai, teks, kini }: { mulai: string; teks: string; kini?: boolean }) {
+  return <View accessible style={[s.barisKartu, { alignItems: "center" }]}>
+    <T ringkas berat={700} ukuran={14.5} style={{ width: 47, color: kini ? W.utamaTua : W.redup }}>{jamTitik(mulai)}</T>
+    <View style={s.sela}><T berat={kini ? 700 : 400} ukuran={14.5} style={{ color: kini ? W.utamaTua : W.redup }}>{teks}</T></View>
+  </View>;
 }
 
 /** Celah istirahat di dalam kartu pelajaran yang melewatinya. */
@@ -93,6 +118,8 @@ export function BarGelap() {
 
 const s = StyleSheet.create({
   kartu: { borderWidth: 3, borderRadius: 5, paddingVertical: 8, paddingHorizontal: 11 },
+  barisKartu: { flexDirection: "row", gap: 8, paddingLeft: 14, paddingRight: 14, paddingBottom: 6 },
+  sela: { flex: 1, minHeight: 30, justifyContent: "center", borderTopWidth: 1, borderBottomWidth: 1, borderColor: W.garis },
   sudut: { position: "absolute", top: -3, right: -3 },
   celah: { marginHorizontal: -11, marginVertical: 8, paddingHorizontal: 11, minHeight: 28, justifyContent: "center", borderTopWidth: 1, borderBottomWidth: 1, borderColor: W.garis, backgroundColor: W.putih },
   tombol: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, minHeight: 48, paddingHorizontal: 14, borderRadius: 7, borderWidth: 2 },

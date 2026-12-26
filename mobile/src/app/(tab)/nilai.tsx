@@ -52,10 +52,10 @@ const BarisNilai = memo(function BarisNilai({ siswa, nomor, kolom, teks, berikut
   }, [id, masukan]);
   const salah = !dapatDisimpan(teks);
   const hasil = kolom ? null : hitungNilai(siswa.nilai);
-  return <View style={s.baris}>
+  return <View style={[s.baris, !!kolom && s.ubinSiswa, !!kolom && !!teks.trim() && !salah && { backgroundColor: "#C9E6D7" }, !!kolom && salah && { backgroundColor: "#FDEAEA" }]}>
     <View style={[s.tengah, { width: kolom ? 34 : 30 }]}><T redup ukuran={14}>{nomor}</T></View>
-    <View style={s.nama}><T berat={600} ukuran={kolom ? 15.5 : 14.5}>{nama}</T></View>
-    {kolom ? <View style={[s.sel, s.tengah, { width: 96 }]}>
+    <View style={[s.nama, !!kolom && { borderLeftWidth: 0 }]}><T berat={600} ukuran={kolom ? 15.5 : 14.5}>{nama}</T></View>
+    {kolom ? <View style={[s.tengah, { width: 88 }]}>
       <TextInput ref={pasang} accessibilityLabel={`${namaKolom(kolom)}, ${nama}${salah ? ", perlu dibetulkan" : ""}`}
         inputMode="decimal" maxLength={6} selectTextOnFocus editable={!bacaSaja} value={teks}
         returnKeyType={berikut ? "next" : "done"} submitBehavior={berikut ? "submit" : "blurAndSubmit"}
@@ -196,7 +196,7 @@ export default function LayarNilai() {
           style={s.ikon} onPress={() => {
             if (cari !== null) Keyboard.dismiss();
             setCari(cari === null ? "" : null);
-          }}><Ionicons name={cari === null ? "search-outline" : "close"} size={22} color={W.putih} /></Pressable>} />
+          }}><Ionicons name={cari === null ? "search-outline" : "close"} size={22} color={W.utamaTua} /></Pressable>} />
       {/* Saat mengetik, pilihan disembunyikan supaya lebih banyak siswa terlihat di atas papan ketik */}
       {aktif && buku && (!mengetik || cari !== null) && <Ruang style={s.alat}>
         {!mengetik && <Pemilih label="Kelas" nilai={konteks} onPress={() => {
@@ -215,11 +215,11 @@ export default function LayarNilai() {
             setPilihKolom(true);
           }} />)}
       </Ruang>}
-      {siswa.length > 0 && <><View style={[s.baris, s.kop]}>
-        {header.map((label, i) => <View key={label} style={i === 1 ? s.nama : [
-          s.tengah, i > 1 && s.sel, { width: i === 0 ? (laporan ? 30 : 34) : laporan ? lebarRapor[i - 2] : 96 },
+      {siswa.length > 0 && <><View style={[s.baris, s.kop, !laporan && { paddingHorizontal: 12 }]}>
+        {header.map((label, i) => <View key={label} style={i === 1 ? [s.nama, !laporan && { borderLeftWidth: 0 }] : [
+          s.tengah, laporan && i > 1 && s.sel, { width: i === 0 ? (laporan ? 30 : 34) : laporan ? lebarRapor[i - 2] : 88 },
         ]}><T redup tebal ukuran={laporan ? 12 : 12.5}>{label}</T></View>)}
-      </View><GarisGanda /></>}
+      </View>{laporan && <GarisGanda />}</>}
     </>} kaki={aktif && !laporan && <Kaki galat={tidakValid > 0}
       judul={tidakValid ? `${tidakValid} nilai perlu dibetulkan` : `${terisi} dari ${semua.length} terisi`}
       sub={tidakValid ? "Isi angka 0 sampai 100" : bacaSaja ? "Hanya bisa melihat" : adaDraf ? "Belum disimpan" : "Sudah tersimpan"}
@@ -231,7 +231,7 @@ export default function LayarNilai() {
         {siswa.map(({ data, nomor }, i) => <BarisNilai key={data.id} siswa={data} nomor={nomor}
           kolom={laporan ? null : kolom} teks={laporan ? "" : draf[data.id]?.[kolom] ?? teksNilai(data.nilai[kolom])}
           berikut={siswa[i + 1]?.data.id} bacaSaja={sibuk || bacaSaja} masukan={masukan.current} ubah={ubahNilai} />)}
-        <GarisGanda />
+        {laporan && <GarisGanda />}
       </Daftar> : <Habis ikon={kata ? "search-outline" : "people-outline"} judul={kata ? "Tidak ada siswa yang cocok" : "Belum ada siswa di kelas ini"} />)}
     </LayarBuku>
     <Lembar buka={pilihKelas} judul="Pilih kelas" onTutup={() => { if (!sibuk) setPilihKelas(false); }}>
@@ -278,17 +278,18 @@ const s = StyleSheet.create({
   ikon: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
   alat: { paddingHorizontal: 14, paddingVertical: 12, gap: 9, borderBottomWidth: 1, borderColor: W.garis },
   baris: { flexDirection: "row", minHeight: 54, borderBottomWidth: 1, borderColor: W.garis },
+  ubinSiswa: { marginHorizontal: 12, marginBottom: 3, borderRadius: 5, borderBottomWidth: 0, backgroundColor: "#EEF2F0", minHeight: 52 },
   kop: { minHeight: 32, borderBottomWidth: 0 },
   sel: { borderLeftWidth: 1, borderColor: "#E6EBE9" },
   tengah: { alignItems: "center", justifyContent: "center" },
   nama: { flex: 1, minWidth: 0, justifyContent: "center", paddingVertical: 5, paddingLeft: 8, paddingRight: 6, borderLeftWidth: 1, borderColor: "#E6EBE9" },
-  masukan: { width: 76, height: 44, paddingVertical: 0, borderWidth: 1.5, borderColor: "#9FB0A8", borderRadius: 10, textAlign: "center", backgroundColor: W.putih, color: W.teks, fontSize: 17 },
+  masukan: { width: 76, height: 44, paddingVertical: 0, borderWidth: 1.5, borderColor: W.tepi, borderRadius: 7, textAlign: "center", backgroundColor: W.putih, color: W.teks, fontSize: 17 },
   fokus: { borderWidth: 2.5, borderColor: W.utama },
   salah: { borderColor: W.merah, backgroundColor: "#FDEAEA", color: W.merah },
   rapor: { backgroundColor: "#F1F7F4" },
   kelompok: { gap: 6 },
   kisi: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -4 },
   ubin: { paddingHorizontal: 4, paddingBottom: 8 },
-  petak: { minHeight: 58, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: "#B7C4BE", borderRadius: 13 },
+  petak: { minHeight: 58, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: W.tepi, borderRadius: 7 },
   petakAktif: { backgroundColor: W.utamaTua, borderColor: W.utamaTua },
 });

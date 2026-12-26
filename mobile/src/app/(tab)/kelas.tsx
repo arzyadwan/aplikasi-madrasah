@@ -1,7 +1,8 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { BarisIstirahat, Cap, Daftar, GeserTanggal, JudulBagian, Kepala, LayarBuku, Lis, Pilih, Ruang, Waktu } from "@/components/buku";
+import { Cap, Daftar, GeserTanggal, JudulBagian, Kepala, LayarBuku, Lis, Pilih, Ruang } from "@/components/buku";
+import { BarisKartu, SelaKartu } from "@/components/kartu";
 import { Pesan, T, Tombol, W } from "@/components/ui";
 import { Kerangka } from "@/components/v2";
 import { istirahatPelajaran, istirahatSekarang, selipkanIstirahat, teksIstirahat } from "@/lib/istirahat";
@@ -77,20 +78,21 @@ export default function KelasSaya() {
       </View>)}</Ruang>}
 
       <JudulBagian kanan={`${sudah} dari ${jadwal.length} sudah diabsen`}>{`Pelajaran ${hari}`}</JudulBagian>
-      {jadwal.length ? <Daftar>{selipkanIstirahat(jadwal, data.istirahat).map(x => {
-        if ("istirahat" in x) return <BarisIstirahat key={x.istirahat.mulai} r={x.istirahat} kini={istirahatSekarang(data.istirahat, kini) === x.istirahat} />;
+      {jadwal.length ? <View>{selipkanIstirahat(jadwal, data.istirahat).map(x => {
+        if ("istirahat" in x) return <SelaKartu key={x.istirahat.mulai} mulai={x.istirahat.mulai} kini={istirahatSekarang(data.istirahat, kini) === x.istirahat} teks={`${istirahatSekarang(data.istirahat, kini) === x.istirahat ? "Sedang istirahat" : "Istirahat"} sampai ${jamTitik(x.istirahat.selesai)}`} />;
         const j = x.pelajaran;
         const keadaan = keadaanJadwal(!!j.pertemuan, j.waktu, kini);
         const guru = j.pertemuan?.pengganti ? `${j.pertemuan.namaGuru.split(",")[0]}, pengganti` : j.guru.nama.split(",")[0];
         const bisaIsi = mengajar && u.peran !== "ADMIN" && tanggal === hariIni && !j.pertemuan && (j.guru.id === u.id || keadaan !== "NANTI");
-        const [mulai, selesai] = rentangWaktu(j.waktu).map(jamTitik);
-        return <Lis key={j.id} judul={singkatMapel((j.pertemuan?.mapel ?? j.mapel).nama)}
-          kiri={<Waktu mulai={mulai || `Jam ke-${j.jamMulai}`} selesai={selesai} />}
-          tanda={[{ teks: guru }, j.pertemuan ? { teks: "Sudah diabsen", nada: "baik", ikon: "checkmark-circle" }
-            : keadaan === "NANTI" ? { teks: "Nanti" } : { teks: "Belum diabsen", nada: "perhatian" },
-            ...(j.pertemuan ? [] : istirahatPelajaran(j.waktu, data.istirahat).map(r => ({ teks: teksIstirahat(r) })))]}
-          onPress={bisaIsi ? () => router.push({ pathname: "/isi/[jadwalId]", params: { jadwalId: j.id } }) : undefined} />;
-      })}</Daftar> : <Ruang><T redup>Tidak ada jadwal pada tanggal ini.</T></Ruang>}
+        const [mulai, selesai] = rentangWaktu(j.waktu);
+        const jeda = j.pertemuan ? [] : istirahatPelajaran(j.waktu, data.istirahat).map(teksIstirahat);
+        const rupa = j.pertemuan ? "isi" : keadaan === "LEWAT" ? "lewat" : keadaan === "NANTI" ? "nanti" : "kini";
+        const status = j.pertemuan ? "" : keadaan === "NANTI" ? "" : keadaan === "LEWAT" ? "Belum diabsen" : "Sedang berlangsung, belum diabsen";
+        return <BarisKartu key={j.id} rupa={rupa} mulai={mulai || `Jam ${j.jamMulai}`} selesai={selesai}
+          judul={singkatMapel((j.pertemuan?.mapel ?? j.mapel).nama)} ket={[guru, status, ...jeda].filter(Boolean).join(". ")}
+          onPress={bisaIsi ? () => router.push({ pathname: "/isi/[jadwalId]", params: { jadwalId: j.id } }) : undefined}
+          label={[singkatMapel((j.pertemuan?.mapel ?? j.mapel).nama), guru, j.pertemuan ? "sudah diabsen" : status || "nanti", ...jeda].join(", ")} />;
+      })}</View> : <Ruang><T redup>Tidak ada jadwal pada tanggal ini.</T></Ruang>}
 
       {!!sepekan.length && <>
         <JudulBagian>Kehadiran 6 hari terakhir</JudulBagian>
@@ -101,7 +103,7 @@ export default function KelasSaya() {
             accessibilityLabel={`${formatTanggal(h.tanggal)}, ${persen == null ? "belum ada data" : `${persen}% hadir`}`}
             onPress={() => setTanggal(h.tanggal)} style={s.batang}>
             <T ringkas berat={700} ukuran={13.5}>{persen == null ? "-" : `${persen}%`}</T>
-            <View style={[s.isiBatang, { height: persen == null ? 0 : Math.max(2, persen * 0.72), backgroundColor: pilih ? W.utamaTua : "#A9D2BF" }]} />
+            <View style={[s.isiBatang, { height: persen == null ? 0 : Math.max(2, persen * 0.72), backgroundColor: pilih ? W.utamaTua : "#C9E6D7" }]} />
             <T berat={pilih ? 800 : 500} ukuran={14} style={{ color: pilih ? W.utamaTua : W.redup }}>{formatTanggal(h.tanggal).slice(0, 3)}</T>
           </Pressable>;
         })}</View>
@@ -122,5 +124,5 @@ const s = StyleSheet.create({
   nama: { flexDirection: "row", alignItems: "center", gap: 6 },
   grafik: { flexDirection: "row", alignItems: "flex-end", gap: 9, paddingHorizontal: 18, paddingTop: 4, paddingBottom: 26 },
   batang: { flex: 1, minHeight: 44, justifyContent: "flex-end", alignItems: "center" },
-  isiBatang: { width: "100%", marginTop: 4, marginBottom: 6, borderTopLeftRadius: 6, borderTopRightRadius: 6 },
+  isiBatang: { width: "100%", marginTop: 4, marginBottom: 6, borderRadius: 3 },
 });

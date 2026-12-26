@@ -7,7 +7,7 @@ import { formatTanggal, teksJam } from "@/lib/waktu";
 
 const WARNA_SISWA: Record<StatusSiswa, { latar: string; teks: string }> = {
   H: { latar: W.utamaMuda, teks: W.utamaTua }, S: { latar: W.biruMuda, teks: W.biru },
-  I: { latar: W.kuningMuda, teks: W.kuning }, A: { latar: W.merahMuda, teks: W.merah },
+  I: { latar: "#EEF2F0", teks: W.biru }, A: { latar: W.merahMuda, teks: W.merah },
 };
 const STATUS_LABEL: Record<StatusSiswa, string> = { H: "hadir", S: "sakit", I: "izin", A: "alpa" };
 
@@ -54,8 +54,8 @@ const BarisTengah = memo(function BarisTengah({ siswa, jumlah, onSiswa }: { sisw
           {status === "H" ? (
             <View style={b.titikHadir} />
           ) : status ? (
-            <View style={[b.statusKotak, { backgroundColor: status === "S" ? W.biru : status === "I" ? W.emas : W.merah }]}>
-              <T ukuran={13} tebal style={{ color: status === "I" ? W.emasTua : W.putih }}>{status}</T>
+            <View style={[b.statusKotak, { backgroundColor: status === "S" ? W.biru : status === "I" ? W.putih : W.merah, borderColor: status === "A" ? W.merah : W.biru }]}>
+              <T ukuran={13} tebal style={{ color: status === "I" ? W.biru : W.putih }}>{status}</T>
             </View>
           ) : null}
         </View>
@@ -163,7 +163,7 @@ function SheetSiswa({
 const b = StyleSheet.create({
   tabel: { marginTop: 14, flexDirection: "row", alignItems: "flex-start", borderBottomWidth: 1, borderColor: "#7F9A8F" },
   kiri: { width: 158, borderRightWidth: 1, borderColor: "#7F9A8F" },
-  kepala: { height: 46, borderBottomWidth: 1, borderBottomColor: "#7F9A8F", backgroundColor: "#EDF3F0", boxShadow: "inset 0 -2px 0 #EDF3F0, inset 0 -3px 0 #7F9A8F" },
+  kepala: { height: 46, borderBottomWidth: 1, borderBottomColor: "#7F9A8F", backgroundColor: "#EEF2F0" },
   barisTetap: { height: 46, flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderBottomColor: W.garis },
   nomor: { width: 32, textAlign: "center" },
   nama: { flex: 1, paddingHorizontal: 6 },
@@ -172,8 +172,8 @@ const b = StyleSheet.create({
   titikHadir: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#94A3B8" },
   tengahBaris: { height: 46, flexDirection: "row" },
   sel: { width: 44, alignItems: "center", justifyContent: "center", borderLeftWidth: 1, borderColor: W.garis },
-  statusKotak: { alignSelf: "stretch", flex: 1, alignItems: "center", justifyContent: "center" },
+  statusKotak: { width: 28, height: 28, alignSelf: "center", borderRadius: 4, borderWidth: 2, alignItems: "center", justifyContent: "center" },
   rekap: { flexDirection: "row", gap: 6 },
-  rekapItem: { flex: 1, minHeight: 64, borderRadius: 10, alignItems: "center", justifyContent: "center", gap: 2 },
+  rekapItem: { flex: 1, minHeight: 60, borderRadius: 5, alignItems: "center", justifyContent: "center", gap: 2 },
   tidakHadir: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: 8, borderBottomWidth: 1, borderBottomColor: W.garis, paddingVertical: 8 },
 });

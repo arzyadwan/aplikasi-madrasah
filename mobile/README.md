@@ -12,8 +12,7 @@ server dan database yang sama dengan versi web di folder induk repositori.
 - **Offline**: isian disimpan di HP dan terkirim otomatis begitu internet kembali
   (saat sinyal tersambung, saat aplikasi dibuka, dan setiap menit). Penanda "menunggu" tampil di bagian atas.
 - Riwayat jurnal 30 hari beserta catatan dari kepala madrasah.
-- **Tampilan coba "kartu"**: Beranda menjadi satu garis hari, dan absen siswa beserta materinya selesai dalam satu layar.
-  Mati sejak awal; tiap guru menyalakannya sendiri di **Akun → Coba tampilan kartu** dan bisa kembali kapan saja.
+- **Beranda guru** berupa satu garis hari berisi kartu pelajaran; absen siswa dan materinya selesai dalam satu layar.
 
 **Wali kelas**: jadwal dan kehadiran kelas per jam pelajaran, bisa mengisi jadwal yang belum diisi.
 

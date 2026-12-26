@@ -1,20 +1,17 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Daftar, Kepala, LayarBuku, Lingkar, Lis, Ruang } from "@/components/buku";
 import { DaftarAkunUji } from "@/components/akun-uji";
-import { Pressable, StyleSheet, Switch, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { minta } from "@/lib/api";
 import { useAntrean } from "@/lib/antrean";
 import { konfirmasi } from "@/lib/konfirmasi";
 import { kabarkan } from "@/lib/kabar";
 import { useSaya, useSesi } from "@/lib/sesi";
-import { aturTampilanKartu, useTampilanKartu } from "@/lib/tampilan";
 import { LABEL_PERAN } from "@/lib/tipe";
 import { NAMA_APLIKASI } from "@/lib/merek";
-import { Masukan, Pesan, T, Tombol, W } from "@/components/ui";
-import { getar } from "@/components/v2";
+import { Masukan, Pesan, T, Tombol } from "@/components/ui";
 
 export default function Akun() {
   const { pengguna: u, profil } = useSaya();
@@ -74,7 +71,6 @@ export default function Akun() {
         {guru && <Lis ikon={antrean.length ? "time" : "checkmark-circle"}
           judul={antrean.length ? `${antrean.length} isian belum terkirim` : "Semua isian sudah terkirim"}
           onPress={() => router.navigate("/antrean")} />}
-        {(guru || u.mengajar) && <PilihanTampilan />}
         <Lis ikon="key" judul="Ganti kata sandi" terbuka={bukaSandi} onPress={() => setBukaSandi(!bukaSandi)} />
         {bukaSandi && <View style={g.sandi}>
           <Masukan label="Kata sandi sekarang" value={lama} onChangeText={setLama} secureTextEntry />
@@ -93,29 +89,7 @@ export default function Akun() {
   );
 }
 
-/** Tampilan coba: tiap guru menyalakannya sendiri dan bisa kembali kapan saja. */
-function PilihanTampilan() {
-  const nyala = useTampilanKartu();
-  function ubah() {
-    getar();
-    void aturTampilanKartu(!nyala).catch(() => kabarkan("Pilihan tidak tersimpan di HP. Coba lagi."));
-    if (!nyala) kabarkan("Tampilan kartu dinyalakan", { label: "Lihat", lakukan: () => router.navigate("/") });
-  }
-  return <Pressable accessibilityRole="switch" accessibilityState={{ checked: nyala }} accessibilityLabel="Coba tampilan kartu. Untuk Beranda dan absen siswa. Bisa dimatikan kapan saja."
-    onPress={ubah} style={({ pressed }) => [g.pilihan, pressed && { backgroundColor: "#EEF2F0" }]}>
-    <View style={{ width: 34, alignItems: "center" }}><Ionicons name="albums" size={23} color={W.utamaTua} /></View>
-    <View style={{ flex: 1 }}>
-      <T berat={700} ukuran={17.5}>Coba tampilan kartu</T>
-      <T redup ukuran={14.5}>Untuk Beranda dan absen siswa. Bisa dimatikan kapan saja.</T>
-    </View>
-    <View pointerEvents="none" importantForAccessibility="no-hide-descendants">
-      <Switch value={nyala} trackColor={{ true: W.utama, false: "#B7C4BE" }} thumbColor={W.putih} />
-    </View>
-  </Pressable>;
-}
-
 const g = StyleSheet.create({
-  pilihan: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 70, paddingVertical: 10, paddingLeft: 18, paddingRight: 14, borderBottomWidth: 1, borderColor: W.garis },
   identitas: { flexDirection: "row", alignItems: "center", gap: 15, paddingVertical: 20, paddingHorizontal: 18 },
   sandi: { gap: 14, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 22 },
 });
