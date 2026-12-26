@@ -30,7 +30,7 @@ export function KartuSemester({ semester, diatur, keterangan }: { semester: Bari
       const data = new FormData(e.currentTarget);
       startTransition(() => kirim(data));
     }}>
-      <KepalaKartu judul="Semester" keterangan="Dipakai untuk menghitung jam mengajar."
+      <KepalaKartu judul="Semester" keterangan="Dipakai untuk kehadiran siswa dan hari sekolah per semester."
         aksi={!ubah && <Tombol type="button" varian="garis" className="shrink-0 max-sm:min-h-11" onClick={() => { setUsang(hasil); setBawaan(false); setUbah(true); }}>Ubah tanggal</Tombol>} />
       <div className={kelasBadan}>
         <div className="divide-y divide-slate-200 rounded-[10px] border border-slate-200 text-sm">

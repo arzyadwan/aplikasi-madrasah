@@ -1,13 +1,10 @@
-import { dariDbDate, hariSekolah, nomorHari, rentangTanggal } from "./waktu";
-
-export const KUOTA_JP_PER_MINGGU = 24;
+import { dariDbDate, hariSekolah, rentangTanggal } from "./waktu";
 
 export type AturSemester = {
   ganjilMulai: string | null;
   ganjilSelesai: string | null;
   genapMulai: string | null;
   genapSelesai: string | null;
-  kuota: number;
 };
 
 export const ATUR_BAWAAN: AturSemester = {
@@ -15,7 +12,6 @@ export const ATUR_BAWAAN: AturSemester = {
   ganjilSelesai: null,
   genapMulai: null,
   genapSelesai: null,
-  kuota: KUOTA_JP_PER_MINGGU,
 };
 
 export type Semester = {
@@ -25,44 +21,12 @@ export type Semester = {
   sampai: string;
 };
 
-export type JadwalJam = {
-  guruId: string;
-  hari: number;
-  jamMulai: number;
-  jamSelesai: number;
-};
-
 export type PertemuanJam = {
   guruId: string;
   tanggal: string;
   jamMulai: number;
   jamSelesai: number;
   pengganti: boolean;
-};
-
-export type GuruJam = {
-  id: string;
-  nama: string;
-};
-
-/**
- * memenuhi: jam terlaksana mencapai kuota; jadwal: jadwalnya sendiri di bawah kuota, jadi tidak mungkin tercapai;
- * kurang: jadwalnya cukup tetapi belum terlaksana; belum: tidak dinilai, karena belum genap satu pekan atau
- * tidak punya jadwal tetap (mis. kepala yang hanya menggantikan).
- */
-export type StatusJam = "memenuhi" | "jadwal" | "kurang" | "belum";
-
-export type HasilJamMengajar = {
-  id: string;
-  nama: string;
-  jpPerMinggu: number;
-  /** Jam menurut jadwal sendiri sejak awal hitungan sampai hari ini */
-  jpSeharusnya: number;
-  terlaksana: number;
-  jpPengganti: number;
-  status: StatusJam;
-  /** Terlaksana dibanding kuota */
-  persen: number | null;
 };
 
 function semester(tahun: number, genap: boolean): Semester {
@@ -123,11 +87,6 @@ export function semesterSebelumnya(s: Semester, atur: AturSemester = ATUR_BAWAAN
   return semesterDariKode(s.kode.endsWith("-1") ? `${tahun - 1}-2` : `${tahun}-1`, atur)!;
 }
 
-/** Semester yang hitungannya dimulai dari jurnal pertama di aplikasi: hari sebelumnya memang tidak ada catatannya. */
-export function dihitungSejak(s: Semester, mulai: string | null): Semester {
-  return mulai && mulai > s.dari ? { ...s, dari: mulai } : s;
-}
-
 export function jpPertemuan(jamMulai: number, jamSelesai: number): number {
   return jamSelesai - jamMulai + 1;
 }
@@ -157,74 +116,16 @@ export function mingguEfektif(dari: string, sampai: string, masuk = hariSekolah)
   return Math.floor(rentangTanggal(dari, sampai).filter(masuk).length / 6);
 }
 
-export function targetSemester(s: Semester, kuota = KUOTA_JP_PER_MINGGU, masuk = hariSekolah): number {
-  return kuota * mingguEfektif(s.dari, s.sampai, masuk);
-}
-
-export function targetSampaiHariIni(s: Semester, hariIni: string, kuota = KUOTA_JP_PER_MINGGU, masuk = hariSekolah): number {
-  if (hariIni < s.dari) return 0;
-  return kuota * mingguEfektif(s.dari, hariIni < s.sampai ? hariIni : s.sampai, masuk);
-}
-
-export function hitungGuruJamMengajar(
-  s: Semester,
-  hariIni: string,
-  guru: GuruJam,
-  jadwal: readonly JadwalJam[],
-  pertemuan: readonly PertemuanJam[],
-  kuota = KUOTA_JP_PER_MINGGU,
-  masuk = hariSekolah,
-): HasilJamMengajar {
-  const akhir = hariIni < s.sampai ? hariIni : s.sampai;
-  const batas = akhir < s.dari ? null : akhir;
-  const milik = jadwal.filter((j) => j.guruId === guru.id);
-  const terlaksana = batas
-    ? pertemuan.filter((p) => p.guruId === guru.id && p.tanggal >= s.dari && p.tanggal <= batas)
-    : [];
-  const target = targetSampaiHariIni(s, hariIni, kuota, masuk);
-  const { total: jp, pengganti: jpPengganti } = jamTerhitung(terlaksana);
-  const jpPerMinggu = milik.reduce((n, j) => n + jpPertemuan(j.jamMulai, j.jamSelesai), 0);
-  const hari = batas ? rentangTanggal(s.dari, batas).filter(masuk).map(nomorHari) : [];
-  return {
-    id: guru.id,
-    nama: guru.nama,
-    jpPerMinggu,
-    jpSeharusnya: hari.reduce((n, h) => n + milik.filter((j) => j.hari === h).reduce((m, j) => m + jpPertemuan(j.jamMulai, j.jamSelesai), 0), 0),
-    terlaksana: jp,
-    jpPengganti,
-    status: target === 0 ? "belum" : jp >= target ? "memenuhi" : jpPerMinggu === 0 ? "belum" : jpPerMinggu < kuota ? "jadwal" : "kurang",
-    persen: target === 0 ? null : Math.round((jp * 100) / target),
-  };
-}
-
-export function hitungJamMengajar(
-  s: Semester,
-  hariIni: string,
-  guru: readonly GuruJam[],
-  jadwal: readonly JadwalJam[],
-  pertemuan: readonly PertemuanJam[],
-  kuota = KUOTA_JP_PER_MINGGU,
-  masuk = hariSekolah,
-) {
-  const daftar = guru.map((g) => hitungGuruJamMengajar(s, hariIni, g, jadwal, pertemuan, kuota, masuk));
-  return {
-    daftar: daftar.sort((a, b) => (a.persen ?? 0) - (b.persen ?? 0) || a.nama.localeCompare(b.nama)),
-    targetSampaiHariIni: targetSampaiHariIni(s, hariIni, kuota, masuk),
-  };
-}
-
 export function aturDariPengaturan(p: {
   ganjilMulai: Date | null;
   ganjilSelesai: Date | null;
   genapMulai: Date | null;
   genapSelesai: Date | null;
-  kuotaJpPerMinggu: number;
 } | null): AturSemester {
   return {
     ganjilMulai: p?.ganjilMulai ? dariDbDate(p.ganjilMulai) : null,
     ganjilSelesai: p?.ganjilSelesai ? dariDbDate(p.ganjilSelesai) : null,
     genapMulai: p?.genapMulai ? dariDbDate(p.genapMulai) : null,
     genapSelesai: p?.genapSelesai ? dariDbDate(p.genapSelesai) : null,
-    kuota: p?.kuotaJpPerMinggu ?? KUOTA_JP_PER_MINGGU,
   };
 }

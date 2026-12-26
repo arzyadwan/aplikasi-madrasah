@@ -3,25 +3,19 @@ import type { Metadata } from "next";
 import { wajibLogin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { hitungStatus } from "@/lib/data-guru";
-import { mulaiJurnal } from "@/lib/data-jam-mengajar";
-import { daftarLibur } from "@/lib/data-libur";
-import { hariMasuk } from "@/lib/libur";
-import { aturDariPengaturan, dihitungSejak, hitungGuruJamMengajar, semesterDari, targetSampaiHariIni } from "@/lib/jam-mengajar";
-import { dariDbDate, formatTanggal, keDbDate, tambahHari, tanggalLokal } from "@/lib/waktu";
+import { tanggalTutup } from "@/lib/data-pengaturan";
+import { jamPegawai } from "@/lib/data-rekap-pegawai";
+import { bulanDibuka } from "@/lib/periode";
+import { dariDbDate, formatRentang, formatTanggal, keDbDate, namaBulan, tambahHari, tanggalLokal } from "@/lib/waktu";
 
 export const metadata: Metadata = { title: "Riwayat" };
 
 export default async function HalamanRiwayat() {
   const u = await wajibLogin();
   const hariIni = tanggalLokal();
-  const atur = aturDariPengaturan(await db.pengaturan.findUnique({ where: { id: 1 } }));
-  const semester = dihitungSejak(semesterDari(hariIni, atur), await mulaiJurnal());
-  const [jadwalJam, pertemuanJam, daftar] = await Promise.all([
-    db.jadwal.findMany({ where: { guruId: u.id }, select: { guruId: true, hari: true, jamMulai: true, jamSelesai: true } }),
-    db.pertemuan.findMany({
-      where: { guruId: u.id, tanggal: { gte: keDbDate(semester.dari), lte: keDbDate(hariIni < semester.sampai ? hariIni : semester.sampai) } },
-      select: { guruId: true, tanggal: true, jamMulai: true, jamSelesai: true, pengganti: true },
-    }),
+  const bulan = bulanDibuka(hariIni, await tanggalTutup());
+  const [jam, daftar] = await Promise.all([
+    jamPegawai(bulan, u),
     db.pertemuan.findMany({
       where: { guruId: u.id, tanggal: { gte: keDbDate(tambahHari(hariIni, -30)) } },
       include: {
@@ -33,29 +27,24 @@ export default async function HalamanRiwayat() {
       orderBy: [{ tanggal: "desc" }, { jamMulai: "asc" }],
     }),
   ]);
-  const masuk = hariMasuk(await daftarLibur());
-  const jamMengajar = hitungGuruJamMengajar(semester, hariIni, { id: u.id, nama: u.nama }, jadwalJam, pertemuanJam.map((p) => ({ ...p, tanggal: dariDbDate(p.tanggal) })), atur.kuota, masuk);
-
-  const capaian = jamMengajar.jpSeharusnya ? Math.round((jamMengajar.terlaksana * 100) / jamMengajar.jpSeharusnya) : null;
-  const targetJp = targetSampaiHariIni(semester, hariIni, atur.kuota, masuk);
+  const capaian = jam.persen == null ? null : Math.round(jam.persen * 100);
 
   return (
     <div className="space-y-4">
       <KepalaHalaman jejak={[{ label: "Hari ini" }, { label: "Riwayat mengajar" }]} judul="Riwayat mengajar" keterangan={`30 hari terakhir, ${daftar.length} pertemuan`} />
-      {(jamMengajar.jpPerMinggu > 0 || jamMengajar.terlaksana > 0) && <Panel judul="Jam mengajar semester ini" keterangan={`Dihitung sejak ${formatTanggal(semester.dari, false)}, jadwal ${jamMengajar.jpPerMinggu} JP per pekan`}>
+      {(jam.jplSeharusnya || jam.jplJumlah) ? <Panel judul={`Jam mengajar ${namaBulan(bulan)}`} keterangan={formatRentang(jam.awal, jam.akhir)}>
         <div className="space-y-2">
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="text-sm">Terlaksana <b className="tabular-nums">{jamMengajar.terlaksana}</b> dari {jamMengajar.jpSeharusnya} JP menurut jadwal</p>
-            <p className="font-semibold tabular-nums">{capaian == null ? "–" : `${capaian}%`}</p>
-          </div>
-          <BarProgres segmen={[{ nilai: capaian ?? 0, nada: "hijau" }]} />
-          {targetJp > 0 && <p className="text-xs text-slate-500">
-            {jamMengajar.status === "memenuhi" ? `Kuota ${atur.kuota} JP per pekan terpenuhi.`
-              : jamMengajar.status === "jadwal" ? `Jadwal Anda di bawah kuota ${atur.kuota} JP per pekan.`
-              : `Kuota ${atur.kuota} JP per pekan belum terpenuhi: ${jamMengajar.terlaksana} dari ${targetJp} JP.`}
-          </p>}
+          {jam.jplSeharusnya ? <>
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-sm">Terlaksana <b className="tabular-nums">{jam.jplTerlaksana}</b> dari {jam.jplSeharusnya} jam yang seharusnya sebulan</p>
+              <p className="font-semibold tabular-nums">{Math.min(100, Math.round(((jam.jplTerlaksana ?? 0) * 100) / jam.jplSeharusnya))}%</p>
+            </div>
+            <BarProgres segmen={[{ nilai: Math.min(100, ((jam.jplTerlaksana ?? 0) * 100) / jam.jplSeharusnya), nada: "hijau" }]} />
+            {jam.kurang && <p className="text-xs text-slate-500">{jam.berjalan ? `Sampai kemarin seharusnya sudah ${jam.jplSampaiKini} jam (${capaian}% terlaksana).` : `Kurang ${jam.jplSeharusnya - (jam.jplTerlaksana ?? 0)} jam.`}</p>}
+          </> : null}
+          {jam.jplMengganti ? <p className="text-sm">Mengganti guru lain <b className="tabular-nums">{jam.jplMengganti}</b> jam, dihitung terpisah</p> : null}
         </div>
-      </Panel>}
+      </Panel> : null}
       {daftar.length === 0 && <Panel judul="Jurnal mengajar"><KosongTenang>Belum ada jurnal.</KosongTenang></Panel>}
       <ul className="grid items-start gap-3 xl:grid-cols-2">
         {daftar.map((p) => {

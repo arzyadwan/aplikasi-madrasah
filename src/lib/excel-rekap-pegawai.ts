@@ -4,7 +4,7 @@ import { rekapPegawai } from "./data-rekap-pegawai";
 import { FONT, TINGGI_BARIS, W, isi, jumlahBaris, pasangLogo } from "./excel-gaya";
 import { NAMA_APLIKASI } from "./merek";
 import { LABEL_KELOMPOK } from "./rekap-pegawai";
-import { NAMA_BULAN, formatTanggal } from "./waktu";
+import { formatRentang, formatTanggal, namaBulan as teksBulan } from "./waktu";
 
 type Kolom = { judul: string; lebar: number; rata?: "left" | "right" };
 /** Urutan dan letak kolom A–W sama dengan rekapan Excel madrasah. */
@@ -26,7 +26,7 @@ const huruf = (c: number) => String.fromCharCode(64 + c);
 /** Rekap bulanan pegawai: susunan rekapan Excel madrasah dengan tampilan yang lebih mudah dibaca dan dicetak. */
 export async function laporanPegawai(bulan: string) {
   const data = await rekapPegawai(bulan);
-  const namaBulan = `${NAMA_BULAN[Number(bulan.slice(5)) - 1]} ${bulan.slice(0, 4)}`;
+  const namaBulan = teksBulan(bulan);
   const wb = new ExcelJS.Workbook();
   wb.creator = NAMA_APLIKASI;
   wb.created = new Date();
@@ -43,7 +43,7 @@ export async function laporanPegawai(bulan: string) {
 
   // Kop
   const kop: [string, number, string, number][] = [
-    ["REKAPAN DAFTAR HADIR PEGAWAI", 18, W.tua, 28], ["PONDOK PESANTREN AL-IKHLAS LAMBUYA KONAWE", 12, W.teks, 20], [`BULAN : ${namaBulan}`, 12, W.teks, 24],
+    ["REKAPAN DAFTAR HADIR PEGAWAI", 18, W.tua, 28], ["PONDOK PESANTREN AL-IKHLAS LAMBUYA KONAWE", 12, W.teks, 20], [`BULAN : ${namaBulan} (${formatRentang(data.awal, data.akhir)})`, 12, W.teks, 24],
   ];
   kop.forEach(([teks, size, argb, tinggi], i) => {
     ws.mergeCells(i + 1, 1, i + 1, N);
@@ -102,17 +102,19 @@ export async function laporanPegawai(bulan: string) {
     awalKelompok.push(judul.number);
     judul.height = 24;
     for (const p of k.baris) {
-      // Kolom (5) sama dengan (3): jam terlaksana sudah termasuk jam pengganti
-      const r = ws.addRow([p.no, p.nama, p.jabatan, p.tugasTambahan, p.jplPekan, p.jplSeharusnya, p.jplTerlaksana, p.jplPengganti || null, p.jplTerlaksana, null, p.kehadiran, null,
+      const r = ws.addRow([p.no, p.nama, p.jabatan, p.tugasTambahan, p.jplPekan, p.jplSeharusnya, p.jplTerlaksana, p.jplMengganti || null, null, null, p.kehadiran, null,
         p.wKamar, p.piket, p.pengajaranPondok, p.suratTugas, p.lainLain, p.sakit || null, p.izin || null, p.alpa || null, p.dinas || null, p.cuti || null, p.ket]);
       gaya(r, "isi");
       if (p.gaji != null) r.getCell(10).value = { formula: `I${r.number}*${data.tarif}`, result: p.gaji };
-      if (p.persen != null) r.getCell(12).value = { formula: `MIN(1,K${r.number}/${data.hariKerja})`, result: p.persen };
+      if (p.jplJumlah != null) r.getCell(9).value = { formula: `G${r.number}+H${r.number}`, result: p.jplJumlah };
+      if (p.kehadiran != null) r.getCell(11).numFmt = `0" ${p.satuan}"`;
+      const pembagi = p.satuan === "hari" ? data.hariKerja : data.berjalan ? p.jplSampaiKini : `F${r.number}`;
+      if (p.persen != null) r.getCell(12).value = { formula: `MIN(1,K${r.number}/${pembagi})`, result: p.persen };
       r.height = TINGGI_BARIS + 15 * (Math.max(...[2, 3, 4, N].map((c) => jumlahBaris(r.getCell(c).text, KOLOM[c - 1].lebar))) - 1);
     }
-    if (k.baris.some((p) => p.jplTerlaksana != null)) {
-      const t = (f: "jplSeharusnya" | "jplTerlaksana" | "jplPengganti" | "gaji") => k.baris.reduce((n, p) => n + (p[f] ?? 0), 0);
-      jumlahkan(judul, judul.number + 1, ws.rowCount, { 6: t("jplSeharusnya"), 7: t("jplTerlaksana"), 8: t("jplPengganti") || null, 9: t("jplTerlaksana"), 10: data.tarif == null ? null : t("gaji") });
+    if (k.baris.some((p) => p.jplJumlah != null)) {
+      const t = (f: "jplSeharusnya" | "jplTerlaksana" | "jplMengganti" | "jplJumlah" | "gaji") => k.baris.reduce((n, p) => n + (p[f] ?? 0), 0);
+      jumlahkan(judul, judul.number + 1, ws.rowCount, { 6: t("jplSeharusnya"), 7: t("jplTerlaksana"), 8: t("jplMengganti") || null, 9: t("jplJumlah"), 10: data.tarif == null ? null : t("gaji") });
     }
   }
   const akhir = ws.rowCount;
@@ -120,11 +122,12 @@ export async function laporanPegawai(bulan: string) {
   gaya(total, "total");
   total.height = 28;
   if (akhir > 7) {
-    jumlahkan(total, 8, akhir, { 6: data.total.jplSeharusnya, 7: data.total.jplTerlaksana, 8: data.total.jplPengganti, 9: data.total.jplTerlaksana, 10: data.total.gaji });
+    jumlahkan(total, 8, akhir, { 6: data.total.jplSeharusnya, 7: data.total.jplTerlaksana, 8: data.total.jplMengganti, 9: data.total.jplJumlah, 10: data.total.gaji });
     total.getCell(10).numFmt = '"Rp"#,##0';
     const tandai = (kolom: string, rumus: string, argb: string) => ws.addConditionalFormatting({ ref: `${kolom}8:${kolom}${akhir}`, rules: [{ type: "expression", priority: 1, formulae: [rumus], style: { font: { bold: true, color: { argb } } } }] });
     tandai("T", "AND(ISNUMBER($A8),$T8>0)", W.merah);
-    tandai("G", "AND(ISNUMBER($A8),ISNUMBER($G8),$G8<$F8)", W.jingga);
+    // Sebelum ditutup hampir semua jam masih di bawah jam sebulan penuh, jadi belum ditandai
+    if (!data.berjalan) tandai("G", "AND(ISNUMBER($A8),ISNUMBER($G8),$G8<$F8)", W.jingga);
   }
 
   ws.addRow([]).height = 8;
@@ -134,9 +137,9 @@ export async function laporanPegawai(bulan: string) {
     r.height = 16;
   };
   catatan("S = sakit, I = izin, A = alpa, DL = dinas luar, CT = cuti");
-  catatan(`JPL terlaksana sudah termasuk jam pengganti. ${data.tarif == null ? "Tarif per jam belum diatur." : `Gaji JPL = JPL terlaksana x Rp${data.tarif.toLocaleString("id-ID")}.`}`);
-  catatan(`Persentase kehadiran dibagi ${data.hariKerja} hari kerja (Sabtu sampai Kamis${data.hariLibur ? `, tanpa ${data.hariLibur} hari libur` : ""}).${data.berjalan ? ` Dihitung sampai ${formatTanggal(data.sampai, false)}.` : ""}`);
-  catatan("JPL terlaksana berwarna jingga bila kurang dari yang seharusnya.");
+  catatan(`JPL pengganti dihitung di luar JPL seharusnya. ${data.tarif == null ? "Tarif per jam belum diatur." : `Gaji JPL = (JPL terlaksana + JPL pengganti) x Rp${data.tarif.toLocaleString("id-ID")}.`}`);
+  catatan(`Kehadiran yang mengajar dihitung dari jam: JPL terlaksana dibagi JPL seharusnya. Pegawai lain dari hari: dibagi ${data.hariKerja} hari kerja (Sabtu sampai Kamis${data.hariLibur ? `, tanpa ${data.hariLibur} hari libur` : ""}).`);
+  catatan(data.berjalan ? `Bulan ini belum ditutup. Jam dan kehadiran dihitung sampai ${formatTanggal(data.sampai, false)}, persentasenya dibanding jam yang harinya sudah lewat.` : "JPL terlaksana berwarna jingga bila kurang dari yang seharusnya.");
   // Ganti halaman di batas kelompok bila kelompok berikutnya tidak muat utuh di sisa halaman
   const tinggi = (dari: number, sampai: number) => { let n = 0; for (let r = dari; r <= sampai; r++) n += ws.getRow(r).height ?? TINGGI_BARIS; return n; };
   const muat = (KERTAS.tinggi * 100) / SKALA - tinggi(4, 7);

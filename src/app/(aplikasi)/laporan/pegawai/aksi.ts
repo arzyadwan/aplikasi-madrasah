@@ -3,9 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { aksiAdmin, angka, GalatAksi, teks } from "@/lib/aksi-admin";
-import { bacaTempelan, KELOMPOK, kunciNama, validBulan, type Kelompok } from "@/lib/rekap-pegawai";
+import { tanggalTutup } from "@/lib/data-pengaturan";
+import { periodeRekap } from "@/lib/periode";
+import { bacaTempelan, jamSeharusnya, KELOMPOK, kunciNama, validBulan, type Kelompok } from "@/lib/rekap-pegawai";
 import { DARI_PERAN } from "@/lib/daftar-pegawai";
-import { keDbDate, akhirBulan } from "@/lib/waktu";
+import { dariDbDate, keDbDate, rentangTanggal } from "@/lib/waktu";
 
 const bilangan = (form: FormData, kunci: string, min: number, max: number) => {
   const n = angka(form, kunci);
@@ -17,13 +19,29 @@ const kelompok = (v: string) => { if (!KELOMPOK.includes(v as Kelompok)) throw n
 const bulanForm = (f: FormData) => { const b = teks(f, "bulan", true, 7); if (!validBulan(b)) throw new GalatAksi("Bulan tidak valid."); return b; };
 const selesai = () => { revalidatePath("/laporan/pegawai"); revalidatePath("/admin/pengguna"); return { ok: true, pesan: "Tersimpan." }; };
 
+/** Hanya menulis bila angka atau masa berlakunya berubah, supaya menyimpan isian lain tidak mengunci jam yang mengikuti jadwal. */
+async function simpanJamSeharusnya(f: FormData, pegawaiId: string, bulan: string) {
+  const jam = bilangan(f, "jamSeharusnya", 0, 500);
+  const seterusnya = f.get("berlaku") === "seterusnya";
+  const ada = await db.jamSeharusnya.findMany({ where: { pegawaiId } });
+  const kini = jamSeharusnya(ada.map((x) => ({ ...x, bulan: dariDbDate(x.bulan).slice(0, 7) })), pegawaiId, bulan);
+  if (jam === (kini?.jam ?? null) && (kini ? seterusnya === (kini.cara === "seterusnya") : !seterusnya || !ada.length)) return;
+  const kunci = { pegawaiId, bulan: keDbDate(`${bulan}-01`) };
+  await db.$transaction([
+    // Ketetapan seterusnya juga berlaku untuk bulan ini, jadi ketetapan khusus bulan ini diganti
+    ...(seterusnya ? [db.jamSeharusnya.deleteMany({ where: { ...kunci, seterusnya: false } })] : []),
+    db.jamSeharusnya.upsert({ where: { pegawaiId_bulan_seterusnya: { ...kunci, seterusnya } }, create: { ...kunci, seterusnya, jam }, update: { jam } }),
+  ]);
+}
+
 export const simpanIsian = aksiAdmin(async (f) => {
   const pegawaiId = teks(f, "pegawaiId", true); const bulan = bulanForm(f);
   const p = await db.pegawai.findUniqueOrThrow({ where: { id: pegawaiId }, select: { penggunaId: true } });
   const nilai = { wKamar: bilangan(f, "wKamar", 0, 99999999), piket: bilangan(f, "piket", 0, 99999999), pengajaranPondok: bilangan(f, "pengajaranPondok", 0, 99999999), suratTugas: bilangan(f, "suratTugas", 0, 99999999), lainLain: bilangan(f, "lainLain", 0, 99999999), ket: teks(f, "ket", false, 200) || null };
-  const hari = Number(akhirBulan(`${bulan}-01`).slice(-2));
+  const periode = periodeRekap(bulan, await tanggalTutup()), hari = rentangTanggal(periode.awal, periode.akhir).length;
   const hadir = p.penggunaId ? { kehadiran: null, sakit: null, izin: null, alpa: null, dinas: null, cuti: null } : { kehadiran: bilangan(f, "kehadiran", 0, 31), sakit: bilangan(f, "sakit", 0, 31), izin: bilangan(f, "izin", 0, 31), alpa: bilangan(f, "alpa", 0, 31), dinas: bilangan(f, "dinas", 0, 31), cuti: bilangan(f, "cuti", 0, 31) };
   if (!p.penggunaId && Object.values(hadir).reduce<number>((n, x) => n + (x ?? 0), 0) > hari) throw new GalatAksi(`Jumlah kehadiran tidak boleh melebihi ${hari} hari.`);
+  if (p.penggunaId) await simpanJamSeharusnya(f, pegawaiId, bulan);
   const data = { ...nilai, ...hadir }; if (Object.values(data).every((v) => v == null || v === "")) await db.rekapPegawai.deleteMany({ where: { pegawaiId, bulan: keDbDate(`${bulan}-01`) } });
   else await db.rekapPegawai.upsert({ where: { pegawaiId_bulan: { pegawaiId, bulan: keDbDate(`${bulan}-01`) } }, create: { pegawaiId, bulan: keDbDate(`${bulan}-01`), ...data }, update: data });
   return selesai();

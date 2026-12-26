@@ -2,16 +2,17 @@ import type { Metadata } from "next";
 import { KepalaHalaman } from "@/components/ui";
 import { wajibLogin } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { aturDariPengaturan, jpPertemuan, semesterDari, semesterDariKode } from "@/lib/jam-mengajar";
+import { aturDariPengaturan, semesterDari, semesterDariKode } from "@/lib/jam-mengajar";
 import { PENGATURAN } from "@/lib/menu";
+import { bulanRekap, TUTUP_BAWAAN } from "@/lib/periode";
 import { tanggalLokal } from "@/lib/waktu";
-import { simpanArea, simpanAturanAbsen, simpanIdentitas, simpanKuota } from "./aksi";
+import { simpanArea, simpanAturanAbsen, simpanIdentitas, simpanTutup } from "./aksi";
 import { AreaAbsen } from "./area-absen";
 import { JamPelajaran } from "./jam-pelajaran";
 import { BarisAngka, KartuSimpan } from "./kartu";
-import { IsianKuota } from "./kuota";
 import { HariLibur } from "./libur";
 import { KartuSemester } from "./semester";
+import { IsianTutup } from "./tutup";
 
 export const metadata: Metadata = { title: "Pengaturan" };
 
@@ -55,10 +56,9 @@ async function MadrasahAbsensi() {
 }
 
 async function JamSemester() {
-  const [p, jam, jadwal] = await Promise.all([
+  const [p, jam] = await Promise.all([
     db.pengaturan.findUnique({ where: { id: 1 } }),
     db.jamPelajaran.findMany({ orderBy: { jamKe: "asc" }, select: { mulai: true, selesai: true } }),
-    db.jadwal.findMany({ where: { guru: { aktif: true } }, select: { guruId: true, jamMulai: true, jamSelesai: true } }),
   ]);
   const atur = aturDariPengaturan(p);
   const berjalan = semesterDari(tanggalLokal(), atur);
@@ -71,16 +71,15 @@ async function JamSemester() {
   const keterangan = !diatur ? "Memakai tanggal bawaan. Ubah jika kalender madrasah berbeda."
     : semester[0].dari === atur.ganjilMulai ? "Memakai tanggal yang diatur madrasah."
       : "Tanggal yang pernah diatur bukan untuk tahun ajaran ini, jadi dipakai tanggal bawaan.";
-  const jpGuru = new Map<string, number>();
-  for (const j of jadwal) jpGuru.set(j.guruId, (jpGuru.get(j.guruId) ?? 0) + jpPertemuan(j.jamMulai, j.jamSelesai));
+  const tutup = p?.tanggalTutup ?? TUTUP_BAWAAN;
 
   return (
     <div className={`${DUA_KOLOM} items-start`}>
       <JamPelajaran jam={jam} />
       <div className="flex min-w-0 flex-col gap-5">
         <KartuSemester semester={semester} diatur={diatur} keterangan={keterangan} />
-        <KartuSimpan aksi={simpanKuota} judul="Kuota mengajar" keterangan="Jumlah jam yang diharapkan dari setiap guru per pekan.">
-          <IsianKuota kuota={atur.kuota} jadwal={[...jpGuru.values()]} />
+        <KartuSimpan aksi={simpanTutup} judul="Rekap bulanan" keterangan="Dipakai untuk jam mengajar, honor, dan kehadiran pegawai.">
+          <IsianTutup tutup={tutup} bulan={bulanRekap(tanggalLokal(), tutup)} />
         </KartuSimpan>
       </div>
     </div>

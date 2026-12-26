@@ -10,10 +10,13 @@ import { db } from "@/lib/db";
 import { pekanSekolah } from "@/lib/detail";
 import { daftarLibur } from "@/lib/data-libur";
 import { hariMasuk, liburPada } from "@/lib/libur";
-import { aturDariPengaturan, dihitungSejak, hitungGuruJamMengajar, jpPertemuan, semesterDari } from "@/lib/jam-mengajar";
+import { tanggalTutup } from "@/lib/data-pengaturan";
+import { jamPegawai } from "@/lib/data-rekap-pegawai";
+import { jpPertemuan } from "@/lib/jam-mengajar";
+import { bulanDibuka, bulanRekap, bulanSebelum, bulanSesudah, periodeRekap } from "@/lib/periode";
 import { LABEL_KELOMPOK, validBulan } from "@/lib/rekap-pegawai";
 import { LABEL_STATUS_GURU } from "@/lib/tipe";
-import { HARI_SEKOLAH, NAMA_BULAN, NAMA_HARI, akhirBulan, dariDbDate, formatTanggal, jamLokal, keDbDate, nomorHari, rentangTanggal, tambahHari, tanggalLokal } from "@/lib/waktu";
+import { HARI_SEKOLAH, NAMA_BULAN, NAMA_HARI, dariDbDate, formatRentang, formatTanggal, jamLokal, keDbDate, namaBulan, nomorHari, rentangTanggal, tanggalLokal } from "@/lib/waktu";
 
 export const metadata: Metadata = { title: "Detail pegawai" };
 
@@ -21,7 +24,6 @@ const PERAN = { ADMIN: "Operator / TU", KEPALA: "Kepala madrasah", GURU: "Guru" 
 const KOTAK = { HADIR: "border-slate-200 bg-white text-slate-600", IZIN: "border-amber-200 bg-amber-50 text-amber-800", SAKIT: "border-blue-200 bg-blue-50 text-blue-700", DINAS: "border-blue-200 bg-blue-50 text-blue-700", CUTI: "border-blue-200 bg-blue-50 text-blue-700" } as const;
 const NADA = { HADIR: "hijau", IZIN: "kuning", SAKIT: "biru", DINAS: "biru", CUTI: "biru" } as const;
 const pukul = (d: Date) => jamLokal(d).replace(":", ".");
-const namaBulan = (b: string) => `${NAMA_BULAN[Number(b.slice(5, 7)) - 1]} ${b.slice(0, 4)}`;
 const tglPendek = (t: string) => `${Number(t.slice(8))} ${NAMA_BULAN[Number(t.slice(5, 7)) - 1].slice(0, 3)}`;
 const jarak = (m: number) => m >= 1000 ? `${(m / 1000).toLocaleString("id-ID", { maximumFractionDigits: 1 })} km` : `${m} m`;
 
@@ -44,11 +46,12 @@ export default async function HalamanDetailPegawai({ params, searchParams }: Pag
 
   const operator = u.peran === "ADMIN";
   const nama = pegawai?.nama ?? akun!.nama;
-  const hariIni = tanggalLokal(), kini = hariIni.slice(0, 7);
-  const bulan = validBulan(sp.bulan) && sp.bulan <= kini ? sp.bulan : kini;
-  const awal = `${bulan}-01`, akhir = akhirBulan(awal);
-  const sebelum = tambahHari(awal, -1).slice(0, 7), sesudah = tambahHari(akhir, 1).slice(0, 7);
-  const alamat = (b: string) => `/pegawai/${id}${b === kini ? "" : `?bulan=${b}`}`;
+  // Bulan dihitung sama dengan rekap honor, jadi jumlah hari dan jamnya cocok
+  const hariIni = tanggalLokal(), tutup = await tanggalTutup(), kini = bulanRekap(hariIni, tutup), bawaan = bulanDibuka(hariIni, tutup);
+  const bulan = validBulan(sp.bulan) && sp.bulan <= kini ? sp.bulan : bawaan;
+  const { awal, akhir } = periodeRekap(bulan, tutup);
+  const sebelum = bulanSebelum(bulan), sesudah = bulanSesudah(bulan);
+  const alamat = (b: string) => `/pegawai/${id}${b === bawaan ? "" : `?bulan=${b}`}`;
 
   const kepegawaian: [string, ReactNode][] = [
     ["Kelompok", pegawai ? LABEL_KELOMPOK[pegawai.kelompok] : "Belum masuk rekap honor"],
@@ -71,10 +74,8 @@ export default async function HalamanDetailPegawai({ params, searchParams }: Pag
       <Panel judul="Absen dan jurnal"><p className="text-[13px] text-slate-600">Pegawai ini belum punya akun, jadi absennya tidak tercatat di aplikasi. Kehadirannya diisi operator di rekap honor bulanan.</p></Panel>
     </div></div>;
 
-  const atur = aturDariPengaturan(await db.pengaturan.findUnique({ where: { id: 1 } }));
-  const jurnalPertama = await mulaiJurnal();
-  const semester = dihitungSejak(semesterDari(hariIni, atur), jurnalPertama);
-  const [absen, absenPertama, foto, jurnalBulan, terisi, pertemuanJam] = await Promise.all([
+  const [jurnalPertama, jam, absenKini, absen, absenPertama, foto, jurnalBulan, terisi] = await Promise.all([
+    mulaiJurnal(), jamPegawai(bulan, { id, nama }), db.absensiGuru.findUnique({ where: { penggunaId_tanggal: { penggunaId: id, tanggal: keDbDate(hariIni) } } }),
     db.absensiGuru.findMany({ where: { penggunaId: id, tanggal: { gte: keDbDate(awal), lte: keDbDate(akhir) } } }),
     db.absensiGuru.findFirst({ orderBy: { tanggal: "asc" }, select: { tanggal: true } }),
     db.absensiGuru.findMany({ where: { penggunaId: id, fotoPath: { not: null } }, orderBy: { tanggal: "desc" }, take: 4, select: { id: true, tanggal: true } }),
@@ -83,7 +84,6 @@ export default async function HalamanDetailPegawai({ params, searchParams }: Pag
       select: { id: true, tanggal: true, materi: true, pengganti: true, diperiksaPada: true, kelas: { select: { nama: true } }, mapel: { select: { nama: true } } },
     }),
     db.pertemuan.findMany({ where: { jadwal: { guruId: id }, tanggal: { gte: keDbDate(awal), lte: keDbDate(akhir) } }, select: { jadwalId: true, tanggal: true } }),
-    db.pertemuan.findMany({ where: { guruId: id, tanggal: { gte: keDbDate(semester.dari), lte: keDbDate(hariIni < semester.sampai ? hariIni : semester.sampai) } }, select: { guruId: true, tanggal: true, jamMulai: true, jamSelesai: true, pengganti: true } }),
   ]);
   const libur = await daftarLibur(), masuk = hariMasuk(libur);
   const petaAbsen = new Map(absen.map((a) => [dariDbDate(a.tanggal), a]));
@@ -96,17 +96,15 @@ export default async function HalamanDetailPegawai({ params, searchParams }: Pag
   const sudah = new Set(terisi.map((p) => `${p.jadwalId}|${dariDbDate(p.tanggal)}`));
   const belumJurnal = rentangTanggal(awal, akhir).filter((t) => masuk(t) && jurnalPertama && t >= jurnalPertama && t < hariIni)
     .flatMap((t) => akun.jadwal.filter((j) => j.hari === nomorHari(t) && !sudah.has(`${j.id}|${t}`)).map((j) => ({ kunci: j.id + t, t, kelas: j.kelas.nama, mapel: j.mapel.nama })));
-  const jam = hitungGuruJamMengajar(semester, hariIni, { id, nama }, akun.jadwal, pertemuanJam.map((p) => ({ ...p, tanggal: dariDbDate(p.tanggal) })), atur.kuota, masuk);
-  const mengajar = akun.jadwal.length > 0 || jam.terlaksana > 0;
+  const mengajar = akun.jadwal.length > 0 || !!jam.jplJumlah;
 
   const dibuka = typeof sp.tanggal === "string" ? petaAbsen.get(sp.tanggal) : undefined;
-  const absenKini = bulan === kini ? petaAbsen.get(hariIni) : undefined;
   const keAbsen = (t: string) => `/pegawai/${id}?bulan=${bulan}&tanggal=${t}`;
 
   return (
     <div className="min-w-0">
       {kepala([PERAN[akun.peran], pegawai?.jabatan, absenKini && `hari ini ${LABEL_STATUS_GURU[absenKini.status].toLowerCase()}${absenKini.status === "HADIR" ? ` pukul ${pukul(absenKini.waktuMasuk)}` : ""}`].filter(Boolean).join(", "),
-        operator && bulan === kini && akun.aktif && !absenKini && <TautanTombol varian="garis" href={`/kepala/guru?tanggal=${hariIni}&catat=${id}`}>Catat izin</TautanTombol>)}
+        operator && akun.aktif && !absenKini && <TautanTombol varian="garis" href={`/kepala/guru?tanggal=${hariIni}&catat=${id}`}>Catat izin</TautanTombol>)}
 
       {dibuka && (
         <PanelGeser terbuka tutupKe={alamat(bulan)} judul={formatTanggal(dariDbDate(dibuka.tanggal))} keterangan={nama}>
@@ -127,14 +125,15 @@ export default async function HalamanDetailPegawai({ params, searchParams }: Pag
         <DeretKartuAngka>
           <KartuAngka label={`Hadir ${namaBulan(bulan)}`} nilai={hadir} satuan="hari" keterangan={lain.length ? lain.join(", ") : "Tanpa izin, sakit, dinas, atau cuti"} />
           <KartuAngka label="Tidak absen" nilai={tidakAbsen.length} satuan="hari" nadaNilai={tidakAbsen.length ? "merah" : undefined} keterangan="Hari sekolah tanpa catatan absen, tidak termasuk hari libur dan hari ini" />
-          <KartuAngka label="Jam mengajar semester ini" nilai={mengajar ? jam.terlaksana : "–"} penyebut={mengajar ? jam.jpSeharusnya : undefined} satuan={mengajar ? "jam" : undefined} keterangan={mengajar ? `Dibanding jadwalnya sejak ${formatTanggal(semester.dari, false)}` : "Tidak mengajar"} />
+          <KartuAngka label="Jam mengajar" nilai={jam.jplTerlaksana ?? "–"} penyebut={jam.jplSeharusnya ?? undefined} satuan={jam.jplTerlaksana == null ? undefined : "jam"} nadaNilai={jam.kurang ? "kuning" : undefined}
+            keterangan={[jam.jplTerlaksana == null ? "Tanpa jadwal tetap" : jam.kurang ? `Kurang ${jam.jplSampaiKini! - jam.jplTerlaksana} jam${jam.berjalan ? " sampai kemarin" : ""}` : jam.berjalan ? "Tidak ada yang kurang sampai kemarin" : "Jamnya penuh", jam.jplMengganti && `mengganti ${jam.jplMengganti} jam`].filter(Boolean).join(", ")} />
           <KartuAngka label="Jurnal belum diisi" nilai={mengajar ? belumJurnal.length : "–"} nadaNilai={belumJurnal.length ? "merah" : undefined}
             keterangan={!mengajar ? "Tidak mengajar" : belumJurnal.length ? `${belumJurnal.slice(-3).map((b) => `${tglPendek(b.t)} ${b.kelas}`).join(", ")}${belumJurnal.length > 3 ? `, dan ${belumJurnal.length - 3} lagi` : ""}` : "Semua pelajaran bulan ini sudah diisi"} />
         </DeretKartuAngka>
 
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0 space-y-5">
-            <Panel judul={`Absen ${namaBulan(bulan)}`} aksi={<>
+            <Panel judul={`Absen ${namaBulan(bulan)}`} keterangan={formatRentang(awal, akhir)} aksi={<>
               <TautanTombol kecil varian="garis" scroll={false} href={alamat(sebelum)}>{NAMA_BULAN[Number(sebelum.slice(5)) - 1]}</TautanTombol>
               {bulan < kini && <TautanTombol kecil varian="garis" scroll={false} href={alamat(sesudah)}>{NAMA_BULAN[Number(sesudah.slice(5)) - 1]}</TautanTombol>}
             </>}>
@@ -145,7 +144,7 @@ export default async function HalamanDetailPegawai({ params, searchParams }: Pag
                   const a = petaAbsen.get(t);
                   const alpa = tidakAbsen.includes(t);
                   const hariLibur = liburPada(libur, t);
-                  const isi = <><b className="block font-semibold text-slate-900">{Number(t.slice(8))}</b><span className="block leading-tight break-words">{a ? (a.status === "HADIR" ? pukul(a.waktuMasuk) : LABEL_STATUS_GURU[a.status]) : hariLibur ? "Libur" : alpa ? "Tidak absen" : t === hariIni ? "Belum absen" : ""}</span>
+                  const isi = <><b className="block font-semibold text-slate-900">{t === awal || t.endsWith("-01") ? tglPendek(t) : Number(t.slice(8))}</b><span className="block leading-tight break-words">{a ? (a.status === "HADIR" ? pukul(a.waktuMasuk) : LABEL_STATUS_GURU[a.status]) : hariLibur ? "Libur" : alpa ? "Tidak absen" : t === hariIni ? "Belum absen" : ""}</span>
                     {a?.dalamRadius === false && <span className="block leading-tight text-red-700">Luar area</span>}</>;
                   const gaya = `block min-h-[58px] min-w-0 rounded-lg border p-1.5 text-xs tabular-nums sm:px-2.5 sm:py-2 sm:text-[12.5px] ${a ? KOTAK[a.status] : hariLibur ? "border-amber-200 bg-amber-50 text-amber-800" : alpa ? "border-red-200 bg-red-50 text-red-700" : "border-dashed border-slate-200 text-slate-500"}`;
                   return a ? <Link key={t} scroll={false} href={keAbsen(t)} aria-label={`${formatTanggal(t)}, ${LABEL_STATUS_GURU[a.status]}, lihat rincian`} className={`${gaya} hover:border-slate-400`}>{isi}</Link> : <div key={t} className={gaya} title={hariLibur?.nama}>{isi}</div>;
@@ -174,7 +173,7 @@ export default async function HalamanDetailPegawai({ params, searchParams }: Pag
             </Panel>}
             {foto.length > 0 && <Panel judul="Foto absen terakhir">
               <ul className="grid grid-cols-4 gap-2">
-                {foto.map((f) => { const t = dariDbDate(f.tanggal); return <li key={f.id}><Link scroll={false} href={`/pegawai/${id}?bulan=${t.slice(0, 7)}&tanggal=${t}`} className="block text-xs text-slate-500">
+                {foto.map((f) => { const t = dariDbDate(f.tanggal); return <li key={f.id}><Link scroll={false} href={`/pegawai/${id}?bulan=${bulanRekap(t, tutup)}&tanggal=${t}`} className="block text-xs text-slate-500">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={`/api/foto/${f.id}`} alt={`Foto absen ${formatTanggal(t, false)}`} loading="lazy" className="aspect-3/4 w-full rounded-lg bg-slate-100 object-cover" /><span className="mt-1 block">{tglPendek(t)}</span>
                 </Link></li>; })}

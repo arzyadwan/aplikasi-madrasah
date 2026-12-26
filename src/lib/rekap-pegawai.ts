@@ -1,6 +1,7 @@
 import { jamTerhitung, jpPertemuan } from "./jam-mengajar";
 import { hariMasuk, type Libur } from "./libur";
-import { akhirBulan, hariSekolah, nomorHari, rentangTanggal, tambahHari } from "./waktu";
+import { periodeRekap } from "./periode";
+import { hariSekolah, nomorHari, rentangTanggal, tambahHari } from "./waktu";
 import type { StatusGuru } from "./tipe";
 
 export const KELOMPOK = ["YAYASAN", "KEPONDOKAN", "STAF", "GURU", "BUMPES"] as const;
@@ -19,9 +20,13 @@ export type ManualRekap = {
   wKamar: number | null; piket: number | null; pengajaranPondok: number | null; suratTugas: number | null; lainLain: number | null;
   ket: string | null;
 };
+/** Jam seharusnya yang ditetapkan operator, untuk satu bulan atau mulai bulan itu. `jam` null berarti kembali mengikuti jadwal. */
+export type UbahSeharusnya = { pegawaiId: string; bulan: string; seterusnya: boolean; jam: number | null };
 export type DataRekap = {
   /** "YYYY-MM" */
   bulan: string;
+  /** Tanggal terakhir yang masuk hitungan bulan itu */
+  tutup: number;
   hariIni: string;
   /** Tanggal absen pertama di aplikasi; hari sebelumnya tidak dihitung alpa */
   mulaiAbsen: string | null;
@@ -30,6 +35,7 @@ export type DataRekap = {
   pertemuan: readonly { guruId: string; tanggal: string; jamMulai: number; jamSelesai: number; pengganti: boolean }[];
   absensi: readonly { penggunaId: string; tanggal: string; status: StatusGuru }[];
   manual: readonly (ManualRekap & { pegawaiId: string })[];
+  seharusnya: readonly UbahSeharusnya[];
   tarif: readonly { berlakuMulai: string; rupiah: number }[];
   libur?: readonly Libur[];
 };
@@ -38,14 +44,28 @@ export type DataRekap = {
 export type BarisRekap = PegawaiRekap & {
   no: number;
   jplPekan: number | null;
+  /** Jam sebulan penuh menurut jadwalnya, tanpa hari libur */
+  jplJadwal: number | null;
+  /** Jam sebulan penuh yang berlaku: ketetapan operator, atau jplJadwal */
   jplSeharusnya: number | null;
-  /** Sudah termasuk jam pengganti, sama dengan isi rekapan Excel madrasah */
+  /** Bagian jplSeharusnya yang harinya sudah lewat. Sama dengan jplSeharusnya setelah bulan ditutup. */
+  jplSampaiKini: number | null;
+  diubah: "bulan" | "seterusnya" | null;
+  /** Jam pelajarannya sendiri, tanpa jam mengganti */
   jplTerlaksana: number | null;
-  jplPengganti: number | null;
-  /** Jam yang tercatat di dua kelas sekaligus. Sudah dihitung sekali saja di jplTerlaksana. */
+  jplMengganti: number | null;
+  /** Terlaksana + mengganti, dasar honor */
+  jplJumlah: number | null;
+  /** Jam yang tercatat di dua kelas sekaligus. Sudah dihitung sekali saja di jplJumlah. */
   jplGanda: number;
+  /** Jam sendiri masih di bawah yang seharusnya. Jam mengganti tidak menutup kekurangan ini. */
+  kurang: boolean;
   gaji: number | null;
+  /** Yang punya jam pelajaran dihitung dari jam, yang lain dari hari */
+  satuan: "jam" | "hari";
+  /** Dalam `satuan` */
   kehadiran: number | null;
+  hariHadir: number | null;
   /** 0–1 */
   persen: number | null;
   sakit: number | null; izin: number | null; alpa: number | null; dinas: number | null; cuti: number | null;
@@ -55,6 +75,8 @@ export type BarisRekap = PegawaiRekap & {
 
 export type HasilRekap = {
   bulan: string;
+  awal: string;
+  akhir: string;
   /** Hari terakhir yang dihitung */
   sampai: string;
   berjalan: boolean;
@@ -63,7 +85,8 @@ export type HasilRekap = {
   hariLibur: number;
   tarif: number | null;
   kelompok: { kelompok: Kelompok; baris: BarisRekap[] }[];
-  total: { pegawai: number; jplTerlaksana: number; jplPengganti: number; jplSeharusnya: number; gaji: number | null };
+  /** guru = yang punya jam seharusnya; penuh = yang jamnya tidak kurang */
+  total: { pegawai: number; guru: number; penuh: number; jplSeharusnya: number; jplSampaiKini: number; jplTerlaksana: number; jplMengganti: number; jplJumlah: number; gaji: number | null };
 };
 
 export function validBulan(b: unknown): b is string {
@@ -75,46 +98,75 @@ export function tarifBulan(tarif: DataRekap["tarif"], bulan: string): number | n
   return tarif.filter((t) => t.berlakuMulai <= awal).sort((a, b) => b.berlakuMulai.localeCompare(a.berlakuMulai))[0]?.rupiah ?? null;
 }
 
+/** Ketetapan operator yang berlaku pada bulan itu, atau null bila mengikuti jadwal. */
+export function jamSeharusnya(daftar: readonly UbahSeharusnya[], pegawaiId: string, bulan: string): { jam: number; cara: "bulan" | "seterusnya" } | null {
+  const milik = daftar.filter((x) => x.pegawaiId === pegawaiId);
+  const x = milik.find((y) => !y.seterusnya && y.bulan === bulan)
+    ?? milik.filter((y) => y.seterusnya && y.bulan <= bulan).sort((a, b) => b.bulan.localeCompare(a.bulan))[0];
+  return x?.jam == null ? null : { jam: x.jam, cara: x.seterusnya ? "seterusnya" : "bulan" };
+}
+
 export function hitungRekapPegawai(d: DataRekap): HasilRekap {
-  const awal = `${d.bulan}-01`;
-  const akhir = akhirBulan(awal);
-  const sampai = d.hariIni < akhir ? d.hariIni : akhir;
+  const { awal, akhir } = periodeRekap(d.bulan, d.tutup);
+  const berjalan = d.hariIni < akhir;
+  const sampai = berjalan ? d.hariIni : akhir;
+  const masuk = hariMasuk(d.libur ?? []);
+  const sebulan = rentangTanggal(awal, akhir).filter(masuk);
   const hariBiasa = awal <= sampai ? rentangTanggal(awal, sampai).filter(hariSekolah) : [];
-  const hari = hariBiasa.filter(hariMasuk(d.libur ?? []));
+  const hari = hariBiasa.filter(masuk);
   // Hari ini belum selesai, jadi belum bisa disebut alpa
   const kemarin = tambahHari(d.hariIni, -1);
   const hariAlpa = d.mulaiAbsen ? hari.filter((t) => t >= d.mulaiAbsen! && t <= kemarin) : [];
+  // Pelajaran hari ini juga belum bisa disebut kurang, kecuali pada hari penutupan
+  const hariLewat = berjalan ? sebulan.filter((t) => t <= kemarin) : sebulan;
   const tarif = tarifBulan(d.tarif, d.bulan);
+
+  // Yang datang saat libur atau mengajar lebih dari jamnya bisa melebihi 100 persen
+  const bagi = (n: number | null, dari: number) => (n == null || !dari ? null : Math.min(1, n / dari));
 
   const hitung = (p: PegawaiRekap, no: number): BarisRekap => {
     const m = d.manual.find((x) => x.pegawaiId === p.id);
     const jadwal = p.penggunaId ? d.jadwal.filter((j) => j.guruId === p.penggunaId) : [];
     const temu = p.penggunaId ? d.pertemuan.filter((t) => t.guruId === p.penggunaId && t.tanggal >= awal && t.tanggal <= akhir) : [];
     const jp = (x: readonly { jamMulai: number; jamSelesai: number }[]) => x.reduce((n, t) => n + jpPertemuan(t.jamMulai, t.jamSelesai), 0);
-    const mengajar = jadwal.length > 0 || temu.length > 0;
     const jam = jamTerhitung(temu);
-    const terlaksana = mengajar ? jam.total : null;
+    const sendiri = jam.total - jam.pengganti;
+    const ubah = p.penggunaId ? jamSeharusnya(d.seharusnya, p.id, d.bulan) : null;
+    const mengajar = jadwal.length > 0 || sendiri > 0 || ubah != null;
+    const menurutJadwal = (daftar: readonly string[]) => daftar.reduce((n, t) => n + jp(jadwal.filter((j) => j.hari === nomorHari(t))), 0);
+    const penuh = menurutJadwal(sebulan), lewat = menurutJadwal(hariLewat);
+    const seharusnya = ubah?.jam ?? penuh;
+    const bagian = penuh ? lewat / penuh : sebulan.length ? hariLewat.length / sebulan.length : 0;
+    const sampaiKini = !ubah ? lewat : berjalan ? Math.round(seharusnya * bagian) : seharusnya;
+    const jumlah = mengajar || temu.length ? jam.total : null;
 
-    let hadir = { kehadiran: m?.kehadiran ?? null, sakit: m?.sakit ?? null, izin: m?.izin ?? null, alpa: m?.alpa ?? null, dinas: m?.dinas ?? null, cuti: m?.cuti ?? null };
+    let hadir = { hariHadir: m?.kehadiran ?? null, sakit: m?.sakit ?? null, izin: m?.izin ?? null, alpa: m?.alpa ?? null, dinas: m?.dinas ?? null, cuti: m?.cuti ?? null };
     if (p.penggunaId) {
       const absen = d.absensi.filter((a) => a.penggunaId === p.penggunaId && a.tanggal >= awal && a.tanggal <= akhir);
       const n = (s: StatusGuru) => absen.filter((a) => a.status === s).length;
       const tercatat = new Set(absen.map((a) => a.tanggal));
       // Guru hanya wajib datang pada hari mengajarnya; pegawai tanpa jadwal setiap hari kerja
       const wajib = jadwal.length ? hariAlpa.filter((t) => jadwal.some((j) => j.hari === nomorHari(t))) : hariAlpa;
-      hadir = { kehadiran: n("HADIR"), sakit: n("SAKIT"), izin: n("IZIN"), dinas: n("DINAS"), cuti: n("CUTI"), alpa: wajib.filter((t) => !tercatat.has(t)).length };
+      hadir = { hariHadir: n("HADIR"), sakit: n("SAKIT"), izin: n("IZIN"), dinas: n("DINAS"), cuti: n("CUTI"), alpa: wajib.filter((t) => !tercatat.has(t)).length };
     }
 
     return {
       ...p, no,
       jplPekan: mengajar ? jp(jadwal) : null,
-      jplSeharusnya: mengajar ? hari.reduce((n, t) => n + jp(jadwal.filter((j) => j.hari === nomorHari(t))), 0) : null,
-      jplTerlaksana: terlaksana,
-      jplPengganti: mengajar ? jam.pengganti : null,
+      jplJadwal: mengajar ? penuh : null,
+      jplSeharusnya: mengajar ? seharusnya : null,
+      jplSampaiKini: mengajar ? sampaiKini : null,
+      diubah: ubah?.cara ?? null,
+      jplTerlaksana: mengajar ? sendiri : null,
+      jplMengganti: jumlah == null ? null : jam.pengganti,
+      jplJumlah: jumlah,
       jplGanda: jam.ganda,
-      gaji: terlaksana == null || tarif == null ? null : terlaksana * tarif,
+      kurang: mengajar && sendiri < sampaiKini,
+      gaji: jumlah == null || tarif == null ? null : jumlah * tarif,
       ...hadir,
-      persen: hadir.kehadiran == null || !hari.length ? null : Math.min(1, hadir.kehadiran / hari.length), // yang datang saat libur bisa melebihi hari kerja
+      satuan: mengajar ? "jam" : "hari",
+      kehadiran: mengajar ? sendiri : hadir.hariHadir,
+      persen: mengajar ? bagi(sendiri, sampaiKini) : bagi(hadir.hariHadir, hari.length),
       wKamar: m?.wKamar ?? null, piket: m?.piket ?? null, pengajaranPondok: m?.pengajaranPondok ?? null,
       suratTugas: m?.suratTugas ?? null, lainLain: m?.lainLain ?? null, ket: m?.ket ?? null,
     };
@@ -133,11 +185,13 @@ export function hitungRekapPegawai(d: DataRekap): HasilRekap {
 
   const semua = kelompok.flatMap((k) => k.baris);
   const jumlah = (f: (b: BarisRekap) => number | null) => semua.reduce((n, b) => n + (f(b) ?? 0), 0);
+  const guru = semua.filter((b) => b.jplSeharusnya);
   return {
-    bulan: d.bulan, sampai, berjalan: d.hariIni < akhir, hariKerja: hari.length, hariLibur: hariBiasa.length - hari.length, tarif, kelompok,
+    bulan: d.bulan, awal, akhir, sampai, berjalan, hariKerja: hari.length, hariLibur: hariBiasa.length - hari.length, tarif, kelompok,
     total: {
-      pegawai: semua.length,
-      jplTerlaksana: jumlah((b) => b.jplTerlaksana), jplPengganti: jumlah((b) => b.jplPengganti), jplSeharusnya: jumlah((b) => b.jplSeharusnya),
+      pegawai: semua.length, guru: guru.length, penuh: guru.filter((b) => !b.kurang).length,
+      jplSeharusnya: jumlah((b) => b.jplSeharusnya), jplSampaiKini: jumlah((b) => b.jplSampaiKini),
+      jplTerlaksana: jumlah((b) => b.jplTerlaksana), jplMengganti: jumlah((b) => b.jplMengganti), jplJumlah: jumlah((b) => b.jplJumlah),
       gaji: tarif == null ? null : jumlah((b) => b.gaji),
     },
   };

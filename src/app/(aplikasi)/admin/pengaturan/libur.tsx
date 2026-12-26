@@ -83,7 +83,7 @@ export async function HariLibur({ sp }: { sp: Cari }) {
           {kelompok("Akan datang", depan, "Belum ada libur yang akan datang.")}
           {lewat.length > 0 && kelompok("Sudah lewat", lewat, "")}
         </Panel>
-        <Panel judul={`Hari sekolah tahun ajaran ${tahun}/${Number(tahun) + 1}`} keterangan="Dipakai untuk menghitung target jam mengajar." tanpaPadding>
+        <Panel judul={`Hari sekolah tahun ajaran ${tahun}/${Number(tahun) + 1}`} keterangan="Tanpa hari Jumat dan hari libur." tanpaPadding>
           <Tabel className="max-sm:[&_td]:px-2 max-sm:[&_thead_th]:px-2">
             <thead><tr><th>Semester</th><th className="text-right">Libur</th><th className="text-right">Hari sekolah</th><th className="text-right">Pekan efektif</th></tr></thead>
             <tbody>{semester.map((s) => <tr key={s.kode}>
