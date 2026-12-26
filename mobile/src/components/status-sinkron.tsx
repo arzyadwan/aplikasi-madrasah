@@ -36,11 +36,11 @@ export function PengirimOtomatis() {
 }
 
 /** Penanda di kepala layar; hanya tampil bila tidak ada sinyal atau ada isian yang belum terkirim. */
-export function StatusSinkron() {
+export function StatusSinkron({ warna = W.putih }: { warna?: string }) {
   const { antrean, online, gagal, teks } = useStatusAntrean(false);
   if (online && !antrean.length) return null;
   return <Pressable accessibilityRole="button" onPress={() => router.navigate("/antrean")} accessibilityLabel={`Isian belum terkirim. ${teks}`} style={{ minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 3 }}>
-    <Ionicons name={gagal ? "alert-circle" : !online ? "cloud-offline-outline" : "time"} size={22} color={W.putih} />
-    {antrean.length > 0 && <T berat={700} ukuran={14.5} style={{ color: W.putih }}>{antrean.length}</T>}
+    <Ionicons name={gagal ? "alert-circle" : !online ? "cloud-offline-outline" : "time"} size={22} color={warna} />
+    {antrean.length > 0 && <T berat={700} ukuran={14.5} style={{ color: warna }}>{antrean.length}</T>}
   </Pressable>;
 }

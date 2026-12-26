@@ -1,8 +1,9 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { Alert, Image } from "react-native";
-import { Daftar, Habis, JudulBagian, Kaki, Kepala, LayarBuku, Lembar, Lis, Ruang } from "@/components/buku";
-import { Pesan, T, Tombol } from "@/components/ui";
+import { Alert, Image, View } from "react-native";
+import { Habis, JudulBagian, Kaki, Kepala, LayarBuku, Lembar, Ruang } from "@/components/buku";
+import { Kartu } from "@/components/kartu";
+import { Pesan, T, Tombol, W } from "@/components/ui";
 import { hapusDariAntrean, sinkronkan, useAntrean } from "@/lib/antrean";
 import { tutupKabar } from "@/lib/kabar";
 import { useSesi } from "@/lib/sesi";
@@ -54,9 +55,12 @@ export default function BelumTerkirim() {
 
   function baris(x: (typeof antrean)[number]) {
     const { judul, ket } = ringkas(x);
-    return <Lis key={x.id} judul={judul} ikon={x.galat ? "alert-circle" : "time"}
-      tanda={[!!ket && { teks: ket }, x.galat ? { teks: x.galat, nada: "salah" } : { teks: "Menunggu sinyal" }]}
-      onPress={x.galat ? () => setPilihan(x.id) : undefined} />;
+    return <View key={x.id} style={{ paddingHorizontal: 14, paddingBottom: 6 }}><Kartu rupa={x.galat ? "ditolak" : "polos"} onPress={x.galat ? () => setPilihan(x.id) : undefined}
+      label={[judul, ket, x.galat ?? "menunggu sinyal"].filter(Boolean).join(", ")}>
+      <T berat={800} ukuran={17.5}>{judul}{!!ket && <T redup ukuran={15}>{"  "}{ket}</T>}</T>
+      <T berat={x.galat ? 700 : 400} ukuran={14.5} style={{ color: x.galat ? W.merah : W.redup }}>{x.galat ?? "Tersimpan di HP"}</T>
+      {!!x.galat && <T berat={700} ukuran={15} style={{ color: W.utamaTua, paddingTop: 6 }}>Perbaiki</T>}
+    </Kartu></View>;
   }
 
   const sub = antrean.length ? `${antrean.length} isian tersimpan di HP ini` : undefined;
@@ -65,11 +69,11 @@ export default function BelumTerkirim() {
       kaki={!!tunggu && <Kaki tombol={{ judul: "Coba kirim sekarang", memuat: mengirim, onPress: () => void kirimSekarang() }} />}>
       {!!gagal && <>
         <JudulBagian>Perlu Anda perbaiki</JudulBagian>
-        <Daftar>{antrean.filter(x => x.galat).map(baris)}</Daftar>
+        {antrean.filter(x => x.galat).map(baris)}
       </>}
       {!!tunggu && <>
         <JudulBagian>Menunggu sinyal</JudulBagian>
-        <Daftar>{antrean.filter(x => !x.galat).map(baris)}</Daftar>
+        {antrean.filter(x => !x.galat).map(baris)}
         <Ruang style={{ paddingHorizontal: 18, paddingTop: 16, paddingBottom: 22 }}>
           <T redup ukuran={14.5}>Terkirim sendiri begitu ada sinyal. Anda tidak perlu mengisi ulang.</T>
         </Ruang>

@@ -1,19 +1,17 @@
 /**
- * Bagian layar bergaya buku absen: kepala hijau, baris daftar bergaris tipis, dan kaki dengan satu tombol utama.
+ * Bagian layar yang dipakai bersama: kepala putih, baris daftar bergaris tipis, dan kaki dengan satu tombol utama.
  * Garis ganda di tabel meniru buku absen cetak.
  */
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router, useFocusEffect, useSegments } from "expo-router";
+import { router, useFocusEffect, useIsFocused, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useState, type ComponentProps, type PropsWithChildren, type ReactNode } from "react";
-import { Image, KeyboardAvoidingView, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { KeyboardAvoidingView, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { Istirahat } from "@/lib/istirahat";
 import { aturLantai, tutupKabar, useKabar } from "@/lib/kabar";
-import { NAMA_APLIKASI } from "@/lib/merek";
 import { inisialNama } from "@/lib/nama";
 import { usePapanKetik } from "@/lib/papan-ketik";
-import { jamTitik, rentangWaktu, tambahHari, teksJam } from "@/lib/waktu";
+import { tambahHari } from "@/lib/waktu";
 import { StatusSinkron } from "./status-sinkron";
 import { T, W } from "./ui";
 import { getar } from "./v2";
@@ -26,28 +24,28 @@ export function kembali() {
   else router.navigate("/");
 }
 
-/** Kepala hijau. `akar`: layar yang dibuka dari menu bawah, tanpa tombol kembali. */
+/** Kepala putih. `akar`: layar yang dibuka dari menu bawah, tanpa tombol kembali. */
 export function Kepala({ judul, sub, akar, kanan, onKembali = kembali }: { judul: string; sub?: string; akar?: boolean; kanan?: ReactNode; onKembali?: () => void }) {
-  const { top } = useSafeAreaInsets();
+  const { top } = useSafeAreaInsets(), terlihat = useIsFocused();
   return <View style={[g.kepala, { paddingTop: top + 6 }]}>
-    <StatusBar style="light" />
-    {!akar && <Pressable accessibilityRole="button" accessibilityLabel="Kembali" onPress={onKembali} style={g.balik}><Ionicons name="arrow-back" size={25} color={W.putih} /></Pressable>}
+    {terlihat && <StatusBar style="dark" />}
+    {!akar && <Pressable accessibilityRole="button" accessibilityLabel="Kembali" onPress={onKembali} style={g.balik}><Ionicons name="arrow-back" size={24} color={W.utamaTua} /></Pressable>}
     <View style={{ flex: 1, minWidth: 0, paddingLeft: akar ? 14 : 0 }}>
-      <T accessibilityRole="header" ringkas berat={800} ukuran={24} style={{ color: W.putih, letterSpacing: -0.5 }}>{judul}</T>
-      {!!sub && <T ringkas ukuran={14.5} style={{ color: "#DCEFE7" }}>{sub}</T>}
+      <T accessibilityRole="header" ringkas berat={800} ukuran={23} style={{ color: W.utamaTua, letterSpacing: -0.5 }}>{judul}</T>
+      {!!sub && <T redup ringkas ukuran={14.5}>{sub}</T>}
     </View>
     {kanan}
-    <StatusSinkron />
+    <StatusSinkron warna={W.utamaTua} />
   </View>;
 }
 
-/** Panah hari sebelumnya dan berikutnya di kepala hijau. */
+/** Panah hari sebelumnya dan berikutnya di kepala layar. */
 export function GeserTanggal({ tanggal, maks, onUbah }: { tanggal: string; maks: string; onUbah: (t: string) => void }) {
   return <View style={{ flexDirection: "row" }}>{([[-1, "chevron-back", "Hari sebelumnya"], [1, "chevron-forward", "Hari berikutnya"]] as const).map(([n, ikon, label]) => {
     const mati = n > 0 && tanggal >= maks;
     return <Pressable key={n} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: mati }} disabled={mati}
       onPress={() => { getar(); onUbah(tambahHari(tanggal, n)); }} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", opacity: mati ? 0.35 : 1 }}>
-      <Ionicons name={ikon} size={22} color={W.putih} />
+      <Ionicons name={ikon} size={22} color={W.utamaTua} />
     </Pressable>;
   })}</View>;
 }
@@ -64,40 +62,6 @@ export function LayarBuku({ kepala, kaki, children, segarkan, memuat, scrollRef 
     </ScrollView>
     {kaki}
   </KeyboardAvoidingView>;
-}
-
-/** Bagian paling atas Beranda: siapa Anda, lalu satu hal yang perlu dikerjakan. */
-export function HeroTugas({ tanggal, nama, kanan, telat, kecil, besar, kata, ket, tombol, children }: PropsWithChildren<{
-  tanggal: string; nama?: string; kanan?: ReactNode; telat?: boolean; kecil: string; besar: string; /** Kalimat, bukan nama kelas */ kata?: boolean; ket?: string;
-  tombol?: { judul: string; ikon: NamaIkon; onPress: () => void };
-}>) {
-  const { top } = useSafeAreaInsets();
-  const redup = telat ? "#FBEACB" : "#DCEFE7";
-  return <View style={[g.hero, { paddingTop: top + 8, backgroundColor: telat ? W.coklat : W.utamaTua }]}>
-    <StatusBar style="light" />
-    <Image accessible={false} source={require("../../assets/logo-madrasah.png")} style={g.simpul} />
-    <View style={g.merek}>
-      <View style={g.logo}><Image accessible={false} source={require("../../assets/logo-madrasah.png")} style={{ width: 25, height: 25 }} resizeMode="contain" /></View>
-      <View style={{ flex: 1 }}>
-        <T berat={700} ukuran={15.5} style={{ color: W.putih }}>{NAMA_APLIKASI}</T>
-        <T ringkas ukuran={14} style={{ color: redup }}>{tanggal}</T>
-      </View>
-      {kanan}
-      <StatusSinkron />
-      {!!nama && <Pressable accessibilityRole="button" accessibilityLabel="Akun saya" onPress={() => router.navigate("/akun")} style={g.aku}>
-        <T berat={800} ukuran={15} style={{ color: W.emasTua }}>{inisialNama(nama)}</T>
-      </Pressable>}
-    </View>
-    <T berat={600} ukuran={16} style={{ color: redup, paddingHorizontal: 20 }}>{kecil}</T>
-    <T accessibilityRole="header" {...(kata ? { numberOfLines: 3 } : { ringkas: true })} berat={800} ukuran={kata ? 34 : 60}
-      style={{ color: W.putih, paddingHorizontal: 20, lineHeight: kata ? 40 : 68, letterSpacing: kata ? -0.8 : -2 }}>{besar}</T>
-    {!!ket && <T ukuran={16} style={{ color: redup, paddingHorizontal: 20, paddingTop: 4 }}>{ket}</T>}
-    {tombol && <Pressable accessibilityRole="button" accessibilityLabel={tombol.judul} onPress={tombol.onPress} style={({ pressed }) => [g.aksi, pressed && { backgroundColor: "#E8F3EE" }]}>
-      <Ionicons name={tombol.ikon} size={23} color={telat ? W.coklat : W.utamaTua} />
-      <T berat={800} ukuran={18} style={{ color: telat ? W.coklat : W.utamaTua }}>{tombol.judul}</T>
-    </Pressable>}
-    {children}
-  </View>;
 }
 
 export function JudulBagian({ children, kanan }: { children: string; kanan?: string | number }) {
@@ -154,41 +118,18 @@ export function Lis({ kiri, ikon, judul, tambahan, tanda = [], kini, pudar, kana
     : <View accessible accessibilityLabel={bacaan} style={g.lis}>{isi}</View>;
 }
 
-/** Jam mulai tebal dengan jam selesai kecil di bawahnya. */
-export function Waktu({ mulai, selesai, pudar }: { mulai: string; selesai?: string; pudar?: boolean }) {
-  return <View style={{ width: 50 }}>
-    <T ringkas berat={pudar ? 600 : 700} ukuran={16} style={pudar && { color: W.redup }}>{mulai}</T>
-    {!!selesai && <T ringkas redup ukuran={13.5}>{selesai}</T>}
-  </View>;
-}
-
-/** Istirahat di antara dua pelajaran, jamnya sebaris dengan jam pelajaran di atas dan di bawahnya. */
-export function BarisIstirahat({ r, kini }: { r: Istirahat; kini?: boolean }) {
-  const warna = kini ? W.utamaTua : W.redup;
-  return <View accessible style={g.istirahat}>
-    <T ringkas ukuran={14.5} berat={kini ? 700 : 500} style={{ width: 50, color: warna }}>{jamTitik(r.mulai)}</T>
-    <T ukuran={14.5} berat={kini ? 700 : 500} style={{ flex: 1, color: warna }}>{`${kini ? "Sedang istirahat" : "Istirahat"} sampai ${jamTitik(r.selesai)}`}</T>
-  </View>;
-}
-
-/** Jam sebuah pertemuan yang sudah tercatat; server lama hanya mengirim jam ke berapa. */
-export function WaktuPertemuan({ j }: { j: { jamMulai: number; jamSelesai: number; waktu?: string } }) {
-  const [mulai, selesai] = rentangWaktu(j.waktu ?? "").map(jamTitik);
-  return mulai ? <Waktu mulai={mulai} selesai={selesai} /> : <Waktu mulai="Jam" selesai={teksJam(j.jamMulai, j.jamSelesai)} />;
-}
-
 export function Lingkar({ nama, nada = "abu", besar }: { nama: string; nada?: "abu" | "hijau" | "kuning"; besar?: boolean }) {
   const [latar, warna] = besar ? [W.utamaTua, W.putih] : { abu: ["#E6EBE9", "#33473F"], hijau: [W.utamaMuda, W.utamaTua], kuning: [W.emas, W.emasTua] }[nada];
   const s = besar ? 72 : 44;
-  return <View importantForAccessibility="no-hide-descendants" style={{ width: s, height: s, borderRadius: s / 2, backgroundColor: latar, alignItems: "center", justifyContent: "center" }}>
+  return <View importantForAccessibility="no-hide-descendants" style={{ width: s, height: s, borderRadius: 7, backgroundColor: latar, alignItems: "center", justifyContent: "center" }}>
     <T berat={700} ukuran={besar ? 23 : 14.5} style={{ color: warna }}>{inisialNama(nama)}</T>
   </View>;
 }
 
 /** Label status siswa atau pegawai yang tidak masuk. */
 export function Cap({ status, teks }: { status: "S" | "I" | "A"; teks: string }) {
-  const [latar, warna] = { S: [W.biru, W.putih], I: [W.emas, W.emasTua], A: [W.merah, W.putih] }[status];
-  return <View style={{ backgroundColor: latar, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 3 }}><T berat={700} ukuran={14} style={{ color: warna }}>{teks}</T></View>;
+  const [latar, warna] = { S: [W.biru, W.putih], I: [W.putih, W.biru], A: [W.merah, W.putih] }[status];
+  return <View style={{ backgroundColor: latar, borderWidth: 2, borderColor: status === "A" ? W.merah : W.biru, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 1 }}><T berat={700} ukuran={14} style={{ color: warna }}>{teks}</T></View>;
 }
 
 /** Deretan pilihan sejajar, untuk dua sampai lima pilihan pendek. */
@@ -297,29 +238,22 @@ export function Kabar() {
 }
 
 const g = StyleSheet.create({
-  kepala: { flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 4, paddingRight: 12, paddingBottom: 12, backgroundColor: W.utamaTua },
+  kepala: { flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 4, paddingRight: 12, paddingBottom: 8, backgroundColor: W.putih },
   balik: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
-  hero: { overflow: "hidden", borderBottomLeftRadius: 30, borderBottomRightRadius: 30, paddingBottom: 22 },
-  simpul: { position: "absolute", right: -58, top: 62, width: 232, height: 232, opacity: 0.07, tintColor: W.putih },
-  merek: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingBottom: 18 },
-  logo: { width: 32, height: 32, borderRadius: 9, backgroundColor: W.putih, alignItems: "center", justifyContent: "center" },
-  aku: { width: 44, height: 44, borderRadius: 22, backgroundColor: W.emas, alignItems: "center", justifyContent: "center" },
-  aksi: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, minHeight: 58, marginTop: 18, marginHorizontal: 20, borderRadius: 16, backgroundColor: W.putih },
   judul: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline", columnGap: 12, paddingTop: 20, paddingHorizontal: 18, paddingBottom: 8 },
   daftar: { borderTopWidth: 1, borderColor: W.garis },
   lis: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 70, paddingVertical: 10, paddingLeft: 18, paddingRight: 14, borderBottomWidth: 1, borderColor: W.garis },
-  istirahat: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 40, paddingVertical: 8, paddingLeft: 18, paddingRight: 14, borderBottomWidth: 1, borderColor: W.garis, backgroundColor: "#F1F4F2" },
   penandaKini: { position: "absolute", left: 0, top: 0, bottom: 0, width: 5, backgroundColor: W.utama },
   tanda: { flexDirection: "row", flexWrap: "wrap", columnGap: 10, rowGap: 1, marginTop: 1 },
-  pilih: { flexDirection: "row", gap: 3, padding: 3, borderRadius: 13, backgroundColor: "#E9EEEC" },
-  pilihan: { flex: 1, minHeight: 44, borderRadius: 10, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
-  pilihanAktif: { backgroundColor: W.putih, elevation: 1, boxShadow: "0 1px 3px rgba(20,40,32,0.22)" },
-  pemilih: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, paddingHorizontal: 14, paddingVertical: 7, borderWidth: 1.5, borderColor: W.tepi, borderRadius: 13, backgroundColor: W.putih },
+  pilih: { flexDirection: "row", gap: 5 },
+  pilihan: { flex: 1, minHeight: 44, borderRadius: 7, borderWidth: 2, borderColor: "#EEF2F0", backgroundColor: "#EEF2F0", alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
+  pilihanAktif: { backgroundColor: W.putih, borderColor: W.utama },
+  pemilih: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, paddingHorizontal: 14, paddingVertical: 7, borderWidth: 1.5, borderColor: W.tepi, borderRadius: 7, backgroundColor: W.putih },
   opsi: { flexDirection: "row", gap: 8, minHeight: 54, alignItems: "center", borderBottomWidth: 1, borderColor: W.garis },
   garisGanda: { height: 3, borderTopWidth: 1, borderBottomWidth: 1, borderColor: "#7F9A8F" },
   kaki: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 10, paddingLeft: 16, paddingRight: 14, borderTopWidth: 1, borderColor: W.garis, backgroundColor: W.putih },
-  tombolKaki: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9, minHeight: 54, paddingHorizontal: 20, borderRadius: 15, backgroundColor: W.utama },
-  lembar: { maxHeight: "88%", borderTopLeftRadius: 26, borderTopRightRadius: 26, backgroundColor: W.putih },
+  tombolKaki: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9, minHeight: 52, paddingHorizontal: 20, borderRadius: 7, backgroundColor: W.utama },
+  lembar: { maxHeight: "88%", borderTopLeftRadius: 12, borderTopRightRadius: 12, backgroundColor: W.putih },
   gagang: { width: 40, height: 4, borderRadius: 2, marginVertical: 10, alignSelf: "center", backgroundColor: "#C9D2CE" },
-  kabar: { position: "absolute", left: 14, right: 14, flexDirection: "row", alignItems: "center", minHeight: 54, paddingHorizontal: 16, paddingVertical: 6, borderRadius: 14, backgroundColor: W.teks },
+  kabar: { position: "absolute", left: 14, right: 14, flexDirection: "row", alignItems: "center", minHeight: 54, paddingHorizontal: 16, paddingVertical: 6, borderRadius: 7, backgroundColor: W.teks },
 });

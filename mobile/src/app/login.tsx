@@ -38,7 +38,7 @@ export default function Login() {
 
   return (
     <SafeAreaView edges={["bottom", "left", "right"]} style={{ flex: 1, backgroundColor: W.putih }}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView style={{ backgroundColor: W.latar }} contentContainerStyle={{ flexGrow: 1, paddingBottom: 20 }} keyboardShouldPersistTaps="handled">
           <View style={[g.kepala, { paddingTop: top + 44 }]}>
@@ -46,7 +46,7 @@ export default function Login() {
               onLongPress={() => setAturServer(true)}
               accessibilityActions={[{ name: "activate", label: "Atur alamat server" }]}
               onAccessibilityAction={() => setAturServer(true)} style={g.logo}>
-              <Image source={require("../../assets/logo-madrasah.png")} style={{ width: 58, height: 58 }} resizeMode="contain" />
+              <Image source={require("../../assets/logo-madrasah.png")} style={{ width: 92, height: 92 }} resizeMode="contain" />
             </Pressable>
             <T accessibilityRole="header" berat={800} ukuran={35} style={g.judul}>{NAMA_APLIKASI}</T>
             <T ukuran={16} style={g.madrasah}>MTs Al-Ikhlas Lambuya</T>
@@ -77,9 +77,9 @@ export default function Login() {
 }
 
 const g = StyleSheet.create({
-  kepala: { alignItems: "center", paddingHorizontal: 20, paddingBottom: 34, backgroundColor: W.utamaTua, borderBottomLeftRadius: 30, borderBottomRightRadius: 30 },
-  logo: { width: 76, height: 76, borderRadius: 22, backgroundColor: W.putih, alignItems: "center", justifyContent: "center", marginBottom: 14 },
-  judul: { color: W.putih, textAlign: "center", letterSpacing: -0.875, paddingTop: 3 },
-  madrasah: { color: "#E6F3ED", textAlign: "center", paddingTop: 5 },
+  kepala: { alignItems: "center", paddingHorizontal: 20, paddingBottom: 6 },
+  logo: { alignItems: "center", justifyContent: "center", marginBottom: 14 },
+  judul: { color: W.utamaTua, textAlign: "center", letterSpacing: -0.875, paddingTop: 3 },
+  madrasah: { color: W.redup, textAlign: "center", paddingTop: 5 },
   form: { paddingHorizontal: 16, paddingTop: 26, gap: 14 },
 });

@@ -111,7 +111,7 @@ function BarisGuru({ g, jenis, lampau }: { g: ItemKehadiranGuru; jenis: Kelompok
       tanda={tanda} onPress={a ? () => setBukti(true) : undefined}
       label={a ? [nama, ...tanda.map(t => t.teks), "Lihat bukti absen"].join(", ") : undefined} />
     {bukti && a && <Lembar buka onTutup={() => setBukti(false)}>
-      {a.adaFoto && <FotoAman absenId={a.id} label={`Foto absen ${nama}`} style={{ width: "100%", height: 210, borderRadius: 18 }} />}
+      {a.adaFoto && <FotoAman absenId={a.id} label={`Foto absen ${nama}`} style={{ width: "100%", height: 210, borderRadius: 7 }} />}
       <T accessibilityRole="header" berat={800} ukuran={21}>{nama}</T>
       <T>Absen pukul {jam}{!!tempat && <T berat={a.dalamRadius === false ? 700 : 400}
         style={a.dalamRadius === false ? { color: W.kuning } : undefined}>{`, ${tempat.toLowerCase()}`}</T>}</T>

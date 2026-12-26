@@ -2,8 +2,9 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect } from "expo-router";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, Pressable, StyleSheet, View } from "react-native";
-import { Cap, Daftar, GeserTanggal, Habis, JudulBagian, Kaki, Kepala, LayarBuku, Lis, Ruang, Tanda, TANDA, WaktuPertemuan } from "@/components/buku";
+import { Cap, Daftar, GeserTanggal, Habis, JudulBagian, Kaki, Kepala, LayarBuku, Lis, Ruang, TANDA } from "@/components/buku";
 import { useTanggalTab } from "@/components/ganti-tanggal";
+import { BarisKartu, Kartu, RekapKartu, RUPA } from "@/components/kartu";
 import { Masukan, Pesan, T, Tombol, W } from "@/components/ui";
 import { getar, Kerangka } from "@/components/v2";
 import { minta } from "@/lib/api";
@@ -13,13 +14,12 @@ import { aturBelumDiperiksa } from "@/lib/lencana";
 import { useMuat, useSegarkan } from "@/lib/muat";
 import { useSaya } from "@/lib/sesi";
 import { LABEL_STATUS_SISWA, teksRekap, type ItemJurnal } from "@/lib/tipe";
-import { formatTanggal } from "@/lib/waktu";
+import { formatTanggal, rentangWaktu } from "@/lib/waktu";
 
 const STATUS_ABSEN = ["S", "I", "A"] as const;
 const namaGuru = (j: ItemJurnal) => j.guru.split(",")[0];
 const pelajaran = (j: ItemJurnal) => `${j.kelas}, ${j.mapel}`;
 const tanggalRingkas = (t: string) => formatTanggal(t).replace(/ \d{4}$/, "");
-const tidakMasuk = (j: ItemJurnal) => STATUS_ABSEN.reduce((n, k) => n + (j.rekap[k] ?? 0), 0);
 const perluDibaca = (j: ItemJurnal) => STATUS_ABSEN.some(k => !!j.rekap[k]) || !!j.catatan || !!j.menggantikan;
 const pengganti = (j: ItemJurnal) => j.menggantikan?.split(",")[0];
 
@@ -126,17 +126,15 @@ export default function Jurnal() {
       : <Habis judul="Semua jurnal sudah diperiksa" ket="Jurnal baru dari guru akan muncul di sini." />)}
     {kelompok.map(t => <Fragment key={t}>
       {!bukaSudah && <JudulBagian>{t === hariIni ? "Hari ini" : tanggalRingkas(t)}</JudulBagian>}
-      <Daftar>{tampil.filter(j => j.tanggal === t).map(j => {
-        const absen = tidakMasuk(j);
-        return <Lis key={j.id} kiri={<WaktuPertemuan j={j} />}
-          judul={j.kelas} tambahan={j.mapel} onPress={() => setDibuka(j.id)} tanda={[
-            { teks: namaGuru(j) },
-            absen ? { teks: `${absen} tidak masuk`, nada: "perhatian" } : { teks: "Semua hadir" },
-            !!j.catatan && { teks: "Ada catatan", nada: "perhatian" },
-            !!j.menggantikan && { teks: `Menggantikan ${pengganti(j)}` },
-            j.diperiksa && TANDA.periksa,
-          ]} />;
-      })}</Daftar>
+      {tampil.filter(j => j.tanggal === t).map(j => {
+        const [mulai, selesai] = rentangWaktu(j.waktu ?? "");
+        return <BarisKartu key={j.id} rupa="isi" diperiksa={j.diperiksa} mulai={mulai ?? `Jam ${j.jamMulai}`} selesai={selesai} judul={j.kelas} mapel={j.mapel}
+          ket={[namaGuru(j), j.menggantikan && `menggantikan ${pengganti(j)}`].filter(Boolean).join(", ")} onPress={() => setDibuka(j.id)}
+          label={[j.kelas, j.mapel, namaGuru(j), teksRekap(j.rekap), j.catatan && "ada catatan", j.diperiksa && "sudah diperiksa"].filter(Boolean).join(", ")}>
+          <RekapKartu r={j.rekap} />
+          {!!j.catatan && <T berat={700} ukuran={14.5} numberOfLines={1} style={{ color: RUPA.isi.teks }}>Catatan: {j.catatan}</T>}
+        </BarisKartu>;
+      })}
     </Fragment>)}
     {!bukaSudah && total != null && total > (tunggu.data?.jurnal.length ?? 0) && <Ruang>
       <T redup ukuran={13} style={s.tengah}>Menampilkan {tunggu.data?.jurnal.length} jurnal terbaru dari {total}.</T>
@@ -176,15 +174,19 @@ function RincianJurnal({ j, bolehPeriksa, posisi, onKembali, onPeriksa }: {
     sub={`${namaGuru(j)}, ${tanggalRingkas(j.tanggal).replace(",", "")}`} />}
     kaki={bolehPeriksa ? <Kaki judul={posisi} sub="belum diperiksa"
       tombol={{ judul: "Sudah diperiksa", memuat: sibuk, onPress: () => void simpan() }} /> : undefined}>
-    <Ruang style={s.rincian}>
-      {!!j.menggantikan && <Tanda nada="perhatian"
-        teks={`Menggantikan ${pengganti(j)}${j.mapelSemula ? `, ${j.mapelSemula}` : ""}`} />}
-      {bagian.map(({ label, isi }) => (isi || label === "Materi") && <View key={label} style={s.bagian}>
+    <Ruang style={{ paddingHorizontal: 14, paddingTop: 6, paddingBottom: 12 }}>
+      <Kartu rupa="isi" diperiksa={j.diperiksa}>
+        <T ukuran={14.5} style={{ color: RUPA.isi.redup }}>{j.waktu ? j.waktu.replace(/:/g, ".") : `Jam ke-${j.jamMulai}`}</T>
+        <T berat={800} ukuran={20} style={{ color: RUPA.isi.teks, paddingVertical: 4 }}>{j.materi || "Materi belum diisi"}</T>
+        <RekapKartu r={j.rekap} />
+        {(!!j.menggantikan || j.diperiksa) && <T ukuran={14.5} style={{ color: RUPA.isi.redup, paddingTop: 6 }}>{[
+          j.menggantikan && `Menggantikan ${pengganti(j)}${j.mapelSemula ? `, ${j.mapelSemula}` : ""}`,
+          j.diperiksa && (j.diperiksaOleh ? `Sudah diperiksa oleh ${j.diperiksaOleh.split(",")[0]}` : TANDA.periksa.teks)].filter(Boolean).join(". ")}</T>}
+      </Kartu>
+      {bagian.slice(2).map(({ label, isi }) => isi && <View key={label} style={[s.bagian, { paddingHorizontal: 4 }]}>
         <T redup ukuran={14.5}>{label}</T>
-        <T ukuran={16}>{isi}</T>
+        <T berat={600} ukuran={16.5}>{isi}</T>
       </View>)}
-      {j.diperiksa && <Tanda {...TANDA.periksa}
-        teks={j.diperiksaOleh ? `Sudah diperiksa oleh ${j.diperiksaOleh.split(",")[0]}` : TANDA.periksa.teks} />}
     </Ruang>
     {!!j.tidakHadir?.length && <Daftar>{j.tidakHadir.map((x, i) => <Lis key={i} judul={x.nama}
       tanda={[{ teks: x.keterangan || "Tanpa keterangan" }]}
@@ -200,7 +202,7 @@ function RincianJurnal({ j, bolehPeriksa, posisi, onKembali, onPeriksa }: {
 }
 
 const s = StyleSheet.create({
-  tandai: { marginHorizontal: 14, marginTop: 14, paddingHorizontal: 14, paddingVertical: 8, minHeight: 48, borderRadius: 12, backgroundColor: W.utamaMuda, flexDirection: "row", alignItems: "center", gap: 10 },
+  tandai: { marginHorizontal: 14, marginTop: 6, paddingHorizontal: 14, paddingVertical: 8, minHeight: 48, borderRadius: 7, borderWidth: 2, borderColor: "#7F958A", backgroundColor: W.putih, flexDirection: "row", alignItems: "center", gap: 10 },
   teksTandai: { flex: 1, color: W.utamaTua },
   tautan: { minHeight: 48, alignItems: "center", justifyContent: "center", marginTop: 12 },
   tengah: { textAlign: "center" },

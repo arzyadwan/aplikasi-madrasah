@@ -63,7 +63,7 @@ export default function AbsenSaya() {
   const { madrasah, zona } = useSaya();
   const { perbaruiSaya } = useSesi();
   const { data, memuat, offline, galat, muat } = useHariIni();
-  const { antreanId } = useLocalSearchParams<{ antreanId?: string }>();
+  const { antreanId, status } = useLocalSearchParams<{ antreanId?: string; status?: string }>();
   const antrean = useAntrean();
   const bukti = useBuktiAbsen();
   const tanggal = tanggalDiZona(zona);
@@ -101,6 +101,7 @@ export default function AbsenSaya() {
       <FormAbsen
         key={lokal?.id ?? tanggal}
         lokal={lokal}
+        halangan={status && status in HALANGAN ? status as keyof typeof HALANGAN : undefined}
         tanggal={tanggal}
         memuat={memuat}
         onSelesai={muat}
@@ -156,18 +157,21 @@ export default function AbsenSaya() {
 function FormAbsen({
   tanggal,
   lokal,
+  halangan,
   memuat,
   onSelesai,
 }: {
   tanggal: string;
   lokal?: ItemAntrean;
+  /** Dibuka langsung dari "Saya tidak bisa masuk hari ini" */
+  halangan?: keyof typeof HALANGAN;
   memuat: boolean;
   onSelesai: () => void;
 }) {
   const { madrasah, zona } = useSaya();
   const [jamFoto, setJamFoto] = useState<number | null>(null);
   const [status, setStatus] = useState<StatusGuru>(
-    (lokal?.body.status as StatusGuru) ?? "HADIR",
+    (lokal?.body.status as StatusGuru) ?? halangan ?? "HADIR",
   );
   const [lokasi, setLokasi] = useState<Lokasi | null>(() => {
     if (typeof lokal?.body.lat !== "number" || typeof lokal.body.lng !== "number") {
@@ -454,9 +458,10 @@ function FormAbsen({
 
   const kembaliHadir = useCallback(() => {
     if (kunci.current) return;
+    if (halangan) return kembaliBeranda();
     setPesan(null);
     setStatus("HADIR");
-  }, []);
+  }, [halangan]);
 
   useFocusEffect(useCallback(() => {
     if (status === "HADIR") return;
@@ -493,7 +498,7 @@ function FormAbsen({
 
   return (
     <LayarBuku kepala={<Kepala judul="Absen datang" sub={sub} />} segarkan={onSelesai} memuat={memuat}>
-      <View style={[g.lokasi, { backgroundColor: statusLokasi === "luar" ? W.kuningMuda : statusLokasi === "siap" ? W.utamaMuda : "#EEF2F0" }]}>
+      <View style={[g.lokasi, { backgroundColor: statusLokasi === "luar" ? W.kuningMuda : statusLokasi === "siap" ? "#C9E6D7" : "#EEF2F0" }]}>
         <Ionicons name="location" size={26} color={warnaLokasi} />
         <View style={g.setengah}>
           <T tebal ukuran={16.5} style={{ color: warnaLokasi }}>{judulLokasi}</T>
@@ -550,16 +555,16 @@ function FormAbsen({
 }
 
 const g = StyleSheet.create({
-  lokasi: { marginTop: 14, marginHorizontal: 16, paddingVertical: 13, paddingHorizontal: 15, borderRadius: 14, flexDirection: "row", alignItems: "center", gap: 12 },
+  lokasi: { marginTop: 6, marginHorizontal: 14, paddingVertical: 12, paddingHorizontal: 13, borderRadius: 5, flexDirection: "row", alignItems: "center", gap: 12 },
   aksiLokasi: { minHeight: 44, alignSelf: "flex-start", justifyContent: "center" },
-  bidik: { height: 256, marginTop: 12, marginHorizontal: 16, borderRadius: 18, backgroundColor: "#DBE3E0", alignItems: "center", justifyContent: "flex-end", overflow: "hidden" },
+  bidik: { height: 256, marginTop: 12, marginHorizontal: 14, borderRadius: 5, backgroundColor: "#DBE3E0", alignItems: "center", justifyContent: "flex-end", overflow: "hidden" },
   fotoBidik: { width: "100%", height: "100%" },
-  capFoto: { position: "absolute", left: 12, bottom: 12, flexDirection: "row", alignItems: "center", gap: 7, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 10, backgroundColor: W.putih },
+  capFoto: { position: "absolute", left: 12, bottom: 12, flexDirection: "row", alignItems: "center", gap: 7, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 5, backgroundColor: W.putih },
   dua: { flexDirection: "row", gap: 10, paddingTop: 14, paddingHorizontal: 16 },
   setengah: { flex: 1 },
   empat: { gap: 8, paddingTop: 2, paddingHorizontal: 16 },
   baris: { flexDirection: "row", gap: 8 },
-  pilihan: { flex: 1, minHeight: 50, borderWidth: 1.5, borderColor: "#B7C4BE", borderRadius: 13, alignItems: "center", justifyContent: "center" },
+  pilihan: { flex: 1, minHeight: 50, borderWidth: 1.5, borderColor: W.tepi, borderRadius: 7, alignItems: "center", justifyContent: "center" },
   form: { paddingTop: 18, gap: 14 },
   keterangan: { minHeight: 100, borderRadius: 12 },
   fotoHasil: { width: 140, height: 180, borderRadius: 12, alignSelf: "center", marginTop: 14 },

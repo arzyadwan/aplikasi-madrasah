@@ -12,6 +12,7 @@ server dan database yang sama dengan versi web di folder induk repositori.
 - **Offline**: isian disimpan di HP dan terkirim otomatis begitu internet kembali
   (saat sinyal tersambung, saat aplikasi dibuka, dan setiap menit). Penanda "menunggu" tampil di bagian atas.
 - Riwayat jurnal 30 hari beserta catatan dari kepala madrasah.
+- **Beranda guru** berupa satu garis hari berisi kartu pelajaran; absen siswa dan materinya selesai dalam satu layar.
 
 **Wali kelas**: jadwal dan kehadiran kelas per jam pelajaran, bisa mengisi jadwal yang belum diisi.
 
@@ -87,6 +88,7 @@ Pengaturan native diatur lewat `app.json` dan `plugins/`.
 
 ```bash
 npm run typecheck && npm run lint
+node --test uji/*.test.cjs                              # aturan jadwal, istirahat, garis hari, dan antrean
 npx expo export -p web --output-dir /tmp/web-hp        # versi web untuk uji tampilan
 node uji/proxy.cjs /tmp/web-hp 3100 8090               # sajikan web + teruskan /api ke server di port 3100
 node uji/uji-alur.cjs /tmp/tangkapan/                  # uji alur: login, absen + jurnal, GPS + selfie, offline, kepala
